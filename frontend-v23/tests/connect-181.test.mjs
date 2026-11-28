@@ -24,3 +24,15 @@ test("181: the API client only uses the 181 organization routes (never the servi
   for (const r of ["/connect`", "/connect/link-code`", "/connect/unlink`", "/connect/login`"]) assert.ok(api.includes(r), r);
   assert.doesNotMatch(api, /integrations\/connect/);
 });
+
+// 182 (C-4): servicios desde Connect. Solo administración o supervisión; sin duplicados (si la familia ya tiene una
+// persona atendida enlazada, solo se ofrece esa); rechazar exige motivo; oculto con 403/404.
+test("182: the Connect transfers panel offers the linked recipient first and requires a reason to reject", () => {
+  const page = read("src/pages/agency/AgencyOrganizationSettingsPage.tsx");
+  assert.match(page, /\(isOrgAdmin \|\| roles\.includes\("SUPERVISOR"\)\) && <ConnectTransfersPanel organizationId=\{organizationId\} \/>/);
+  const panel = read("src/features/connect/ConnectTransfersPanel.tsx");
+  assert.match(panel, /t\.linkedRecipient\s*\n?\s*\? <Button/);
+  assert.match(panel, /\(motivo\[t\.id\] \?\? ""\)\.trim\(\)\.length < 3/);
+  assert.match(panel, /s === 404 \|\| s === 403 \? "hidden"/);
+  assert.doesNotMatch(panel, /localStorage|sessionStorage/);
+});

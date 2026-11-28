@@ -15,3 +15,15 @@ export const connectApi = {
   /** C-1: aserción firmada (2 min, un solo uso) para entrar en Connect; allí se pide además su código de verificación. */
   openConnect: (organizationId: string, token: string) => apiClient.post<{ url: string }>(`/organizations/${organizationId}/connect/login`, {}, token),
 };
+
+/** 182 · C-4: servicio de Connect que la familia autorizó pasar a Care (solo lo autorizado). */
+export interface ConnectTransfer {
+  id: string; status: "pending" | "accepted" | "rejected" | "withdrawn"; receivedAt: string; decidedAt: string | null;
+  payload: { familia: { nombre: string; correo: string }; municipio?: string; servicio: { servicio?: string; inicio?: string; fin?: string | null; precio?: { centavos?: number; unidad?: string } } } | null;
+  careRecipientId: string | null; linkedRecipient: { id: string; firstName: string; lastName: string } | null;
+}
+export type ConnectDecision = { decision: "reject"; reason: string } | { decision: "accept"; recipientId: string } | { decision: "accept"; newRecipient: { firstName: string; lastName: string } };
+export const connectTransfersApi = {
+  list: (organizationId: string, token: string) => apiClient.get<{ transfers: ConnectTransfer[] }>(`/organizations/${organizationId}/connect/transfers`, token),
+  decide: (organizationId: string, transferId: string, body: ConnectDecision, token: string) => apiClient.post<unknown>(`/organizations/${organizationId}/connect/transfers/${transferId}/decision`, body, token),
+};
