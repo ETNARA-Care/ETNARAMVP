@@ -13,6 +13,7 @@ import { IncidentClosersCard } from "@/features/incidents/IncidentClosersCard";
 import { NotificationSettingsCard } from "@/features/push/NotificationSettingsCard";
 import { ConnectLinkCard } from "@/features/connect/ConnectLinkCard";
 import { ConnectTransfersPanel } from "@/features/connect/ConnectTransfersPanel";
+import { SaasPlanCard } from "@/features/saas/SaasPlanCard";
 
 export function AgencyOrganizationSettingsPage() {
   const { user, logout, activeOrganization, organizations, roles } = useAuth();
@@ -90,6 +91,8 @@ export function AgencyOrganizationSettingsPage() {
       {organizations.length > 1 && <Button variant="secondary" onClick={() => navigate("/select-organization")}>Cambiar organización</Button>}
     </Card>
 
+    {/* 183: plan ETNARA (Care o Premium); oculto con Stripe apagado. */}
+    {organizationId && <SaasPlanCard organizationId={organizationId} isAdmin={isOrgAdmin} />}
     {/* 181: ETNARA Connect (agencias e independientes; los hogares no reciben solicitudes de Connect). */}
     {organizationId && !residential && <ConnectLinkCard organizationId={organizationId} isAdmin={isOrgAdmin} />}
     {organizationId && !residential && (isOrgAdmin || roles.includes("SUPERVISOR")) && <ConnectTransfersPanel organizationId={organizationId} />}

@@ -36,3 +36,12 @@ test("182: the Connect transfers panel offers the linked recipient first and req
   assert.match(panel, /s === 404 \|\| s === 403 \? "hidden"/);
   assert.doesNotMatch(panel, /localStorage|sessionStorage/);
 });
+
+// 183 (C-5): plan ETNARA. Solo la administración abre el pago; solo se navega a checkout.stripe.com; oculto con 404.
+test("183: the ETNARA plan card is test-mode only, admin-only for checkout and hidden when Stripe is off", () => {
+  const card = read("src/features/saas/SaasPlanCard.tsx");
+  assert.match(card, /status === 404 \? "hidden"/);
+  assert.match(card, /\{isAdmin && s\.plans\.filter\(\(p\) => p\.available\)/);
+  assert.match(card, /url\.startsWith\("https:\/\/checkout\.stripe\.com\/"\)/);
+  assert.match(card, /modo de prueba/);
+});
