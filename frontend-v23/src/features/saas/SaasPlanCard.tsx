@@ -32,6 +32,17 @@ export function SaasPlanCard({ organizationId, isAdmin }: { organizationId: stri
     catch { show("No se pudo abrir la página de pago.", "danger"); }
     finally { setBusy(false); }
   }
+  async function premium() {
+    const token = getToken(); if (!token) return;
+    setBusy(true);
+    try {
+      const r = await saasApi.upgradePremium(organizationId, token);
+      show(r.scheduled ? "Premium quedó programado para cuando termine lo que ya pagaste en Connect." : "Cambio a Premium enviado a Stripe.", "success");
+      await load();
+    } catch { show("No se pudo pasar a Premium.", "danger"); }
+    finally { setBusy(false); }
+  }
+  const fecha = (iso: string) => new Date(iso).toLocaleDateString("es-PR", { day: "numeric", month: "long", year: "numeric", timeZone: "America/Puerto_Rico" });
   const e = s && typeof s === "object" ? s.entitlement : null;
   return (
     <Card aria-label="Plan ETNARA" data-testid="saas-plan">
@@ -46,6 +57,9 @@ export function SaasPlanCard({ organizationId, isAdmin }: { organizationId: stri
             <strong className="text-[var(--color-text-primary)]">{NOMBRE[e.plan]}</strong>
             {e.activeUntil && <> · {e.cancelAtPeriodEnd ? "termina" : "se renueva"} el {new Date(e.activeUntil).toLocaleDateString("es-PR", { day: "numeric", month: "long", year: "numeric", timeZone: "America/Puerto_Rico" })}</>}
             {e.premium && <> · incluye ETNARA Connect (un solo cobro)</>}
+            {s && typeof s === "object" && s.pendingPremiumAt && <><br />Premium empieza el {fecha(s.pendingPremiumAt)}, cuando termina lo ya pagado en Connect.</>}
+            {isAdmin && !e.premium && s && typeof s === "object" && !s.pendingPremiumAt && s.plans.some((p) => p.code === "premium" && p.available) && <>
+              <br /><Button className="mt-2" variant="secondary" disabled={busy} onClick={() => void premium()}>Pasar a ETNARA Premium (Care + Connect)</Button></>}
           </p>
         ) : (
           <div className="mt-2 flex flex-col gap-2">

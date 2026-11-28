@@ -19,8 +19,10 @@ export const connectApi = {
 /** 182 · C-4: servicio de Connect que la familia autorizó pasar a Care (solo lo autorizado). */
 export interface ConnectTransfer {
   id: string; status: "pending" | "accepted" | "rejected" | "withdrawn"; receivedAt: string; decidedAt: string | null;
-  payload: { familia: { nombre: string; correo: string }; municipio?: string; servicio: { servicio?: string; inicio?: string; fin?: string | null; precio?: { centavos?: number; unidad?: string } } } | null;
+  payload: { familia: { nombre: string; correo: string }; persona?: { etiqueta: string }; municipio?: string; servicio: { servicio?: string; inicio?: string; fin?: string | null; precio?: { centavos?: number; unidad?: string } } } | null;
   careRecipientId: string | null; linkedRecipient: { id: string; firstName: string; lastName: string } | null;
+  /** Otras personas de la misma familia ya atendidas (sugerencias: por si es la misma persona con otro nombre). */
+  familyRecipients?: { id: string; firstName: string; lastName: string }[];
 }
 export type ConnectDecision = { decision: "reject"; reason: string } | { decision: "accept"; recipientId: string } | { decision: "accept"; newRecipient: { firstName: string; lastName: string } };
 export const connectTransfersApi = {
