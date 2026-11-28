@@ -38,7 +38,7 @@ export function ConnectLinkCard({ organizationId, isAdmin }: { organizationId: s
     try {
       const { url } = await connectApi.openConnect(organizationId, token);
       // Solo la dirección que devuelve el servidor (Connect de ETNARA); la aserción va en el fragmento (#).
-      if (/^https?:\/\/[^/]+\/care\/entrar#a=/.test(url)) window.location.assign(url);
+      if (/^(https:\/\/[^/]+|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)\/care\/entrar#a=/.test(url)) window.location.assign(url);   // auditoría: solo https (o local)
     } catch { show("No se pudo abrir ETNARA Connect.", "danger"); }
     finally { setBusy(false); }
   }
