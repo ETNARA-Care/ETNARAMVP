@@ -5,10 +5,11 @@ import { connectApi, type ConnectLinkCode, type ConnectLinkStatus } from "@/api/
 import { Badge, Button, Card, Modal, Skeleton, useToast } from "@/components/ui";
 
 /**
- * 181 · ETNARA Connect en Configuración (solo administración; agencias y cuidadores independientes). El código se
- * muestra una sola vez y no se guarda en el navegador. Desvincular avisa a Connect al instante.
+ * 181 · ETNARA Connect en Configuración (agencias y cuidadores independientes). Todo miembro activo ve el estado y puede
+ * «Abrir ETNARA Connect» (C-1); solo la administración genera el código o desvincula. El código se muestra una sola vez
+ * y no se guarda en el navegador. Desvincular avisa a Connect al instante.
  */
-export function ConnectLinkCard({ organizationId }: { organizationId: string }) {
+export function ConnectLinkCard({ organizationId, isAdmin }: { organizationId: string; isAdmin: boolean }) {
   const { show } = useToast();
   const [state, setState] = useState<ConnectLinkStatus | null | "hidden" | "error">(null);
   const [code, setCode] = useState<ConnectLinkCode | null>(null);
@@ -29,6 +30,16 @@ export function ConnectLinkCard({ organizationId }: { organizationId: string }) 
     setBusy(true);
     try { setCode(await connectApi.createCode(organizationId, token)); }
     catch (e) { show((e as { code?: string } | null)?.code === "CONNECT_ORG_SUSPENDED" ? "La organización está suspendida: no se puede vincular." : "No se pudo generar el código.", "danger"); }
+    finally { setBusy(false); }
+  }
+  async function openConnect() {
+    const token = getToken(); if (!token) return;
+    setBusy(true);
+    try {
+      const { url } = await connectApi.openConnect(organizationId, token);
+      // Solo la dirección que devuelve el servidor (Connect de ETNARA); la aserción va en el fragmento (#).
+      if (/^https?:\/\/[^/]+\/care\/entrar#a=/.test(url)) window.location.assign(url);
+    } catch { show("No se pudo abrir ETNARA Connect.", "danger"); }
     finally { setBusy(false); }
   }
   async function unlink() {
@@ -52,8 +63,12 @@ export function ConnectLinkCard({ organizationId }: { organizationId: string }) 
         : state.linked ? (
           <div className="mt-3 flex flex-col gap-2">
             {state.linkedAt && <p className="text-[var(--text-small)] text-[var(--color-text-secondary)]">Vinculado el {new Date(state.linkedAt).toLocaleDateString("es-PR", { day: "numeric", month: "long", year: "numeric", timeZone: "America/Puerto_Rico" })}.</p>}
-            <Button variant="ghost" disabled={busy} onClick={() => setConfirmUnlink(true)}>Desvincular</Button>
+            <Button disabled={busy} onClick={() => void openConnect()}>Abrir ETNARA Connect</Button>
+            <p className="text-[var(--text-caption)] text-[var(--color-text-muted)]">Entras con tu cuenta de Care; Connect te pedirá su código de verificación.</p>
+            {isAdmin && <Button variant="ghost" disabled={busy} onClick={() => setConfirmUnlink(true)}>Desvincular</Button>}
           </div>
+        ) : !isAdmin ? (
+          <p className="mt-2 text-[var(--text-small)] text-[var(--color-text-secondary)]">La administración de tu organización puede vincular ETNARA Connect.</p>
         ) : code ? (
           <div className="mt-3 flex flex-col gap-2" role="status">
             <p className="text-[var(--text-small)] text-[var(--color-text-secondary)]">Escribe este código en ETNARA Connect (Cuenta → ETNARA Care). Vence a las {expires} y sirve una sola vez.</p>

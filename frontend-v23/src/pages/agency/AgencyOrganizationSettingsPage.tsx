@@ -90,7 +90,7 @@ export function AgencyOrganizationSettingsPage() {
     </Card>
 
     {/* 181: ETNARA Connect (agencias e independientes; los hogares no reciben solicitudes de Connect). */}
-    {isOrgAdmin && organizationId && !residential && <ConnectLinkCard organizationId={organizationId} />}
+    {organizationId && !residential && <ConnectLinkCard organizationId={organizationId} isAdmin={isOrgAdmin} />}
 
     {!independent && <>
     {isOrgAdmin && organizationId && <TeamPanel organizationId={organizationId} />}

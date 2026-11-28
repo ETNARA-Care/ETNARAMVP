@@ -12,4 +12,6 @@ export const connectApi = {
   status: (organizationId: string, token: string) => apiClient.get<ConnectLinkStatus>(`/organizations/${organizationId}/connect`, token),
   createCode: (organizationId: string, token: string) => apiClient.post<ConnectLinkCode>(`/organizations/${organizationId}/connect/link-code`, {}, token),
   unlink: (organizationId: string, token: string) => apiClient.post<void>(`/organizations/${organizationId}/connect/unlink`, {}, token),
+  /** C-1: aserción firmada (2 min, un solo uso) para entrar en Connect; allí se pide además su código de verificación. */
+  openConnect: (organizationId: string, token: string) => apiClient.post<{ url: string }>(`/organizations/${organizationId}/connect/login`, {}, token),
 };

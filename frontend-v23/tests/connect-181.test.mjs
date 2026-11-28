@@ -6,18 +6,21 @@ const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf
 
 // 181 (28-nov-2026): vínculo con ETNARA Connect. Solo la administración, nunca hogares; el código no se guarda en el
 // navegador; con la integración apagada (404) la tarjeta no aparece; desvincular pide confirmación.
-test("181: the Connect card is admin-only, hidden for homes and when the integration is off", () => {
+test("181: the Connect card: members open Connect, only admins link or unlink; hidden for homes and when off", () => {
   const page = read("src/pages/agency/AgencyOrganizationSettingsPage.tsx");
-  assert.match(page, /\{isOrgAdmin && organizationId && !residential && <ConnectLinkCard organizationId=\{organizationId\} \/>\}/);
+  assert.match(page, /\{organizationId && !residential && <ConnectLinkCard organizationId=\{organizationId\} isAdmin=\{isOrgAdmin\} \/>\}/);
   const card = read("src/features/connect/ConnectLinkCard.tsx");
   assert.match(card, /status === 404 \? "hidden"/);
   assert.match(card, /if \(state === "hidden"\) return null;/);
   assert.doesNotMatch(card, /localStorage|sessionStorage|indexedDB/i);
   assert.match(card, /title="¿Desvincular ETNARA Connect\?"/);
+  assert.match(card, /\{isAdmin && <Button variant="ghost" disabled=\{busy\} onClick=\{\(\) => setConfirmUnlink\(true\)\}>Desvincular<\/Button>\}/);
+  // C-1: solo se navega a la dirección /care/entrar#a=… que devuelve el servidor.
+  assert.match(card, /\/care\\\/entrar#a=/);
 });
 
 test("181: the API client only uses the 181 organization routes (never the service-to-service ones)", () => {
   const api = read("src/api/connect.ts");
-  for (const r of ["/connect`", "/connect/link-code`", "/connect/unlink`"]) assert.ok(api.includes(r), r);
+  for (const r of ["/connect`", "/connect/link-code`", "/connect/unlink`", "/connect/login`"]) assert.ok(api.includes(r), r);
   assert.doesNotMatch(api, /integrations\/connect/);
 });
