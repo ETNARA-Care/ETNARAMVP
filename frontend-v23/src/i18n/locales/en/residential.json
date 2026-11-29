@@ -870,7 +870,9 @@
       "description": "The residents assigned to you right now. You can only see and record care for them.",
       "emptyTitle": "No residents assigned",
       "emptyDetail": "When the administration assigns you residents they will show here.",
-      "until": "{{establishment}} · until {{time}}"
+      "until": "{{establishment}} · until {{time}}",
+      "sessionTitle": "Punch in to see your residents",
+      "sessionDetail": "With punches on, your assigned residents and activity logging are available only while you are punched in. They disappear when you punch out."
     },
     "toasts": {
       "assigned_one": "Resident assigned.",
@@ -1091,7 +1093,8 @@
     "errors": {
       "fallback": "Could not record. Please try again.",
       "notEnabled": "This activity type is not enabled at your home.",
-      "notAssigned": "This resident is no longer assigned to you."
+      "notAssigned": "This resident is no longer assigned to you.",
+      "sessionClosed": "Your attendance session is closed. Punch in to log activities."
     }
   },
   "family": {

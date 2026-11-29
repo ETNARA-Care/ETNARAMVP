@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Navigate } from "react-router-dom";
+import { Navigate, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "@/auth/AuthProvider";
 import { getToken } from "@/auth/token";
@@ -18,6 +18,8 @@ import { GuideLink } from "@/features/residential/GuideLink";
  * los residentes asignados AHORA (por la RLS y la asignación activa), y hasta cuándo. Sin asignación, ninguno.
  * 177 (F5): registrar actividades no clínicas de cada residente asignado (con fecha, hora y autor, que pone el servidor).
  * Sin señal, el registro espera en la cola cifrada del teléfono y se envía al volver.
+ * 182: con HOGAR_PONCHES, el backend solo devuelve residentes (y solo acepta actividades) con la sesión de asistencia
+ * abierta. Sin ella, la lista vacía explica que hay que ponchar la entrada y lleva a «Ponchar».
  */
 const fmt = (iso: string, lang: string | undefined) => new Date(iso).toLocaleString(lang === "en" ? "en-US" : "es-PR", { timeZone: "America/Puerto_Rico", hour: "numeric", minute: "2-digit" });
 
@@ -26,6 +28,8 @@ export function CaregiverResidentsPage() {
   const organizationId = activeOrganization?.id;
   const residential = isResidentialOrganization(activeOrganization);
   const enabled = useOrgFeature("HOGAR_ASIGNACIONES");
+  const punches = useOrgFeature("HOGAR_PONCHES");
+  const navigate = useNavigate();
   const { t, i18n } = useTranslation("residential");
   const lang = i18n.resolvedLanguage;
   const [state, setState] = useState<OrganizationScoped<MyResident[]> | null>(null);
@@ -56,7 +60,12 @@ export function CaregiverResidentsPage() {
       <PageHeader title={t("assignments.mine.title")} description={t("assignments.mine.description")} />
       <GuideLink to={CAREGIVER_GUIDE_PATH} />
       {current?.error ? <ErrorState kind="server" onRetry={() => { setState(null); void load(); }} /> : residents === null ? <Skeleton className="h-32" /> : residents.length === 0 ? (
-        <EmptyState title={t("assignments.mine.emptyTitle")} description={t("assignments.mine.emptyDetail")} />
+        punches ? (
+          <div className="flex flex-col gap-3" data-testid="residents-need-session">
+            <EmptyState title={t("assignments.mine.sessionTitle")} description={t("assignments.mine.sessionDetail")} />
+            <Button fullWidth onClick={() => navigate("/caregiver/ponchar")}>{t("attendance.punchMode.cta")}</Button>
+          </div>
+        ) : <EmptyState title={t("assignments.mine.emptyTitle")} description={t("assignments.mine.emptyDetail")} />
       ) : (
         <ul className="flex flex-col gap-3">
           {residents.map((r) => (
@@ -68,12 +77,13 @@ export function CaregiverResidentsPage() {
           ))}
         </ul>
       )}
-      {recording && recording.organizationId === organizationId && <ActivityDialog organizationId={recording.organizationId} resident={recording.resident} onClose={() => setRecording(null)} />}
+      {recording && recording.organizationId === organizationId && <ActivityDialog organizationId={recording.organizationId} resident={recording.resident} onClose={() => setRecording(null)}
+        onSessionClosed={() => { setRecording(null); void load(); }} />}
     </div>
   );
 }
 
-function ActivityDialog({ organizationId, resident, onClose }: { organizationId: string; resident: MyResident; onClose: () => void }) {
+function ActivityDialog({ organizationId, resident, onClose, onSessionClosed }: { organizationId: string; resident: MyResident; onClose: () => void; onSessionClosed: () => void }) {
   const { t } = useTranslation("residential");
   const toast = useToast();
   const queue = useCareEventQueue();
@@ -91,6 +101,7 @@ function ActivityDialog({ organizationId, resident, onClose }: { organizationId:
       onClose();
     } catch (e) {
       const code = (e as { code?: string } | null)?.code;
+      if (code === "ATTENDANCE_SESSION_REQUIRED") { toast.show(t("activities.errors.sessionClosed"), "danger"); onSessionClosed(); return; }
       toast.show(code === "EVENT_TYPE_NOT_ENABLED" ? t("activities.errors.notEnabled") : code === "RECIPIENT_NOT_IN_SHIFT_CONTEXT" ? t("activities.errors.notAssigned") : t("activities.errors.fallback"), "danger");
     } finally { setSaving(false); }
   };

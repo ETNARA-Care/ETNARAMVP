@@ -1,0 +1,25 @@
+// 182 (hogares): con HOGAR_PONCHES, «Mis residentes» y las actividades requieren la sesión de asistencia abierta.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const page = read("src/pages/caregiver/CaregiverResidentsPage.tsx");
+const queue = read("src/features/caregiver/careEventQueue.ts");
+const es = JSON.parse(read("src/i18n/locales/es/residential.json"));
+const en = JSON.parse(read("src/i18n/locales/en/residential.json"));
+
+test("sin sesión abierta (con ponches) la lista vacía lleva a «Ponchar»; sin ponches, el mensaje de siempre", () => {
+  assert.match(page, /const punches = useOrgFeature\("HOGAR_PONCHES"\);/);
+  assert.match(page, /punches \? \([\s\S]*data-testid="residents-need-session"[\s\S]*navigate\("\/caregiver\/ponchar"\)[\s\S]*\) : <EmptyState title=\{t\("assignments\.mine\.emptyTitle"\)\}/);
+  for (const cat of [es, en]) {
+    assert.ok(cat.assignments.mine.sessionTitle && cat.assignments.mine.sessionDetail);
+    assert.ok(cat.activities.errors.sessionClosed);
+  }
+});
+
+test("si el backend responde ATTENDANCE_SESSION_REQUIRED, se explica, se cierra el registro y se recarga la lista (el backend decide)", () => {
+  assert.match(page, /if \(code === "ATTENDANCE_SESSION_REQUIRED"\) \{ toast\.show\(t\("activities\.errors\.sessionClosed"\), "danger"\); onSessionClosed\(\); return; \}/);
+  assert.match(page, /onSessionClosed=\{\(\) => \{ setRecording\(null\); void load\(\); \}\}/);
+  assert.match(queue, /apiError\?\.code === "ATTENDANCE_SESSION_REQUIRED"/);
+});
