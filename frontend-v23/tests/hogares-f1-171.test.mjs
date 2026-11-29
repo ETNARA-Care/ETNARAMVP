@@ -73,6 +73,9 @@ test("geocerca: «Usar mi ubicación actual» rellena el centro con permiso; man
     for (const k of ["denied", "unavailable", "timeout", "unsupported"]) assert.ok(cat.geofence.locationError[k], k);
   }
   assert.match(esCat.geofence.useLocation, /Usar mi ubicación actual/);
+  assert.match(dialog, /disabled=\{busy \|\| locating \|\| !ok\}/);
+  assert.match(dialog, /setLat\(e\.target\.value\); setGeo\(null\);/);
+  assert.match(dialog, /setLng\(e\.target\.value\); setGeo\(null\);/);
 });
 
 test("cierre: comprobación previa, motivo y confirmación escrita; nada se borra", () => {

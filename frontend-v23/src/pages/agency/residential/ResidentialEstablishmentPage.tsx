@@ -362,7 +362,7 @@ function GeofenceDialog({ organizationId, establishmentId, current, onClose, onS
   const ok = radiusOk && centerOk && reason.trim().length >= 3;
   return (
     <Modal open onClose={onClose} title={t("establishments.geofence.dialogTitle")} sheetOnMobile
-      footer={<Footer onClose={onClose}><Button disabled={busy || !ok} onClick={async () => { setBusy(true); await onSave({ radiusMeters: r, latitude: la, longitude: lo, reason: reason.trim() }); setBusy(false); }}>{t("establishments.dialogs.save")}</Button></Footer>}>
+      footer={<Footer onClose={onClose}><Button disabled={busy || locating || !ok} onClick={async () => { setBusy(true); await onSave({ radiusMeters: r, latitude: la, longitude: lo, reason: reason.trim() }); setBusy(false); }}>{t("establishments.dialogs.save")}</Button></Footer>}>
       <div className="flex flex-col gap-3">
         <Input label={t("establishments.geofence.radiusLabel")} inputMode="numeric" value={radius} onChange={(e) => setRadius(e.target.value)} error={radiusOk ? undefined : t("establishments.geofence.radiusError")} />
         <div className="flex flex-col gap-1">
@@ -379,8 +379,8 @@ function GeofenceDialog({ organizationId, establishmentId, current, onClose, onS
           {geo && "error" in geo && <p className="text-[var(--text-small)] text-[var(--color-danger-700)]" role="alert">{t(`establishments.geofence.locationError.${geo.error}`)}</p>}
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <Input label={t("establishments.geofence.lat")} inputMode="decimal" value={lat} onChange={(e) => setLat(e.target.value)} />
-          <Input label={t("establishments.geofence.lng")} inputMode="decimal" value={lng} onChange={(e) => setLng(e.target.value)} error={centerOk ? undefined : t("establishments.geofence.centerError")} />
+          <Input label={t("establishments.geofence.lat")} inputMode="decimal" value={lat} onChange={(e) => { setLat(e.target.value); setGeo(null); }} />
+          <Input label={t("establishments.geofence.lng")} inputMode="decimal" value={lng} onChange={(e) => { setLng(e.target.value); setGeo(null); }} error={centerOk ? undefined : t("establishments.geofence.centerError")} />
         </div>
         {centerOk && la !== null && lo !== null && radiusOk && (
           <p className="text-[var(--text-small)] text-[var(--color-text-secondary)]" data-testid="geofence-preview">
