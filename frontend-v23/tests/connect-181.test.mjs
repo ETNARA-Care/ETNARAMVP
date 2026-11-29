@@ -41,7 +41,19 @@ test("182: the Connect transfers panel offers the linked recipient first and req
 test("183: the ETNARA plan card is test-mode only, admin-only for checkout and hidden when Stripe is off", () => {
   const card = read("src/features/saas/SaasPlanCard.tsx");
   assert.match(card, /status === 404 \? "hidden"/);
-  assert.match(card, /\{isAdmin && s\.plans\.filter\(\(p\) => p\.available\)/);
+  assert.match(card, /\{isAdmin && s\.plans\.filter\(\(p\) => p\.available[ &)]/);
   assert.match(card, /url\.startsWith\("https:\/\/checkout\.stripe\.com\/"\)/);
   assert.match(card, /modo de prueba/);
+});
+
+// 29-nov (lanzamiento de Connect): con los 30 días gratuitos de Connect aún sin empezar, la tarjeta no ofrece Premium
+// (ni pasar a Premium ni comprarlo) y lo explica; los planes de Care siguen igual.
+test("183: Premium is not offered while Connect's 30 free days have not started; Care plans unchanged", () => {
+  const api = read("src/api/saas.ts");
+  assert.match(api, /connectFreePending\?: boolean;/);
+  const card = read("src/features/saas/SaasPlanCard.tsx");
+  assert.match(card, /!s\.pendingPremiumAt && !s\.connectFreePending && s\.plans\.some\(\(p\) => p\.code === "premium" && p\.available\)/);
+  assert.match(card, /s\.plans\.filter\(\(p\) => p\.available && !\(p\.code === "premium" && s\.connectFreePending\)\)/);
+  assert.match(card, /data-testid="premium-espera-connect"/);
+  assert.match(card, /no pagas Connect antes de tiempo/);
 });

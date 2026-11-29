@@ -9,6 +9,8 @@ import { Badge, Button, Card, Skeleton, useToast } from "@/components/ui";
  * (modo de prueba: sin dinero real; la tarjeta se escribe solo en Stripe). Premium incluye ETNARA Connect con UN solo
  * cobro. Con una suscripción viva no se ofrece otra: el cambio de plan se hace en esa misma suscripción.
  */
+/** 29-nov · Lanzamiento de Connect: Premium incluye Connect, que tiene 30 días gratuitos que aún no empiezan. */
+const PREMIUM_ESPERA = "ETNARA Premium estará disponible cuando empiecen tus 30 días gratuitos de ETNARA Connect (al abrir a las familias). Así no pagas Connect antes de tiempo.";
 const NOMBRE: Record<SaasPlanCode, string> = { care_esencial: "Care Esencial", care_profesional: "Care Profesional", care_avanzado: "Care Avanzado", premium: "ETNARA Premium (Care + Connect)" };
 const money = (c: number | null) => (c === null ? "Precio por definir" : `${(c / 100).toLocaleString("es-PR", { style: "currency", currency: "USD" })} al mes`);
 
@@ -58,13 +60,15 @@ export function SaasPlanCard({ organizationId, isAdmin }: { organizationId: stri
             {e.activeUntil && <> · {e.cancelAtPeriodEnd ? "termina" : "se renueva"} el {new Date(e.activeUntil).toLocaleDateString("es-PR", { day: "numeric", month: "long", year: "numeric", timeZone: "America/Puerto_Rico" })}</>}
             {e.premium && <> · incluye ETNARA Connect (un solo cobro)</>}
             {s && typeof s === "object" && s.pendingPremiumAt && <><br />Premium empieza el {fecha(s.pendingPremiumAt)}, cuando termina lo ya pagado en Connect.</>}
-            {isAdmin && !e.premium && s && typeof s === "object" && !s.pendingPremiumAt && s.plans.some((p) => p.code === "premium" && p.available) && <>
+            {!e.premium && s && typeof s === "object" && s.connectFreePending && <><br /><span data-testid="premium-espera-connect">{PREMIUM_ESPERA}</span></>}
+            {isAdmin && !e.premium && s && typeof s === "object" && !s.pendingPremiumAt && !s.connectFreePending && s.plans.some((p) => p.code === "premium" && p.available) && <>
               <br /><Button className="mt-2" variant="secondary" disabled={busy} onClick={() => void premium()}>Pasar a ETNARA Premium (Care + Connect)</Button></>}
           </p>
         ) : (
           <div className="mt-2 flex flex-col gap-2">
             <p className="text-[var(--text-small)] text-[var(--color-text-secondary)]">Todavía no tienes un plan. No se cobra dinero real: es el modo de prueba de Stripe.</p>
-            {isAdmin && s.plans.filter((p) => p.available).map((p) => (
+            {s.connectFreePending && <p className="text-[var(--text-small)] text-[var(--color-text-secondary)]" data-testid="premium-espera-connect">{PREMIUM_ESPERA}</p>}
+            {isAdmin && s.plans.filter((p) => p.available && !(p.code === "premium" && s.connectFreePending)).map((p) => (
               <Button key={p.code} variant={p.code === "premium" ? "primary" : "secondary"} disabled={busy} onClick={() => void pagar(p.code)}>{NOMBRE[p.code]} · {money(p.amountCents)}</Button>
             ))}
             {!isAdmin && <p className="text-[var(--text-caption)] text-[var(--color-text-muted)]">La administración de tu organización elige el plan.</p>}
