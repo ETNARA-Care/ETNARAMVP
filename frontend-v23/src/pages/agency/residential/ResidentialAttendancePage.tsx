@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { printOrExplain, usePrintOnly } from "@/features/print/printOnly";
 import { Navigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import QRCode from "qrcode";
@@ -224,6 +225,8 @@ function CodesTab({ codes, busy, language, onPrint, onRevoke }: { codes: CodesVi
 /** Hoja para imprimir: el QR y el código se dibujan aquí con lo que acaba de derivar el servidor; no se guardan. */
 function PrintSheet({ print, onClose }: { print: PrintView; onClose: () => void }) {
   const { t, i18n } = useTranslation("residential");
+  const toast = useToast();
+  usePrintOnly();
   const [img, setImg] = useState<string | null>(null);
   useEffect(() => {
     let active = true;
@@ -233,9 +236,9 @@ function PrintSheet({ print, onClose }: { print: PrintView; onClose: () => void 
   }, [print.qr]);
   const lang = i18n.resolvedLanguage;
   return (
-    <div className="flex flex-col items-center gap-4 bg-white p-6 text-center text-black" data-testid="attendance-print">
+    <div className="flex flex-col items-center gap-4 bg-white p-6 text-center text-black" data-testid="attendance-print" data-print-only>
       <div className="flex gap-2 print:hidden">
-        <Button onClick={() => window.print()}>{t("attendance.printSheet.print")}</Button>
+        <Button onClick={() => printOrExplain(() => toast.show(t("print.openInSafari"), "info"))}>{t("attendance.printSheet.print")}</Button>
         <Button variant="ghost" onClick={onClose}>{t("attendance.printSheet.close")}</Button>
       </div>
       <h1 className="text-2xl font-semibold">{t("attendance.printSheet.title", { name: print.establishment.name })}</h1>

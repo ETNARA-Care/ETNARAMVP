@@ -141,6 +141,24 @@
   @page { margin: 14mm; }
 }
 
+/* 29-nov (hogares): calendario semanal y hoja del QR imprimibles desde iPhone. Con «etnara-print-only» en el body, al
+   imprimir solo sale lo marcado con [data-print-only]: el menú, el encabezado fijo, la franja, los avisos y la barra
+   inferior se retiran del flujo, igual que en las guías. El calendario sale en horizontal, siete columnas que se
+   reparten el ancho y textos que se parten en lugar de cortarse; los botones no se imprimen. */
+@media print {
+  body.etnara-print-only *:not(:has([data-print-only])):not([data-print-only]):not([data-print-only] *) { display: none !important; }
+  body.etnara-print-only, body.etnara-print-only *:has([data-print-only]) { min-height: 0 !important; height: auto !important; margin: 0 !important; padding: 0 !important; overflow: visible !important; position: static !important; transform: none !important; }
+  body.etnara-print-only [data-print-only] { width: 100% !important; max-width: none !important; box-shadow: none !important; }
+  body.etnara-print-only [data-print-only] button, body.etnara-print-only [data-print-only] a[href] { display: none !important; }
+  body.etnara-print-only [data-print-only] * { overflow: visible !important; white-space: normal !important; text-overflow: clip !important; overflow-wrap: anywhere; }
+  body.etnara-print-only [data-print-schedule] { font-size: 8pt; line-height: 1.25; color: #000; }
+  body.etnara-print-only [data-print-schedule] [data-testid="schedule-grid"] { display: grid !important; grid-template-columns: repeat(7, minmax(0, 1fr)) !important; gap: 3pt !important; }
+  body.etnara-print-only [data-print-schedule] [data-testid="schedule-grid"] > * { min-width: 0 !important; min-height: 0 !important; padding: 3pt !important; box-shadow: none !important; break-inside: avoid; }
+  body.etnara-print-only [data-print-schedule] [data-testid="schedule-entry"], body.etnara-print-only [data-print-schedule] [data-testid="schedule-individual"] { padding: 2pt !important; gap: 1pt !important; break-inside: avoid; }
+  body.etnara-print-only [data-print-schedule] h1 { font-size: 12pt; }
+  @page { size: landscape; margin: 8mm; }
+}
+
 /* 28-nov · Franja «Entorno de demostración» (DEMO_ENVIRONMENT): altura fija de una línea. Las barras fijas de los portales
    se desplazan --demo-banner-offset, que es 0 si la franja no existe (sin cambios para nadie) y su altura si existe. */
 :root { --demo-banner-h: 2.25rem; --demo-banner-offset: 0px; }

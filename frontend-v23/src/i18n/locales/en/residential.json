@@ -1265,5 +1265,8 @@
       ],
       "privacy": "You only see your family member's information. Staff schedules, shifts and personal details are not shared."
     }
+  },
+  "print": {
+    "openInSafari": "To print or save as PDF, open this page in Safari (not from the Home Screen icon) and tap «Print» again."
   }
 }
