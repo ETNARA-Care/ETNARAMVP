@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { printOrExplain, usePrintOnly } from "@/features/print/printOnly";
+import { printOrExplain, useLandscapePrint, usePrintOnly } from "@/features/print/printOnly";
 import { Navigate, Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "@/auth/AuthProvider";
@@ -43,6 +43,7 @@ export function ResidentialSchedulePage() {
   const toast = useToast();
   const lang = i18n.resolvedLanguage;
   usePrintOnly();
+  useLandscapePrint();
 
   const [estState, setEstState] = useState<OrganizationScoped<ScheduleEstablishment[]> | null>(null);
   const [selected, setSelected] = useState<{ organizationId: string; locationId: string } | null>(null);

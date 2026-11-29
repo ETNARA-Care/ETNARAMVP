@@ -20,7 +20,12 @@ test("al imprimir solo sale lo marcado: sin menú, encabezado fijo, franja ni av
 
 test("calendario: siete columnas que se reparten el ancho, en horizontal, sin textos cortados", () => {
   assert.match(css, /\[data-print-schedule\] \[data-testid="schedule-grid"\] \{ display: grid !important; grid-template-columns: repeat\(7, minmax\(0, 1fr\)\) !important;/);
-  assert.match(css, /@page \{ size: landscape; margin: 8mm; \}/);
+  // La orientación horizontal no es global (auditoría GPT): solo con el calendario abierto.
+  assert.doesNotMatch(css, /@page\s*\{[^}]*landscape/);
+  assert.match(helper, /style\.textContent = "@media print \{ @page \{ size: landscape; margin: 8mm; \} \}";/);
+  assert.match(helper, /return \(\) => style\.remove\(\);/);
+  assert.match(schedule, /useLandscapePrint\(\);/);
+  assert.doesNotMatch(attendance + guide, /useLandscapePrint/);
   assert.match(schedule, /<div data-print-only data-print-schedule className="contents">/);
   assert.match(schedule, /usePrintOnly\(\);/);
   assert.doesNotMatch(schedule, /onClick=\{\(\) => window\.print\(\)\}/);

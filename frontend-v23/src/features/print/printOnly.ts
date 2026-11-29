@@ -11,6 +11,20 @@ export function usePrintOnly(): void {
   }, []);
 }
 
+/**
+ * Página horizontal al imprimir, solo mientras el componente está montado (el calendario semanal). Así la orientación
+ * no es una regla global: agencias, independientes, guías y la hoja del QR imprimen como siempre.
+ */
+export function useLandscapePrint(): void {
+  useEffect(() => {
+    const style = document.createElement("style");
+    style.setAttribute("data-etnara-landscape-print", "");
+    style.textContent = "@media print { @page { size: landscape; margin: 8mm; } }";
+    document.head.appendChild(style);
+    return () => style.remove();
+  }, []);
+}
+
 /** ¿Abierto como app de la pantalla de inicio? Ahí iOS no abre el diálogo de impresión con window.print(). */
 export function isStandaloneApp(): boolean {
   const nav = window.navigator as Navigator & { standalone?: boolean };
