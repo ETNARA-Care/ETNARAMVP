@@ -19,6 +19,8 @@ export interface Shift {
   care_recipient_display_name?: string | null;
   /** 172: turno del calendario semanal de un hogar (sin residente): nombre del establecimiento. Nunca la habitación técnica. */
   establishment_name?: string | null;
+  /** 181 (hogares con HOGAR_PONCHES): la asistencia de este turno se registra en «Ponchar», no con «Comenzar / Finalizar». */
+  punch_mode?: boolean;
   /** 154: cierre sin servicio vigente (solo administración/supervisión). */
   closed_without_service?: boolean;
 }

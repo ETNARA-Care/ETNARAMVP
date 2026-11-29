@@ -420,6 +420,10 @@
       "room": "Habitación {{name}}",
       "resident": "Residente: {{name}}",
       "open": "Ver en Turnos"
+    },
+    "attendance": {
+      "in_progress": "Asistencia en curso",
+      "finished": "Asistencia finalizada"
     }
   },
   "mySchedule": {
@@ -598,12 +602,17 @@
     "alerts": {
       "explain": "Las alertas avisan de algo que revisar; no son prueba de fraude.",
       "emptyTitle": "Sin alertas",
-      "emptyDetail": "Aquí verás ponches fuera del perímetro, reincidencias, sesiones largas e intentos bloqueados.",
+      "emptyDetail": "Aquí verás tardanzas, salidas anticipadas, ausencias, sesiones sin cerrar, ponches fuera del perímetro, reincidencias, sesiones largas e intentos bloqueados.",
       "kind": {
         "outside_perimeter": "Ponche fuera del perímetro",
         "recidivism": "3 o más ponches fuera del perímetro en 7 días",
         "long_session": "Sesión abierta 16 horas o más (no se cierra sola)",
-        "attempts_blocked": "Intentos de código bloqueados"
+        "attempts_blocked": "Intentos de código bloqueados",
+        "late": "Llegada tarde (después de la tolerancia)",
+        "early_leave": "Salida antes de terminar el turno",
+        "absence": "Sin entrada pasada la tolerancia de ausencia",
+        "open_session": "Sesión sin cerrar después del fin del turno",
+        "absence_cleared": "Ausencia aclarada: llegó una entrada registrada a tiempo"
       },
       "seen": "Vista",
       "acknowledge": "Marcar como vista"
@@ -719,7 +728,14 @@
       "RESIDENTIAL_MANAGER_REQUIRED": "Solo la administración del hogar puede hacer esto.",
       "RESIDENTIAL_NOT_FOUND": "No se encontró.",
       "FEATURE_NOT_ENABLED": "La asistencia no está activada para este hogar.",
-      "INVALID_INPUT": "Revisa los datos: hay un valor no válido."
+      "INVALID_INPUT": "Revisa los datos: hay un valor no válido.",
+      "RESIDENTIAL_USE_PUNCHES": "En este hogar la entrada y la salida se registran en «Ponchar».",
+      "RESIDENTIAL_USE_ESTABLISHMENT_SHIFT": "En este hogar los turnos se crean para el establecimiento (o desde el calendario), para que se registren con ponches."
+    },
+    "punchMode": {
+      "title": "Este turno se registra en «Ponchar»",
+      "body": "Marca tu entrada y tu salida en «Ponchar» con el QR o el código del hogar. Si sales antes, marca tu salida igual: se registra la hora real y la administración recibe un aviso.",
+      "cta": "Ir a Ponchar"
     }
   },
   "assignments": {
