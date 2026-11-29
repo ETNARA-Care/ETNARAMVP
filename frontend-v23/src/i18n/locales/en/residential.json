@@ -171,7 +171,21 @@
       "reasonHint": "Every change is recorded with its author and reason.",
       "previous": "Previous changes",
       "historyLine": "{{date}}: {{from}} → {{to}} m{{center}} · {{reason}}{{actor}}",
-      "centerChanged": " · center changed"
+      "centerChanged": " · center changed",
+      "useLocation": "Use my current location",
+      "locating": "Getting location…",
+      "useLocationHint": "Do this inside the building, near its center. Your phone will ask for permission; the location is only used to fill in these two fields.",
+      "accuracy": "Approximate accuracy: ±{{meters}} m.",
+      "accuracyLow": "That is less precise than the radius: wait a few seconds by a window or outdoors and try again, or increase the radius.",
+      "locationError": {
+        "denied": "Location permission was not granted. Turn it on in Settings → Privacy → Location Services → Safari (or your browser) and try again, or type the coordinates.",
+        "unavailable": "The location could not be obtained. Check that location is on and try again.",
+        "timeout": "Getting the location took too long. Try again, ideally by a window or outdoors.",
+        "unsupported": "This browser cannot get the location here. Type the coordinates."
+      },
+      "preview": "Perimeter: a {{radius}} m circle around this point.",
+      "openMap": "View the point in Maps",
+      "mapLabel": "Geofence center"
     },
     "closure": {
       "title": "Close facility",

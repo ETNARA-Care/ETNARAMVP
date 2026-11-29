@@ -52,7 +52,27 @@ test("geocerca: 50–300 m, motivo obligatorio, sin rastreo ni ubicaciones de pe
   assert.match(esCat.geofence.explain, /nunca impide un ponche, no rastrea y no guarda la ubicación de las personas/);
   assert.match(enCat.geofence.explain, /never blocks a clock-in, does not track and does not store people's location/);
   assert.match(detail, /t\("establishments\.geofence\.explain"\)/);
-  assert.doesNotMatch(detail, /navigator\.geolocation/);
+  // La ubicación del teléfono solo se usa para fijar el centro del edificio: una lectura puntual al tocar el botón,
+  // nunca seguimiento (watchPosition) y nunca fuera del diálogo de la geocerca.
+  assert.doesNotMatch(detail, /watchPosition/);
+  assert.equal((detail.match(/navigator\.geolocation/g) ?? []).length, 1);
+  const dialog = detail.slice(detail.indexOf("function GeofenceDialog"), detail.indexOf("function CloseDialog"));
+  assert.match(dialog, /navigator\.geolocation\.getCurrentPosition\(/);
+  assert.match(dialog, /onClick=\{fillFromCurrentLocation\}/);
+});
+
+test("geocerca: «Usar mi ubicación actual» rellena el centro con permiso; manual, radio, motivo e historial se conservan", () => {
+  const dialog = detail.slice(detail.indexOf("function GeofenceDialog"), detail.indexOf("function CloseDialog"));
+  assert.match(dialog, /setLat\(p\.coords\.latitude\.toFixed\(6\)\); setLng\(p\.coords\.longitude\.toFixed\(6\)\)/);
+  assert.match(dialog, /t\("establishments\.geofence\.lat"\)/);
+  assert.match(dialog, /t\("establishments\.geofence\.lng"\)/);
+  assert.match(dialog, /residentialApi\.geofenceHistory/);
+  assert.match(dialog, /PERMISSION_DENIED/);
+  for (const cat of [esCat, enCat]) {
+    for (const k of ["useLocation", "useLocationHint", "accuracy", "accuracyLow", "preview", "openMap"]) assert.ok(cat.geofence[k], k);
+    for (const k of ["denied", "unavailable", "timeout", "unsupported"]) assert.ok(cat.geofence.locationError[k], k);
+  }
+  assert.match(esCat.geofence.useLocation, /Usar mi ubicación actual/);
 });
 
 test("cierre: comprobación previa, motivo y confirmación escrita; nada se borra", () => {
