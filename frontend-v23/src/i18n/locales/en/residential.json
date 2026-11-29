@@ -1268,5 +1268,17 @@
   },
   "print": {
     "openInSafari": "To print or save as PDF, open this page in Safari (not from the Home Screen icon) and tap «Print» again."
+  },
+  "residentPlacement": {
+    "title": "Establishment and room",
+    "establishment": "Establishment",
+    "room": "Room",
+    "none": "No establishment",
+    "noRoom": "No room assigned",
+    "notPlaced": "This active resident does not appear in any establishment until you place them.",
+    "place": "Place in an establishment",
+    "change": "Change establishment or room",
+    "history": "Transfer history",
+    "noEstablishments": "First create an establishment in Settings → Establishments."
   }
 }

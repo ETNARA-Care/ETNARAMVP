@@ -21,6 +21,8 @@ import { Badge, BottomSheet, Button, Card, EmptyState, ErrorState, Input, Modal,
 import { useAgencySupervision } from "@/features/agency/useAgencySupervision";
 import { updateCareRecipient } from "@/api/roster";
 import { ServiceLocationSection } from "@/features/serviceLocation/ServiceLocationSection";
+import { isResidentialOrganization } from "@/features/residential/modality";
+import { ResidentialPlacementCard } from "@/features/residential/ResidentialPlacementCard";
 import { AccessInvitationPanel } from "./AccessInvitationPanel";
 import { hasOrgFeature } from "@/auth/orgFeatures";
 import { PhotoConsentCard } from "@/features/activityPhotos/PhotoConsentCard";
@@ -99,6 +101,8 @@ export function AgencyResidentProfilePage() {
   const { activeOrganization, roles } = useAuth();
   const photoConsents = hasOrgFeature(activeOrganization?.features, "ACTIVITY_PHOTOS") && canReviewPhotos(roles);
   const organizationId = activeOrganization?.id;
+  // 29-nov: en un hogar, establecimiento y habitación (171) en lugar de la dirección del servicio y del turno por residente.
+  const residential = isResidentialOrganization(activeOrganization);
   const supervision = useAgencySupervision();
   const [resident, setResident] = useState<CareRecipient | null | undefined>(undefined);
   const [incidents, setIncidents] = useState<Incident[]>([]);
@@ -282,7 +286,7 @@ export function AgencyResidentProfilePage() {
           <dl className="flex flex-col gap-3">
             <ProfileField label="Nombre legal" value={`${resident.first_name} ${resident.last_name}`.trim()} />
             <ProfileField label="Fecha de nacimiento" value={resident.date_of_birth ? new Date(`${resident.date_of_birth}T00:00:00`).toLocaleDateString("es-PR", { dateStyle: "long" }) : "No registrada"} />
-            <ProfileField label="Habitación" value={resident.room_id || "No asignada"} />
+            {!residential && <ProfileField label="Habitación" value={resident.room_id || "No asignada"} />}
             <ProfileField label="Estado" value={resident.status === "active" ? "Activo" : "Archivado"} />
           </dl>
         </Card>
@@ -294,7 +298,9 @@ export function AgencyResidentProfilePage() {
         </Card>
       </div>
 
-      {organizationId && residentId && <ServiceLocationSection organizationId={organizationId} recipientId={residentId} />}
+      {organizationId && residentId && (residential
+        ? <ResidentialPlacementCard organizationId={organizationId} recipientId={residentId} displayName={recipientName(resident)} active={resident.status === "active"} onChanged={() => void load()} />
+        : <ServiceLocationSection organizationId={organizationId} recipientId={residentId} />)}
 
       {/* Fotos de actividades (E2): consentimientos, solo con ACTIVITY_PHOTOS y solo administración y supervisión. */}
       {organizationId && residentId && photoConsents && <PhotoConsentCard organizationId={organizationId} careRecipientId={residentId} />}
@@ -341,7 +347,7 @@ export function AgencyResidentProfilePage() {
         <AccessInvitationPanel organizationId={organizationId} type="family" careRecipientId={residentId} />
       )}
 
-      <Card>
+      {!residential && <Card>
         <div className="flex items-center gap-2 mb-4"><CalendarRange size={21} /><h2 className="font-medium text-[var(--color-text-primary)]">Turno y cuidador</h2></div>
         {!activeShift ? <p className="text-[var(--text-small)] text-[var(--color-text-muted)]">No hay turnos registrados.</p> : (
           <div className="flex items-start justify-between gap-3">
@@ -354,7 +360,7 @@ export function AgencyResidentProfilePage() {
             <StatusBadge status={activeShift.status} />
           </div>
         )}
-      </Card>
+      </Card>}
 
       <div>
         <h2 className="font-display text-[var(--text-h3)] text-[var(--color-text-primary)] mb-3">Incidentes abiertos</h2>

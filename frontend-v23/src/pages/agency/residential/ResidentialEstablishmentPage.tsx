@@ -263,8 +263,10 @@ function RoomDialog({ unit, room, units, onClose, onSave }: { unit: ResidentialU
   );
 }
 
-function PlaceDialog({ person, currentRoomId, establishmentId, organizationId, establishments, onClose, onSave }: {
-  person: ResidentialPerson; currentRoomId: string | null; establishmentId: string; organizationId: string;
+// 29-nov: también desde la ficha del residente (ResidentialPlacementCard). Sin establecimiento actual
+// (currentEstablishmentId = null) es la primera ubicación, no un traslado.
+export function PlaceDialog({ person, currentRoomId, establishmentId, currentEstablishmentId = establishmentId, organizationId, establishments, onClose, onSave }: {
+  person: ResidentialPerson; currentRoomId: string | null; establishmentId: string; currentEstablishmentId?: string | null; organizationId: string;
   establishments: ResidentialEstablishmentSummary[]; onClose: () => void;
   onSave: (b: { roomId: string | null; establishmentId?: string; reason?: string }) => Promise<void>;
 }) {
@@ -284,7 +286,7 @@ function PlaceDialog({ person, currentRoomId, establishmentId, organizationId, e
     }).catch(() => { if (active) setRooms([]); });
     return () => { active = false; };
   }, [organizationId, target, t]);
-  const transfer = target !== establishmentId;
+  const transfer = currentEstablishmentId !== null && target !== currentEstablishmentId;
   return (
     <Modal open onClose={onClose} title={t("establishments.dialogs.placeTitle", { name: person.displayName })} sheetOnMobile
       footer={<Footer onClose={onClose}><Button disabled={busy} onClick={async () => { setBusy(true); await onSave({ roomId: roomId || null, establishmentId: target, ...(reason.trim().length >= 3 ? { reason: reason.trim() } : {}) }); setBusy(false); }}>{t("establishments.dialogs.save")}</Button></Footer>}>
@@ -305,7 +307,7 @@ function PlaceDialog({ person, currentRoomId, establishmentId, organizationId, e
   );
 }
 
-function HistoryDialog({ organizationId, person, onClose }: { organizationId: string; person: ResidentialPerson; onClose: () => void }) {
+export function HistoryDialog({ organizationId, person, onClose }: { organizationId: string; person: ResidentialPerson; onClose: () => void }) {
   const { t, i18n } = useTranslation("residential");
   const [items, setItems] = useState<ResidentialPlacementEvent[] | null>(null);
   useEffect(() => { const t = getToken(); if (!t) return; let active = true;
