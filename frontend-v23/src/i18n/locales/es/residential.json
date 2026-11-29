@@ -1268,5 +1268,19 @@
   },
   "print": {
     "openInSafari": "Para imprimir o guardar en PDF, abre esta página en Safari (no desde el icono de la pantalla de inicio) y vuelve a tocar «Imprimir»."
+  },
+  "residentPlacement": {
+    "title": "Establecimiento y habitación",
+    "establishment": "Establecimiento",
+    "room": "Habitación",
+    "none": "Sin establecimiento",
+    "noRoom": "Sin habitación asignada",
+    "notPlaced": "Este residente activo no aparece en ningún establecimiento hasta que lo ubiques.",
+    "place": "Ubicar en un establecimiento",
+    "change": "Cambiar establecimiento o habitación",
+    "history": "Historial de traslados",
+    "noEstablishments": "Primero crea un establecimiento en Configuración → Establecimientos.",
+    "loadError": "No se pudo consultar la ubicación del residente.",
+    "retry": "Reintentar"
   }
 }
