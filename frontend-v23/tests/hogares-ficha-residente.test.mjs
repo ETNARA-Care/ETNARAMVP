@@ -34,3 +34,11 @@ test("al añadir un residente en un hogar se abre su ficha para ubicarlo; en age
   assert.match(residents, /if \(isResidentialOrganization\(activeOrganization\)\) \{[\s\S]*navigate\(`\/agency\/residents\/\$\{created\.id\}`\);/);
   assert.match(residents, /toast\.show\("Residente añadido correctamente\.", "success"\);/);
 });
+
+test("un fallo al consultar establecimientos se muestra como error con reintento, nunca como «sin ubicar»", () => {
+  assert.match(card, /\} catch \(e\) \{ setLoadError\(residentialErrorMessage\(e\)\); \}/);
+  assert.doesNotMatch(card, /catch \{ setPlacement\(null\)/);
+  assert.match(card, /\{loadError \? \(/);
+  assert.match(card, /onClick=\{\(\) => void load\(\)\}>\{t\("residentPlacement\.retry"\)\}/);
+  for (const cat of [es, en]) for (const k of ["loadError", "retry"]) assert.ok(cat.residentPlacement[k], k);
+});

@@ -21,9 +21,12 @@ export function ResidentialPlacementCard({ organizationId, recipientId, displayN
   const [establishments, setEstablishments] = useState<ResidentialEstablishmentSummary[] | null>(null);
   const [placement, setPlacement] = useState<Placement | undefined>(undefined);
   const [dialog, setDialog] = useState<"place" | "history" | null>(null);
+  // Un fallo de conexión o del servidor NO es «sin ubicar»: se muestra el error y se ofrece reintentar.
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const token = getToken(); if (!token) return;
+    setLoadError(null); setPlacement(undefined);
     try {
       const list = (await residentialApi.listEstablishments(organizationId, token)).establishments;
       setEstablishments(list);
@@ -35,7 +38,7 @@ export function ResidentialPlacementCard({ organizationId, recipientId, displayN
         if (found) break;
       }
       setPlacement(found);
-    } catch { setPlacement(null); setEstablishments([]); }
+    } catch (e) { setLoadError(residentialErrorMessage(e)); }
   }, [organizationId, recipientId]);
   useEffect(() => { void load(); }, [load]);
 
@@ -44,7 +47,12 @@ export function ResidentialPlacementCard({ organizationId, recipientId, displayN
   return (
     <Card data-testid="resident-placement">
       <div className="flex items-center gap-2 mb-4"><BedDouble size={21} /><h2 className="font-medium text-[var(--color-text-primary)]">{t("residentPlacement.title")}</h2></div>
-      {placement === undefined ? <Skeleton className="h-16" /> : (
+      {loadError ? (
+        <div className="flex flex-col gap-2" role="alert" data-testid="resident-placement-error">
+          <p className="text-[var(--text-small)] text-[var(--color-danger-700)]">{t("residentPlacement.loadError")} {loadError}</p>
+          <div><Button size="sm" variant="secondary" onClick={() => void load()}>{t("residentPlacement.retry")}</Button></div>
+        </div>
+      ) : placement === undefined ? <Skeleton className="h-16" /> : (
         <div className="flex flex-col gap-3">
           <dl className="flex flex-col gap-2">
             <div><dt className="text-[var(--text-caption)] text-[var(--color-text-muted)]">{t("residentPlacement.establishment")}</dt>

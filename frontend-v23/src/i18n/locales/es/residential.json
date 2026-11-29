@@ -1279,6 +1279,8 @@
     "place": "Ubicar en un establecimiento",
     "change": "Cambiar establecimiento o habitación",
     "history": "Historial de traslados",
-    "noEstablishments": "Primero crea un establecimiento en Configuración → Establecimientos."
+    "noEstablishments": "Primero crea un establecimiento en Configuración → Establecimientos.",
+    "loadError": "No se pudo consultar la ubicación del residente.",
+    "retry": "Reintentar"
   }
 }
