@@ -53,6 +53,7 @@ function requestMessage(error: unknown): string {
   const apiError = error as ApiError;
   if (apiError.status === 0) return "No hay conexión con el servidor.";
   if (apiError.code === "SCHEDULE_CONFLICT") return "El cuidador ya tiene otro turno en ese horario.";
+  if (apiError.code === "RESIDENTIAL_USE_ESTABLISHMENT_SHIFT") return "En este hogar los turnos se crean para el establecimiento (o desde el calendario), para que se registren con ponches.";
   if (apiError.code?.startsWith("WORKER_NOT_ELIGIBLE")) return "El cuidador no cumple los requisitos para ser asignado.";
   if (apiError.code === "NO_APPLICABLE_REQUIREMENT_SET") return "La agencia todavía no configuró los requisitos para el puesto de este cuidador. Configúralos en Cumplimiento → Políticas.";
   if (apiError.code === "ASSIGNMENT_ALREADY_EXISTS") return "El cuidador ya está asignado a este turno.";
@@ -228,6 +229,8 @@ function AgencyShiftsContent() {
   // 27-nov (decisión B de Rafa): «Todo el establecimiento» solo con HOGAR_CALENDARIO encendido en el hogar (el backend
   // también lo exige). Apagado, «Crear turno» es el de siempre: para una persona residente.
   const establishmentShifts = residentialHome && hasOrgFeature(activeOrganization?.features, "HOGAR_CALENDARIO");
+  // 181: con ponches, todo turno del hogar es del establecimiento (el que admite ponches); el backend rechaza los demás.
+  const punchesOn = residentialHome && hasOrgFeature(activeOrganization?.features, "HOGAR_PONCHES");
   useEffect(() => {
     const token = getToken();
     if (!establishmentShifts || !creating || !organizationId || !token) return;
@@ -237,7 +240,7 @@ function AgencyShiftsContent() {
       .catch(() => { if (alive) setHomeEstablishments([]); });
     return () => { alive = false; };
   }, [establishmentShifts, creating, organizationId]);
-  const forEstablishment = establishmentShifts && target === "establishment";
+  const forEstablishment = establishmentShifts && (punchesOn || target === "establishment");
   const effectiveEstablishmentId = establishmentId || homeEstablishments[0]?.id || "";
   const effectiveRecipientId = recipientId || recipients[0]?.id || "";
   const genericLocations = useLocationOptions(organizationId, creating && !smartMatchId ? effectiveRecipientId : "");
@@ -523,7 +526,7 @@ function AgencyShiftsContent() {
 
       <Modal open={creating && !smartMatchId} onClose={() => !saving && setCreating(false)} title="Crear y asignar turno" footer={<><Button variant="secondary" onClick={() => setCreating(false)} disabled={saving}>Cancelar</Button><Button onClick={() => void saveNewShift()} disabled={saving || coverageLoading || (forEstablishment ? !effectiveEstablishmentId : !effectiveRecipientId) || !effectiveWorkerId || !selectedWorkerAllowed}>{saving ? "Guardando..." : "Crear y asignar"}</Button></>}>
         <div className="flex flex-col gap-4">
-          {establishmentShifts && (
+          {establishmentShifts && !punchesOn && (
             <fieldset className="flex flex-col gap-2" data-testid="shift-target">
               <legend className="mb-1 text-[var(--text-small)] font-medium text-[var(--color-text-primary)]">{tr("shiftTarget.legend")}</legend>
               <Radio name="shift-target" label={tr("shiftTarget.resident")} checked={target === "resident"} onChange={() => { setTarget("resident"); setCoverageCandidates(null); }} />

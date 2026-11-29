@@ -282,6 +282,7 @@ function EntryCard({ entry, warned, onEdit, onRemove }: { entry: ScheduleEntry; 
       <div className="flex flex-wrap gap-1">
         <Badge tone={entry.published ? "success" : "neutral"}>{entry.published ? t("schedule.status.publishedShort") : t("schedule.status.draft")}</Badge>
         {entry.assignmentStatus && <Badge tone={entry.assignmentStatus === "accepted" ? "success" : "accent"}>{t(`schedule.assignment.${entry.assignmentStatus}`)}</Badge>}
+        {entry.attendance && <Badge tone={entry.attendance === "finished" ? "success" : "accent"} data-testid="attendance-indicator">{t(`schedule.attendance.${entry.attendance}`)}</Badge>}
         {entry.substitution && <Badge tone="warning">{t("assignments.scheduleSubstitution", { name: entry.substitution.substituteName ?? t("assignments.unnamed"), time: timeOf(entry.substitution.effectiveAt) })}</Badge>}
         {warned && <Badge tone="warning">{t("schedule.warnings.badge")}</Badge>}
       </div>
@@ -306,6 +307,7 @@ function IndividualCard({ shift, warned }: { shift: ScheduleIndividualShift; war
       <div className="flex flex-wrap gap-1">
         <Badge tone="neutral">{t("schedule.individual.badge")}</Badge>
         {shift.assignmentStatus && <Badge tone={shift.assignmentStatus === "accepted" ? "success" : "accent"}>{t(`schedule.assignment.${shift.assignmentStatus}`)}</Badge>}
+        {shift.attendance && <Badge tone={shift.attendance === "finished" ? "success" : "accent"} data-testid="attendance-indicator">{t(`schedule.attendance.${shift.attendance}`)}</Badge>}
         {warned && <Badge tone="warning">{t("schedule.warnings.badge")}</Badge>}
       </div>
       <Link to={`/agency/shifts/${shift.shiftId}`} className="text-[var(--color-accent-700)] underline print:hidden">{t("schedule.individual.open")}</Link>

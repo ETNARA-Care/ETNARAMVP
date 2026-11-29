@@ -21,7 +21,8 @@ test("B5: the list shows overdue shifts apart, not as active «Asignados»", () 
 
 test("B5: an overdue shift offers no «En camino», «Llegué» or «Comenzar»; early start waits until 2 h before", () => {
   const page = read("src/pages/caregiver/CaregiverShiftDetailPage.tsx");
-  assert.match(page, /const overdue = visitStatus === "not_started" && isOverdueUnstarted\(shift, openedAt\);/);
+  // 181: un turno en modo ponches no muestra el aviso de «sin registro de inicio» (se registra en «Ponchar»).
+  assert.match(page, /const overdue = visitStatus === "not_started" && shift\.punch_mode !== true && isOverdueUnstarted\(shift, openedAt\);/);
   assert.match(page, /shift\.status !== "completed" && !overdue;/);
   assert.match(page, /data-testid="overdue-notice"/);
   assert.match(page, /disabled=\{saving \|\| tooEarly\}/);

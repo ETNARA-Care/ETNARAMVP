@@ -420,6 +420,10 @@
       "room": "Room {{name}}",
       "resident": "Resident: {{name}}",
       "open": "Open in Shifts"
+    },
+    "attendance": {
+      "in_progress": "Attendance in progress",
+      "finished": "Attendance finished"
     }
   },
   "mySchedule": {
@@ -598,12 +602,17 @@
     "alerts": {
       "explain": "Alerts flag something to review; they are not proof of fraud.",
       "emptyTitle": "No alerts",
-      "emptyDetail": "Here you will see punches outside the perimeter, repeat cases, long sessions and blocked attempts.",
+      "emptyDetail": "Here you will see late arrivals, early departures, absences, open sessions, punches outside the perimeter, recidivism, long sessions and blocked attempts.",
       "kind": {
         "outside_perimeter": "Punch outside the perimeter",
         "recidivism": "3 or more punches outside the perimeter in 7 days",
         "long_session": "Session open 16 hours or more (it does not close by itself)",
-        "attempts_blocked": "Code attempts blocked"
+        "attempts_blocked": "Code attempts blocked",
+        "late": "Late arrival (after the tolerance)",
+        "early_leave": "Left before the end of the shift",
+        "absence": "No arrival after the absence tolerance",
+        "open_session": "Session still open after the end of the shift",
+        "absence_cleared": "Absence cleared: an on-time arrival was synced"
       },
       "seen": "Seen",
       "acknowledge": "Mark as seen"
@@ -719,7 +728,14 @@
       "RESIDENTIAL_MANAGER_REQUIRED": "Only the home's management can do this.",
       "RESIDENTIAL_NOT_FOUND": "Not found.",
       "FEATURE_NOT_ENABLED": "Attendance is not enabled for this home.",
-      "INVALID_INPUT": "Check the data: a value is not valid."
+      "INVALID_INPUT": "Check the data: a value is not valid.",
+      "RESIDENTIAL_USE_PUNCHES": "In this home, arrival and departure are recorded in «Punch».",
+      "RESIDENTIAL_USE_ESTABLISHMENT_SHIFT": "In this home, shifts are created for the establishment (or from the calendar) so they are recorded with punches."
+    },
+    "punchMode": {
+      "title": "This shift is recorded in «Punch»",
+      "body": "Record your arrival and departure in «Punch» with the home's QR or code. If you leave early, still record your departure: the real time is saved and the administration is notified.",
+      "cta": "Go to Punch"
     }
   },
   "assignments": {

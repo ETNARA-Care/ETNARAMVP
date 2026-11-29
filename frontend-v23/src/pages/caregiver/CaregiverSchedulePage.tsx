@@ -115,7 +115,8 @@ export function CaregiverSchedulePage() {
                                   <span className="text-[var(--color-text-secondary)]"> · {formatHours(s!.durationMinutes, lang)}</span>
                                 </span>
                                 <span className="text-[var(--color-text-primary)]">{s!.establishmentName ?? t("mySchedule.establishmentFallback")}{s!.roomName ? ` · ${t("schedule.individual.room", { name: s!.roomName })}` : ""}{s!.residentName ? ` · ${s!.residentName}` : ""}</span>
-                                <span><Badge tone={s!.assignmentStatus === "accepted" ? "success" : "accent"}>{t(`schedule.assignment.${s!.assignmentStatus}`)}</Badge></span>
+                                <span className="flex flex-wrap gap-1"><Badge tone={s!.assignmentStatus === "accepted" ? "success" : "accent"}>{t(`schedule.assignment.${s!.assignmentStatus}`)}</Badge>
+                                  {s!.attendance && <Badge tone={s!.attendance === "finished" ? "success" : "accent"} data-testid="attendance-indicator">{t(`schedule.attendance.${s!.attendance}`)}</Badge>}</span>
                               </Link>
                             </li>
                           );
