@@ -1265,5 +1265,8 @@
       ],
       "privacy": "Solo ves la información de tu familiar. Los horarios, turnos y datos personales del personal no se comparten."
     }
+  },
+  "print": {
+    "openInSafari": "Para imprimir o guardar en PDF, abre esta página en Safari (no desde el icono de la pantalla de inicio) y vuelve a tocar «Imprimir»."
   }
 }

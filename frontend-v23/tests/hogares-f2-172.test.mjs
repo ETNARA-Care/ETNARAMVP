@@ -48,7 +48,8 @@ test("F2: el portal no cambia reglas: no decide elegibilidad ni bloquea a nadie 
 test("F2: CSV seguro con csvLines y vista para imprimir", () => {
   assert.match(page, /import \{ csvLines \} from "@\/features\/export\/csv";/);
   assert.match(page, /new Blob\(\[csvLines\(rows\)\]/);
-  assert.match(page, /window\.print\(\)/);
+  // 29-nov: imprime con printOrExplain (en la app de la pantalla de inicio explica que hay que abrir Safari).
+  assert.match(page, /printOrExplain\(/);
   assert.match(page, /print:hidden/);
   assert.match(page, /hidden print:block/);
 });

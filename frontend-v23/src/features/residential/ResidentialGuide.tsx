@@ -1,9 +1,10 @@
 import { useEffect } from "react";
+import { printOrExplain } from "@/features/print/printOnly";
 import { Navigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Printer } from "lucide-react";
 import { useAuth } from "@/auth/AuthProvider";
-import { Button } from "@/components/ui";
+import { Button, useToast } from "@/components/ui";
 import { isResidentialOrganization } from "@/features/residential/modality";
 
 /**
@@ -17,6 +18,7 @@ const fallback: Record<GuideAudience, string> = { admin: "/agency", caregiver: "
 export function ResidentialGuide({ audience }: { audience: GuideAudience }) {
   const { activeOrganization } = useAuth();
   const { t } = useTranslation("residential");
+  const toast = useToast();
   const residential = isResidentialOrganization(activeOrganization);
   useEffect(() => {
     document.body.classList.add("etnara-print-guide");
@@ -33,7 +35,7 @@ export function ResidentialGuide({ audience }: { audience: GuideAudience }) {
           <h1 className="font-display text-[1.75rem] leading-tight text-[#102b57] print:text-black">{t(`guides.${audience}.title`)}</h1>
           <p className="mt-1 text-sm text-[#475467] print:text-black">{t(`guides.${audience}.intro`)}</p>
         </div>
-        <div className="print:hidden"><Button icon={<Printer size={16} aria-hidden />} onClick={() => window.print()}>{t("guides.print")}</Button></div>
+        <div className="print:hidden"><Button icon={<Printer size={16} aria-hidden />} onClick={() => printOrExplain(() => toast.show(t("print.openInSafari"), "info"))}>{t("guides.print")}</Button></div>
       </header>
       <ol className="grid gap-3 sm:grid-cols-2 print:grid-cols-2">
         {Array.isArray(sections) && sections.map((s, i) => (
