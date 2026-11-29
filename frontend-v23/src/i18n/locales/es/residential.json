@@ -171,7 +171,21 @@
       "reasonHint": "Cada cambio queda registrado con su autor y su motivo.",
       "previous": "Cambios anteriores",
       "historyLine": "{{date}}: {{from}} → {{to}} m{{center}} · {{reason}}{{actor}}",
-      "centerChanged": " · centro cambiado"
+      "centerChanged": " · centro cambiado",
+      "useLocation": "Usar mi ubicación actual",
+      "locating": "Obteniendo ubicación…",
+      "useLocationHint": "Hazlo dentro del edificio, cerca del centro. El teléfono te pedirá permiso; la ubicación solo se usa para rellenar estos dos campos.",
+      "accuracy": "Precisión aproximada: ±{{meters}} m.",
+      "accuracyLow": "Es menor que el radio: espera unos segundos junto a una ventana o al aire libre y vuelve a intentarlo, o amplía el radio.",
+      "locationError": {
+        "denied": "No se dio permiso de ubicación. Actívalo en Ajustes → Privacidad → Localización → Safari (o tu navegador) y vuelve a intentarlo, o escribe las coordenadas a mano.",
+        "unavailable": "No se pudo obtener la ubicación. Comprueba que la localización del teléfono está activada y vuelve a intentarlo.",
+        "timeout": "La ubicación tardó demasiado. Vuelve a intentarlo, mejor junto a una ventana o al aire libre.",
+        "unsupported": "Este navegador no permite obtener la ubicación aquí. Escribe las coordenadas a mano."
+      },
+      "preview": "Perímetro: círculo de {{radius}} m alrededor de este punto.",
+      "openMap": "Ver el punto en Mapas",
+      "mapLabel": "Centro de la geocerca"
     },
     "closure": {
       "title": "Cerrar establecimiento",

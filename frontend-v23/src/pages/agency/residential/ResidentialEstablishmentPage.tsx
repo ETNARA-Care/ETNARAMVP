@@ -341,6 +341,18 @@ function GeofenceDialog({ organizationId, establishmentId, current, onClose, onS
   const [reason, setReason] = useState("");
   const [history, setHistory] = useState<ResidentialGeofenceEvent[]>([]);
   const [busy, setBusy] = useState(false);
+  // «Usar mi ubicación actual»: el GPS del teléfono, solo al tocar el botón y con el permiso del navegador.
+  // Rellena latitud y longitud del edificio; no se guarda nada hasta pulsar «Guardar» (con motivo).
+  const [locating, setLocating] = useState(false);
+  const [geo, setGeo] = useState<{ accuracy: number } | { error: "denied" | "unavailable" | "timeout" | "unsupported" } | null>(null);
+  const fillFromCurrentLocation = () => {
+    if (!("geolocation" in navigator) || !window.isSecureContext) { setGeo({ error: "unsupported" }); return; }
+    setLocating(true); setGeo(null);
+    navigator.geolocation.getCurrentPosition(
+      (p) => { setLat(p.coords.latitude.toFixed(6)); setLng(p.coords.longitude.toFixed(6)); setGeo({ accuracy: Math.round(p.coords.accuracy) }); setLocating(false); },
+      (e) => { setGeo({ error: e.code === e.PERMISSION_DENIED ? "denied" : e.code === e.TIMEOUT ? "timeout" : "unavailable" }); setLocating(false); },
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+  };
   useEffect(() => { const t = getToken(); if (!t) return; let active = true;
     void residentialApi.geofenceHistory(organizationId, establishmentId, t).then((r) => { if (active) setHistory(r.history); }).catch(() => { if (active) setHistory([]); });
     return () => { active = false; }; }, [organizationId, establishmentId]);
@@ -350,13 +362,34 @@ function GeofenceDialog({ organizationId, establishmentId, current, onClose, onS
   const ok = radiusOk && centerOk && reason.trim().length >= 3;
   return (
     <Modal open onClose={onClose} title={t("establishments.geofence.dialogTitle")} sheetOnMobile
-      footer={<Footer onClose={onClose}><Button disabled={busy || !ok} onClick={async () => { setBusy(true); await onSave({ radiusMeters: r, latitude: la, longitude: lo, reason: reason.trim() }); setBusy(false); }}>{t("establishments.dialogs.save")}</Button></Footer>}>
+      footer={<Footer onClose={onClose}><Button disabled={busy || locating || !ok} onClick={async () => { setBusy(true); await onSave({ radiusMeters: r, latitude: la, longitude: lo, reason: reason.trim() }); setBusy(false); }}>{t("establishments.dialogs.save")}</Button></Footer>}>
       <div className="flex flex-col gap-3">
         <Input label={t("establishments.geofence.radiusLabel")} inputMode="numeric" value={radius} onChange={(e) => setRadius(e.target.value)} error={radiusOk ? undefined : t("establishments.geofence.radiusError")} />
-        <div className="grid grid-cols-2 gap-3">
-          <Input label={t("establishments.geofence.lat")} inputMode="decimal" value={lat} onChange={(e) => setLat(e.target.value)} />
-          <Input label={t("establishments.geofence.lng")} inputMode="decimal" value={lng} onChange={(e) => setLng(e.target.value)} error={centerOk ? undefined : t("establishments.geofence.centerError")} />
+        <div className="flex flex-col gap-1">
+          <div><Button variant="secondary" size="sm" disabled={locating} onClick={fillFromCurrentLocation} data-testid="geofence-use-location">
+            {locating ? t("establishments.geofence.locating") : t("establishments.geofence.useLocation")}
+          </Button></div>
+          <p className="text-[var(--text-small)] text-[var(--color-text-secondary)]">{t("establishments.geofence.useLocationHint")}</p>
+          {geo && "accuracy" in geo && (
+            <p className="text-[var(--text-small)] text-[var(--color-text-secondary)]" role="status">
+              {t("establishments.geofence.accuracy", { meters: geo.accuracy })}
+              {radiusOk && geo.accuracy > r ? ` ${t("establishments.geofence.accuracyLow")}` : ""}
+            </p>
+          )}
+          {geo && "error" in geo && <p className="text-[var(--text-small)] text-[var(--color-danger-700)]" role="alert">{t(`establishments.geofence.locationError.${geo.error}`)}</p>}
         </div>
+        <div className="grid grid-cols-2 gap-3">
+          <Input label={t("establishments.geofence.lat")} inputMode="decimal" value={lat} onChange={(e) => { setLat(e.target.value); setGeo(null); }} />
+          <Input label={t("establishments.geofence.lng")} inputMode="decimal" value={lng} onChange={(e) => { setLng(e.target.value); setGeo(null); }} error={centerOk ? undefined : t("establishments.geofence.centerError")} />
+        </div>
+        {centerOk && la !== null && lo !== null && radiusOk && (
+          <p className="text-[var(--text-small)] text-[var(--color-text-secondary)]" data-testid="geofence-preview">
+            {t("establishments.geofence.preview", { radius: r })}{" "}
+            <a className="font-medium text-[var(--color-navy-900)] underline" href={`https://maps.apple.com/?ll=${la},${lo}&q=${encodeURIComponent(t("establishments.geofence.mapLabel"))}`} target="_blank" rel="noopener noreferrer">
+              {t("establishments.geofence.openMap")}
+            </a>
+          </p>
+        )}
         <Textarea label={t("establishments.geofence.reason")} value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} hint={t("establishments.geofence.reasonHint")} />
         {history.length > 0 && (
           <div className="flex flex-col gap-1">
