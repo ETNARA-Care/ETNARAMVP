@@ -13,6 +13,8 @@ import { familyPhotos } from "@/features/activityPhotos/familyPhotos";
 import { FamilyPhotoThumb } from "@/features/activityPhotos/FamilyPhotos";
 import { useFamilyPhotoViewer } from "@/features/activityPhotos/useFamilyPhotoViewer";
 import { useFamilyRefresh } from "@/features/activityPhotos/useFamilyRefresh";
+import { PhotoReceiptCard } from "@/features/activityPhotos/PhotoReceiptCard";
+import { usePhotoReceipt } from "@/features/activityPhotos/usePhotoReceipt";
 import { familyRecipientName, pickRecipient, useFamilyRecipient } from "@/features/family/familyRecipient";
 import { activityText, roleText } from "@/features/residential/familyActivity";
 import { FAMILY_GUIDE_PATH, isResidentialOrganization } from "@/features/residential/modality";
@@ -85,6 +87,10 @@ function ActivityList({ items, organizationId, testId }: { items: FamilyTimeline
 export function ResidentialFamilyHome() {
   const { t } = useTranslation("residential");
   const { state, error, load } = useResidentialFamily();
+  // 184: con ACTIVITY_PHOTOS, la autorización individual del familiar para recibir fotos (la misma que en agencias).
+  const { activeOrganization } = useAuth();
+  const photosOn = hasOrgFeature(activeOrganization?.features, "ACTIVITY_PHOTOS");
+  const photoReceipt = usePhotoReceipt(state?.recipient?.organizationId, state?.recipient?.recipientId, photosOn);
   if (error) return <ErrorState kind="server" onRetry={() => void load()} />;
   if (!state) return <div className="space-y-3"><Skeleton className="h-24" /><Skeleton className="h-40" /></div>;
   if (!state.recipient) return <EmptyState title={t("family.noRecipientTitle")} description={t("family.noRecipientDetail")} />;
@@ -115,6 +121,7 @@ export function ResidentialFamilyHome() {
         {today.length === 0 ? <p className="py-3 text-sm text-[#667085]">{t("family.todayEmpty")}</p>
           : <ActivityList items={today.slice(0, 5)} organizationId={r.organizationId} testId="residential-family-today" />}
       </section>
+      {photosOn && <PhotoReceiptCard name={familyRecipientName(r)} receipt={photoReceipt.receipt} state={photoReceipt.state} decide={photoReceipt.decide} onChanged={() => void load()} />}
       <p className="px-1 text-xs leading-5 text-[#667085]">{t("family.privacyNote")}</p>
       <GuideLink to={FAMILY_GUIDE_PATH} className="px-1" />
     </div>

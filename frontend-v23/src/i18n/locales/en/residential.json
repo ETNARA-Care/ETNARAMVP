@@ -1096,7 +1096,9 @@
       "notEnabled": "This activity type is not enabled at your home.",
       "notAssigned": "This resident is no longer assigned to you.",
       "sessionClosed": "Your attendance session is closed. Punch in to log activities."
-    }
+    },
+    "queuedNoPhoto": "Offline: the activity was saved on the phone and will be sent when you reconnect. The photo was not kept (photos need internet).",
+    "photoSentAdminOnly": "Activity and photo saved. The photo is visible to the home's administration only."
   },
   "family": {
     "eyebrow": "Your family member at the home",
