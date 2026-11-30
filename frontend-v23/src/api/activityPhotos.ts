@@ -42,6 +42,17 @@ export async function getShiftPhotoEligibility(organizationId: string, shiftId: 
   }
 }
 
+/** Hogares (184): antes de registrar, ¿puede añadir una foto a ESTE residente asignado en este turno? 404 = no. */
+export async function getResidentPhotoEligibility(organizationId: string, shiftId: string, careRecipientId: string, token: string): Promise<boolean> {
+  try {
+    const result = await apiClient.get<{ canAttach: boolean }>(`/organizations/${organizationId}/shifts/${shiftId}/photo-eligibility?careRecipientId=${encodeURIComponent(careRecipientId)}`, token);
+    return result.canAttach === true;
+  } catch (error) {
+    if (notFound(error)) return false;
+    throw error;
+  }
+}
+
 /** Para una actividad ya guardada (reintento): ¿todavía se puede añadir la foto? 404 = no. */
 export async function getActivityPhotoEligibility(organizationId: string, careEventId: string, token: string): Promise<boolean> {
   try {

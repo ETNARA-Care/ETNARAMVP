@@ -6,7 +6,11 @@ import { getToken } from "@/auth/token";
 import { useOrgFeature } from "@/auth/orgFeatures";
 import { Button, Card, EmptyState, ErrorState, Input, Modal, PageHeader, Select, Skeleton, Textarea, useToast } from "@/components/ui";
 import type { CareEventTypeCode } from "@/api/careEvents";
-import { useCareEventQueue } from "@/features/caregiver/careEventQueue";
+import { isConnectivityError, useCareEventQueue } from "@/features/caregiver/careEventQueue";
+import { getResidentPhotoEligibility, uploadActivityPhoto } from "@/api/activityPhotos";
+import { PhotoPicker, type PhotoEligibility } from "@/features/activityPhotos/PhotoPicker";
+import type { PreparedPhoto } from "@/features/activityPhotos/preparePhoto";
+import { photoErrorKey } from "@/features/activityPhotos/photoErrors";
 import { ACTIVITY_OPTIONS, ACTIVITY_TYPES, activityInput, TYPE_FIELDS, valueKey, type OptionField } from "@/features/residential/activities";
 import { assignmentsApi, type MyResident } from "@/api/residentialAssignments";
 import { createLatestRequest, scopedTo, type OrganizationScoped } from "@/features/residential/latestRequest";
@@ -90,14 +94,46 @@ function ActivityDialog({ organizationId, resident, onClose, onSessionClosed }: 
   const [type, setType] = useState<CareEventTypeCode>("MEAL");
   const [values, setValues] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  // 184: foto opcional con ACTIVITY_PHOTOS, con lo de agencias (PhotoPicker, preparePhoto, subida). El servidor lo
+  // comprueba todo (residente asignado, sesión abierta, consentimiento); sin conexión no se ofrece.
+  const { t: tp } = useTranslation("photos");
+  const photosOn = useOrgFeature("ACTIVITY_PHOTOS");
+  const [photoEligibility, setPhotoEligibility] = useState<PhotoEligibility>("loading");
+  const [photo, setPhoto] = useState<PreparedPhoto | null>(null);
+  useEffect(() => {
+    if (!photosOn) return;
+    const token = getToken();
+    if (!token) return;
+    if (navigator.onLine === false) { setPhotoEligibility("offline"); return; }
+    let cancelled = false;
+    getResidentPhotoEligibility(organizationId, resident.shiftId, resident.careRecipientId, token)
+      .then((ok) => { if (!cancelled) setPhotoEligibility(ok ? "allowed" : "blocked"); })
+      .catch((err) => { if (!cancelled) setPhotoEligibility(isConnectivityError(err) ? "offline" : "blocked"); });
+    return () => { cancelled = true; };
+  }, [photosOn, organizationId, resident.shiftId, resident.careRecipientId]);
   const input = activityInput(type, values);
   const set = (k: string, v: string) => setValues((x) => ({ ...x, [k]: v }));
   const save = async () => {
     if (!input) return;
     setSaving(true);
     try {
-      const outcome = await queue.submit({ organizationId, shiftId: resident.shiftId, label: t(`activities.types.${type}`), input: { typeCode: type, careRecipientId: resident.careRecipientId, ...input } });
-      toast.show(outcome === "queued" ? t("activities.queued") : t("activities.saved"), outcome === "queued" ? "warning" : "success");
+      const args = { organizationId, shiftId: resident.shiftId, label: t(`activities.types.${type}`), input: { typeCode: type, careRecipientId: resident.careRecipientId, ...input } };
+      if (!photo) {
+        const outcome = await queue.submit(args);
+        toast.show(outcome === "queued" ? t("activities.queued") : t("activities.saved"), outcome === "queued" ? "warning" : "success");
+        onClose();
+        return;
+      }
+      const { outcome, eventId } = await queue.submitWithEventId(args);
+      const token = getToken();
+      if (outcome !== "sent" || !eventId || !token) { toast.show(t("activities.queuedNoPhoto"), "warning"); onClose(); return; }
+      try {
+        const ref = await uploadActivityPhoto(organizationId, eventId, photo.blob, photo.contentType, token);
+        toast.show(ref.sharedWithFamily ? tp("caregiver.photoSentShared") : t("activities.photoSentAdminOnly"), "success");
+      } catch (photoError) {
+        const { key, code } = photoErrorKey(photoError);
+        toast.show(tp("caregiver.photoFailed", { reason: tp(key, { code }) }), "warning");
+      }
       onClose();
     } catch (e) {
       const code = (e as { code?: string } | null)?.code;
@@ -123,6 +159,7 @@ function ActivityDialog({ organizationId, resident, onClose, onSessionClosed }: 
             </Select>)}
         <Textarea label={type === "NOTE" ? t("activities.fields.note") : t("activities.fields.noteOptional")} value={values.note ?? ""} maxLength={type === "NOTE" ? 4000 : 1000}
           onChange={(e) => set("note", e.target.value)} hint={t("activities.nonClinicalHint")} />
+        {photosOn && <PhotoPicker eligibility={photoEligibility} value={photo} onChange={setPhoto} disabled={saving} />}
       </div>
     </Modal>
   );

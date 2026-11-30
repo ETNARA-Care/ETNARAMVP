@@ -1096,7 +1096,9 @@
       "notEnabled": "Este tipo de actividad no está habilitado en tu hogar.",
       "notAssigned": "Ya no tienes asignado a este residente.",
       "sessionClosed": "Tu sesión de asistencia está cerrada. Poncha tu entrada para registrar actividades."
-    }
+    },
+    "queuedNoPhoto": "Sin conexión: la actividad se guardó en el teléfono y se enviará al volver. La foto no se guardó (las fotos necesitan internet).",
+    "photoSentAdminOnly": "Actividad y foto guardadas. La foto quedó solo para la administración del hogar."
   },
   "family": {
     "eyebrow": "Tu familiar en el hogar",
