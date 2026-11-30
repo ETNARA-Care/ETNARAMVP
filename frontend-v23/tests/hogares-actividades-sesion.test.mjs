@@ -27,3 +27,14 @@ test("si el backend responde ATTENDANCE_SESSION_REQUIRED, se explica, se cierra 
 test("la alerta de control de la 182 tiene su texto en ambos idiomas", () => {
   for (const cat of [es, en]) assert.ok(cat.attendance.alerts.kind.activity_after_punch_out);
 });
+
+test("portal administrativo: cada tipo de alerta del backend (incluida la 182) tiene texto en español e inglés y la pestaña lo muestra por su tipo", () => {
+  const api = read("src/api/residentialAttendance.ts");
+  const page = read("src/pages/agency/residential/ResidentialAttendancePage.tsx");
+  const kinds = JSON.parse(api.match(/ATTENDANCE_ALERT_KINDS = (\[[^\]]+\])/)[1]);
+  assert.ok(kinds.includes("activity_after_punch_out"));
+  for (const cat of [es, en]) for (const k of kinds) assert.ok(cat.attendance.alerts.kind[k], k);
+  assert.deepEqual(Object.keys(es.attendance.alerts.kind).sort(), [...kinds].sort());
+  assert.deepEqual(Object.keys(en.attendance.alerts.kind).sort(), [...kinds].sort());
+  assert.match(page, /\{t\(`attendance\.alerts\.kind\.\$\{a\.kind\}`\)\}/);
+});

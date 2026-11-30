@@ -32,7 +32,10 @@ export interface CodesView {
 }
 export interface PrintView { establishment: { id: string; name: string }; code: CodeInfo; qr: string; pin: string }
 export interface Correction { id: string; shiftId: string; punchId: string | null; type: PunchType; requestedAt: string; reason: string; status: "pending" | "approved" | "rejected"; decisionReason: string | null; decidedAt: string | null; createdAt: string; workerName?: string | null; locationName?: string; membershipId?: string }
-export interface AttendanceAlert { id: string; kind: "outside_perimeter" | "recidivism" | "long_session" | "attempts_blocked"; locationName: string; workerName: string | null; punchId: string | null; createdAt: string; acknowledgedAt: string | null }
+/** Tipos de alerta del backend (175, 181 y 182: «actividad registrada después de la salida»). */
+export const ATTENDANCE_ALERT_KINDS = ["outside_perimeter", "recidivism", "long_session", "attempts_blocked", "late", "early_leave", "absence", "open_session", "absence_cleared", "activity_after_punch_out"] as const;
+export type AttendanceAlertKind = typeof ATTENDANCE_ALERT_KINDS[number];
+export interface AttendanceAlert { id: string; kind: AttendanceAlertKind; locationName: string; workerName: string | null; punchId: string | null; createdAt: string; acknowledgedAt: string | null }
 export interface Policy { version: number; transitionHours: number; lateToleranceMinutes: number; earlyLeaveToleranceMinutes: number; absenceAfterMinutes: number }
 export interface WeekRow { shiftId: string; scheduledStart: string; scheduledEnd: string; membershipId: string; workerName: string | null; firstInAt: string | null; lastOutAt: string | null; lateMinutes: number; earlyLeaveMinutes: number; absent: boolean; openSession: boolean; validatedMinutes: number; pendingMinutes: number; breakMinutes: number; mealMinutes: number }
 
