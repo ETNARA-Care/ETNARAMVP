@@ -612,7 +612,8 @@
         "early_leave": "Left before the end of the shift",
         "absence": "No arrival after the absence tolerance",
         "open_session": "Session still open after the end of the shift",
-        "absence_cleared": "Absence cleared: an on-time arrival was synced"
+        "absence_cleared": "Absence cleared: an on-time arrival was synced",
+        "activity_after_punch_out": "Activity recorded after punching out (review)"
       },
       "seen": "Seen",
       "acknowledge": "Mark as seen"

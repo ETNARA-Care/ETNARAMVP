@@ -23,3 +23,7 @@ test("si el backend responde ATTENDANCE_SESSION_REQUIRED, se explica, se cierra 
   assert.match(page, /onSessionClosed=\{\(\) => \{ setRecording\(null\); void load\(\); \}\}/);
   assert.match(queue, /apiError\?\.code === "ATTENDANCE_SESSION_REQUIRED"/);
 });
+
+test("la alerta de control de la 182 tiene su texto en ambos idiomas", () => {
+  for (const cat of [es, en]) assert.ok(cat.attendance.alerts.kind.activity_after_punch_out);
+});
