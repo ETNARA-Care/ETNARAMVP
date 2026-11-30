@@ -23,7 +23,7 @@
     "react-hook-form": "^7.86.0",
     "react-i18next": "17.0.16",
     "react-router-dom": "^7.18.2",
-    "zod": "^4.4.3"
+    "zod": "^4.6.6"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.3",
