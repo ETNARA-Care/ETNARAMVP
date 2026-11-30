@@ -8,7 +8,7 @@ import { getToken } from "@/auth/token";
 import type { ApiError } from "@/api/client";
 import { listShiftCareEvents, type CareEvent, type CareEventTypeCode } from "@/api/careEvents";
 import { isConnectivityError, queuedJourneyState, queuedVisitState, useCareEventQueue } from "@/features/caregiver/careEventQueue";
-import { createIncident } from "@/api/incidents";
+import { IncidentReportSheet } from "@/features/incidents/IncidentReportSheet";
 import {
   getActiveCarePlan,
   supportLevelLabels,
@@ -147,9 +147,6 @@ export function CaregiverShiftDetailPage() {
   const [mood, setMood] = useState("Tranquilo");
   const [note, setNote] = useState("");
   const [incidentOpen, setIncidentOpen] = useState(false);
-  const [incidentSeverity, setIncidentSeverity] = useState("Moderado");
-  const [incidentDescription, setIncidentDescription] = useState("");
-  const [incidentActions, setIncidentActions] = useState("");
   const [rejectionOpen, setRejectionOpen] = useState(false);
   const [finishOpen, setFinishOpen] = useState(false);
   /** «Comenzar turno» without «Llegué»: offer it first, never require it (Gate 6). */
@@ -435,28 +432,6 @@ export function CaregiverShiftDetailPage() {
       if (outcome === "sent") await load();
     } catch (requestError) { show(actionError(requestError, independent), "danger"); }
     finally { setSaving(false); }
-  }
-
-  async function saveIncident() {
-    const token = getToken();
-    if (!organizationId || !shift?.care_recipient_id || !token || !incidentDescription.trim()) return;
-    setSaving(true);
-    try {
-      await createIncident(organizationId, {
-        careRecipientId: shift.care_recipient_id,
-        severity: incidentSeverity,
-        description: incidentDescription.trim(),
-        ...(incidentActions.trim() ? { actionsTaken: incidentActions.trim() } : {}),
-      }, token);
-      show("Incidente reportado correctamente.", "success");
-      setIncidentOpen(false);
-      setIncidentDescription("");
-      setIncidentActions("");
-    } catch (requestError) {
-      show(actionError(requestError, independent), "danger");
-    } finally {
-      setSaving(false);
-    }
   }
 
   if (goneNotice === "cancelled" && (error || shift?.status === "cancelled")) {
@@ -752,26 +727,8 @@ export function CaregiverShiftDetailPage() {
         </div>
       </BottomSheet>
 
-      <BottomSheet
-        open={incidentOpen}
-        onClose={() => !saving && setIncidentOpen(false)}
-        title="Reportar incidente"
-        footer={<><Button variant="secondary" fullWidth disabled={saving} onClick={() => setIncidentOpen(false)}>Cancelar</Button><Button variant="danger" fullWidth disabled={saving || !incidentDescription.trim()} onClick={() => void saveIncident()}>{saving ? "Enviando..." : "Enviar reporte"}</Button></>}
-      >
-        <div className="flex flex-col gap-3">
-          <Select label="Severidad" value={incidentSeverity} onChange={(event) => setIncidentSeverity(event.target.value)}>
-            <option>Leve</option>
-            <option>Moderado</option>
-            <option>Grave</option>
-            <option>Crítico</option>
-          </Select>
-          <Textarea label="¿Qué ocurrió?" value={incidentDescription} onChange={(event) => setIncidentDescription(event.target.value)} required placeholder="Describe lo ocurrido con claridad..." />
-          <Textarea label="Acciones tomadas (opcional)" value={incidentActions} onChange={(event) => setIncidentActions(event.target.value)} placeholder="Ej. Se notificó al supervisor..." />
-          <div className="rounded-[var(--radius-sm)] bg-[var(--color-ivory-100)] p-3">
-            <p className="text-[var(--text-caption)] font-medium text-[var(--color-text-secondary)]">Al confirmar, ETNARA guardará el incidente usando el registro real de la organización. No se añadirá información que no hayas escrito.</p>
-          </div>
-        </div>
-      </BottomSheet>
+      <IncidentReportSheet open={incidentOpen} onClose={() => setIncidentOpen(false)} organizationId={organizationId}
+        careRecipientId={shift?.care_recipient_id} errorMessage={(requestError) => actionError(requestError, independent)} onBusyChange={setSaving} />
 
       <BottomSheet
         open={rejectionOpen}
