@@ -33,6 +33,7 @@ import {
   type ComplianceSummary,
 } from "@/api/compliance";
 import { createCareRecipient, createWorker } from "@/api/roster";
+import { isResidentialOrganization } from "@/features/residential/modality";
 import { createEstablishment, listEstablishments, updateEstablishment, type Establishment } from "@/api/establishments";
 import { coverageLabel, coverageOf, coverageTone } from "@/features/agency/shiftCoverage";
 import { plural } from "@/pages/agency/overview/overviewModel";
@@ -41,6 +42,7 @@ export function AgencyResidentsPage() {
   const { loading, error, recipients, shifts, reload } = useAgencySupervision();
   const { activeOrganization } = useAuth();
   const toast = useToast();
+  const navigate = useNavigate();
   const [creating, setCreating] = useState(false);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({ firstName: "", lastName: "", preferredName: "", dateOfBirth: "", allergies: "" });
@@ -50,7 +52,7 @@ export function AgencyResidentsPage() {
     if (!activeOrganization?.id || !token || !form.firstName.trim() || !form.lastName.trim()) return;
     setSaving(true);
     try {
-      await createCareRecipient(activeOrganization.id, {
+      const created = await createCareRecipient(activeOrganization.id, {
         firstName: form.firstName.trim(),
         lastName: form.lastName.trim(),
         ...(form.preferredName.trim() ? { preferredName: form.preferredName.trim() } : {}),
@@ -60,6 +62,12 @@ export function AgencyResidentsPage() {
       setCreating(false);
       setForm({ firstName: "", lastName: "", preferredName: "", dateOfBirth: "", allergies: "" });
       await reload();
+      // 29-nov (hogares): el residente aparece en un establecimiento cuando se le ubica; se abre su ficha para hacerlo.
+      if (isResidentialOrganization(activeOrganization)) {
+        toast.show("Residente añadido. Ahora ubícalo en su establecimiento y habitación.", "success");
+        navigate(`/agency/residents/${created.id}`);
+        return;
+      }
       toast.show("Residente añadido correctamente.", "success");
     } catch {
       toast.show("No pudimos añadir al residente. Intenta nuevamente.", "danger");

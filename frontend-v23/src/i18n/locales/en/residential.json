@@ -171,7 +171,21 @@
       "reasonHint": "Every change is recorded with its author and reason.",
       "previous": "Previous changes",
       "historyLine": "{{date}}: {{from}} → {{to}} m{{center}} · {{reason}}{{actor}}",
-      "centerChanged": " · center changed"
+      "centerChanged": " · center changed",
+      "useLocation": "Use my current location",
+      "locating": "Getting location…",
+      "useLocationHint": "Do this inside the building, near its center. Your phone will ask for permission; the location is only used to fill in these two fields.",
+      "accuracy": "Approximate accuracy: ±{{meters}} m.",
+      "accuracyLow": "That is less precise than the radius: wait a few seconds by a window or outdoors and try again, or increase the radius.",
+      "locationError": {
+        "denied": "Location permission was not granted. Turn it on in Settings → Privacy → Location Services → Safari (or your browser) and try again, or type the coordinates.",
+        "unavailable": "The location could not be obtained. Check that location is on and try again.",
+        "timeout": "Getting the location took too long. Try again, ideally by a window or outdoors.",
+        "unsupported": "This browser cannot get the location here. Type the coordinates."
+      },
+      "preview": "Perimeter: a {{radius}} m circle around this point.",
+      "openMap": "View the point in Maps",
+      "mapLabel": "Geofence center"
     },
     "closure": {
       "title": "Close facility",
@@ -406,6 +420,10 @@
       "room": "Room {{name}}",
       "resident": "Resident: {{name}}",
       "open": "Open in Shifts"
+    },
+    "attendance": {
+      "in_progress": "Attendance in progress",
+      "finished": "Attendance finished"
     }
   },
   "mySchedule": {
@@ -584,12 +602,17 @@
     "alerts": {
       "explain": "Alerts flag something to review; they are not proof of fraud.",
       "emptyTitle": "No alerts",
-      "emptyDetail": "Here you will see punches outside the perimeter, repeat cases, long sessions and blocked attempts.",
+      "emptyDetail": "Here you will see late arrivals, early departures, absences, open sessions, punches outside the perimeter, recidivism, long sessions and blocked attempts.",
       "kind": {
         "outside_perimeter": "Punch outside the perimeter",
         "recidivism": "3 or more punches outside the perimeter in 7 days",
         "long_session": "Session open 16 hours or more (it does not close by itself)",
-        "attempts_blocked": "Code attempts blocked"
+        "attempts_blocked": "Code attempts blocked",
+        "late": "Late arrival (after the tolerance)",
+        "early_leave": "Left before the end of the shift",
+        "absence": "No arrival after the absence tolerance",
+        "open_session": "Session still open after the end of the shift",
+        "absence_cleared": "Absence cleared: an on-time arrival was synced"
       },
       "seen": "Seen",
       "acknowledge": "Mark as seen"
@@ -705,7 +728,14 @@
       "RESIDENTIAL_MANAGER_REQUIRED": "Only the home's management can do this.",
       "RESIDENTIAL_NOT_FOUND": "Not found.",
       "FEATURE_NOT_ENABLED": "Attendance is not enabled for this home.",
-      "INVALID_INPUT": "Check the data: a value is not valid."
+      "INVALID_INPUT": "Check the data: a value is not valid.",
+      "RESIDENTIAL_USE_PUNCHES": "In this home, arrival and departure are recorded in «Punch».",
+      "RESIDENTIAL_USE_ESTABLISHMENT_SHIFT": "In this home, shifts are created for the establishment (or from the calendar) so they are recorded with punches."
+    },
+    "punchMode": {
+      "title": "This shift is recorded in «Punch»",
+      "body": "Record your arrival and departure in «Punch» with the home's QR or code. If you leave early, still record your departure: the real time is saved and the administration is notified.",
+      "cta": "Go to Punch"
     }
   },
   "assignments": {
@@ -1092,5 +1122,165 @@
     "messagesNote": "Only you and the home's administration see this conversation.",
     "messagesError": "The conversation could not be opened. Please try again.",
     "sendError": "The message could not be sent. Please try again."
+  },
+  "guides": {
+    "brand": "ETNARA Care · {{name}}",
+    "print": "Print",
+    "open": "User guide",
+    "footer": "ETNARA is not a clinical system: it does not store diagnoses or treatments. In an emergency, call 911.",
+    "admin": {
+      "title": "Home administration guide",
+      "intro": "The essentials for running the home. Some modules only appear if ETNARA turned them on.",
+      "sections": [
+        {
+          "title": "Facilities and residents",
+          "steps": [
+            "First create the facility in Settings → Facilities.",
+            "Create the rooms and, if you wish, the beds.",
+            "Place each resident; the history is kept."
+          ]
+        },
+        {
+          "title": "Weekly schedule",
+          "steps": [
+            "Create shifts or apply a day, evening and night template.",
+            "Review overlaps and publish: staff receive their week."
+          ]
+        },
+        {
+          "title": "Assignments and substitutions",
+          "steps": [
+            "In “Assignments”, distribute each shift's residents.",
+            "If someone is absent, use “Substitute”; blocks cannot be skipped."
+          ]
+        },
+        {
+          "title": "Attendance",
+          "steps": [
+            "Print the week's QR and place it at the entrance.",
+            "Review punches and corrections with a reason. Not payroll."
+          ]
+        },
+        {
+          "title": "Reports and panel",
+          "steps": [
+            "The panel shows who is present (confirmed entries), punches to review, residents without coverage and alerts.",
+            "In “Reports”, generate and export attendance, assignments and occupancy."
+          ]
+        },
+        {
+          "title": "Families",
+          "steps": [
+            "Invite each family member from the resident's profile.",
+            "Answer in “Messages”: families only talk with the administration."
+          ]
+        }
+      ],
+      "privacy": "Only the administration sees schedules, punches, credentials and reports; families never see staff data or other residents."
+    },
+    "caregiver": {
+      "title": "Caregiver guide",
+      "intro": "How to use ETNARA during your shift, from your phone.",
+      "sections": [
+        {
+          "title": "When you arrive: punch in",
+          "steps": [
+            "Open “Punch” and scan the QR at the entrance or type the 6-digit code.",
+            "Your location is read only at that moment and only if you gave consent.",
+            "Without signal, the punch is kept on your phone and sent when you reopen the portal with a connection."
+          ]
+        },
+        {
+          "title": "Your week",
+          "steps": [
+            "In “My schedule” you see your published week and your hours each day.",
+            "In “Shifts” you accept or decline each shift assigned to you.",
+            "If you are substituted or assigned a substitution, you get a notice."
+          ]
+        },
+        {
+          "title": "Your residents",
+          "steps": [
+            "In “Residents” you only see the people assigned to you right now, and until when.",
+            "When your part of the shift ends, they no longer appear."
+          ]
+        },
+        {
+          "title": "Record activities",
+          "steps": [
+            "Tap “Record activity”: meal, hydration, hygiene, mobility, activity, mood or observation.",
+            "It is saved with the date, the time and your name; the family sees it.",
+            "Do not write diagnoses, medications or health information."
+          ]
+        },
+        {
+          "title": "When you leave",
+          "steps": [
+            "Punch out (and breaks or meals if your home uses them).",
+            "Forgot a punch? Request a correction with the reason; nothing is deleted."
+          ]
+        },
+        {
+          "title": "Help",
+          "steps": [
+            "For shift questions, write to the administration in “Messages”.",
+            "In an emergency, call 911 and tell the administration."
+          ]
+        }
+      ],
+      "privacy": "Your location is not stored: only whether you were inside or outside the perimeter. You only see the residents assigned to you."
+    },
+    "family": {
+      "title": "Family guide",
+      "intro": "How to follow your family member's care at the home.",
+      "sections": [
+        {
+          "title": "Home",
+          "steps": [
+            "You see your family member, their home and their room.",
+            "Today's activities appear below."
+          ]
+        },
+        {
+          "title": "Activities",
+          "steps": [
+            "In “Care” you see the history: what was done, when and who recorded it.",
+            "These are everyday activities (meals, mood, mobility…), not clinical information."
+          ]
+        },
+        {
+          "title": "Messages",
+          "steps": [
+            "In “Messages”, write to the home's administration.",
+            "Only you and the administration see the conversation."
+          ]
+        },
+        {
+          "title": "Your account",
+          "steps": [
+            "In “More” you review your account and notices.",
+            "If you have more than one family member, choose who to view at the top."
+          ]
+        }
+      ],
+      "privacy": "You only see your family member's information. Staff schedules, shifts and personal details are not shared."
+    }
+  },
+  "print": {
+    "openInSafari": "To print or save as PDF, open this page in Safari (not from the Home Screen icon) and tap «Print» again."
+  },
+  "residentPlacement": {
+    "title": "Establishment and room",
+    "establishment": "Establishment",
+    "room": "Room",
+    "none": "No establishment",
+    "noRoom": "No room assigned",
+    "notPlaced": "This active resident does not appear in any establishment until you place them.",
+    "place": "Place in an establishment",
+    "change": "Change establishment or room",
+    "history": "Transfer history",
+    "noEstablishments": "First create an establishment in Settings → Establishments.",
+    "loadError": "The resident's placement could not be loaded.",
+    "retry": "Retry"
   }
 }

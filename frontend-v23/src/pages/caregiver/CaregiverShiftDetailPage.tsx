@@ -119,6 +119,7 @@ export function CaregiverShiftDetailPage() {
   // Fotos de actividades (E1): solo agencias con ACTIVITY_PHOTOS; si está apagado, nada cambia.
   const photosOn = hasOrgFeature(activeOrganization?.features, "ACTIVITY_PHOTOS");
   const { t: tp } = useTranslation("photos");
+  const { t } = useTranslation("residential");
   const { show } = useToast();
   // «Enviar mensaje sobre X» solo si el backend permite escribir sobre esa persona.
   // Hora de referencia de la pantalla (se renueva al volver a abrir el turno).
@@ -485,8 +486,11 @@ export function CaregiverShiftDetailPage() {
   const assignmentPending = shift.assignment_response_status === "pending";
   const visitStatus = queuedVisit === "checked_out" ? "completed" : queuedVisit === "checked_in" ? "in_progress" : verification.status;
   // Vencido sin iniciar (B5): sin «En camino», «Llegué» ni «Comenzar»; el backend también lo rechaza.
-  const overdue = visitStatus === "not_started" && isOverdueUnstarted(shift, openedAt);
-  const canStart = assignmentAccepted && visitStatus === "not_started" && shift.status !== "cancelled" && shift.status !== "completed" && !overdue;
+  const overdue = visitStatus === "not_started" && shift.punch_mode !== true && isOverdueUnstarted(shift, openedAt);
+  // 181: en un hogar con ponches la entrada y la salida se registran en «Ponchar» (el backend rechaza «Comenzar»).
+  // Una visita ya comenzada antes de encender los ponches se puede finalizar aquí.
+  const punchMode = shift.punch_mode === true && visitStatus === "not_started";
+  const canStart = !punchMode && assignmentAccepted && visitStatus === "not_started" && shift.status !== "cancelled" && shift.status !== "completed" && !overdue;
   const startOpens = startOpensAt(shift);
   const tooEarly = canStart && openedAt < startOpens.getTime();
   const canFinish = visitStatus === "in_progress";
@@ -563,7 +567,17 @@ export function CaregiverShiftDetailPage() {
         </div>
       )}
 
-      {organizationId && <OfflineReadyCard organizationId={organizationId} shift={shift} />}
+      {punchMode && assignmentAccepted && shift.status !== "cancelled" && (
+        <Card className="flex flex-col gap-3" data-testid="punch-mode-notice">
+          <div>
+            <p className="font-medium text-[var(--color-text-primary)]">{t("attendance.punchMode.title")}</p>
+            <p className="text-[var(--text-small)] text-[var(--color-text-secondary)]">{t("attendance.punchMode.body")}</p>
+          </div>
+          <Button size="lg" fullWidth icon={<LogIn size={20} />} onClick={() => navigate("/caregiver/ponchar")} data-testid="go-to-punch">{t("attendance.punchMode.cta")}</Button>
+        </Card>
+      )}
+
+      {organizationId && !punchMode && <OfflineReadyCard organizationId={organizationId} shift={shift} />}
 
       {canStart && (
         <div className="flex flex-col gap-2">

@@ -14,7 +14,11 @@ export interface ScheduleEntry {
   published: boolean; removed: boolean; shiftStatus: string | null; assignmentStatus: "pending" | "accepted" | null;
   /** 176 (F3): sustitución registrada en el turno (hora local del establecimiento). Sin F3, ausente o null. */
   substitution?: { substituteName: string | null; effectiveAt: string } | null;
+  /** 181: asistencia por ponches (solo con HOGAR_PONCHES). No es el estado del turno. */
+  attendance?: AttendanceIndicator | null;
 }
+/** 181: «en curso» (sesión abierta) o «finalizada» (todas las sesiones cerradas), desde los ponches. */
+export type AttendanceIndicator = "in_progress" | "finished";
 export interface ScheduleStaff { membershipId: string; name: string | null; role: string | null; eligibility: string }
 /** shiftIds: turnos individuales (de «Turnos») implicados en el aviso, además de las entradas del calendario. */
 export interface ScheduleWarning { type: "duplicate" | "overlap"; membershipId: string; entryIds: string[]; shiftIds?: string[] }
@@ -26,6 +30,7 @@ export interface ScheduleIndividualShift {
   shiftId: string; startsAt: string; endsAt: string; durationMinutes: number;
   target: "establishment" | "room" | "resident"; roomName: string | null; residentName: string | null; requiredRole: string;
   membershipId: string | null; workerName: string | null; assignmentStatus: "pending" | "accepted" | null; shiftStatus: string;
+  attendance?: AttendanceIndicator | null;
 }
 export interface ScheduleWeek {
   establishment: ScheduleEstablishment;
@@ -48,6 +53,7 @@ export interface ScheduleEntryInput { startsAt: string; durationMinutes: number;
 export interface MyScheduleShift {
   shiftId: string; startsAt: string; endsAt: string; durationMinutes: number; status: string; assignmentStatus: "pending" | "accepted";
   establishmentName: string | null; roomName: string | null; residentName: string | null;
+  attendance?: AttendanceIndicator | null;
 }
 export interface MyScheduleWeek {
   weekStart: string; weekEnd: string; totalMinutes: number;

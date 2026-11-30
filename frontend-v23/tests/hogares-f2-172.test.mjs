@@ -48,7 +48,8 @@ test("F2: el portal no cambia reglas: no decide elegibilidad ni bloquea a nadie 
 test("F2: CSV seguro con csvLines y vista para imprimir", () => {
   assert.match(page, /import \{ csvLines \} from "@\/features\/export\/csv";/);
   assert.match(page, /new Blob\(\[csvLines\(rows\)\]/);
-  assert.match(page, /window\.print\(\)/);
+  // 29-nov: imprime con printOrExplain (en la app de la pantalla de inicio explica que hay que abrir Safari).
+  assert.match(page, /printOrExplain\(/);
   assert.match(page, /print:hidden/);
   assert.match(page, /hidden print:block/);
 });
@@ -214,8 +215,9 @@ test("el diálogo del calendario va ligado a organización, establecimiento y se
     assert.match(shiftsPage, /const residentialHome = isResidentialOrganization\(activeOrganization\);/);
     // Decisión B (27-nov): la opción depende del interruptor del hogar, no solo de la modalidad.
     assert.match(shiftsPage, /const establishmentShifts = residentialHome && hasOrgFeature\(activeOrganization\?\.features, "HOGAR_CALENDARIO"\);/);
-    assert.match(shiftsPage, /const forEstablishment = establishmentShifts && target === "establishment";/);
-    assert.match(shiftsPage, /\{establishmentShifts && \(\s*<fieldset/);
+    // 181: con HOGAR_PONCHES solo «Todo el establecimiento» (sin elegir residente).
+    assert.match(shiftsPage, /const forEstablishment = establishmentShifts && \(punchesOn \|\| target === "establishment"\);/);
+    assert.match(shiftsPage, /\{establishmentShifts && !punchesOn && \(\s*<fieldset/);
     assert.doesNotMatch(shiftsPage, /\{residentialHome && \(\s*<fieldset/);
     assert.match(shiftsPage, /\.\.\.\(forEstablishment \? \{ establishmentId: effectiveEstablishmentId \} : \{ careRecipientId: effectiveRecipientId \}\)/);
     // Sin el interruptor ni siquiera se piden los establecimientos.

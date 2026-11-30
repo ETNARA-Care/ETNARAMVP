@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { printOrExplain, useLandscapePrint, usePrintOnly } from "@/features/print/printOnly";
 import { Navigate, Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "@/auth/AuthProvider";
@@ -41,6 +42,8 @@ export function ResidentialSchedulePage() {
   const { t, i18n } = useTranslation("residential");
   const toast = useToast();
   const lang = i18n.resolvedLanguage;
+  usePrintOnly();
+  useLandscapePrint();
 
   const [estState, setEstState] = useState<OrganizationScoped<ScheduleEstablishment[]> | null>(null);
   const [selected, setSelected] = useState<{ organizationId: string; locationId: string } | null>(null);
@@ -170,7 +173,7 @@ export function ResidentialSchedulePage() {
                 <Button variant="ghost" size="sm" disabled={busy || schedule.entries.every((e) => e.removed)} onClick={() => open({ kind: "saveTemplate" })}>{t("schedule.saveTemplate")}</Button>
                 <Button variant="ghost" size="sm" onClick={() => open({ kind: "templates" })}>{t("schedule.manageTemplates")}</Button>
                 <Button variant="ghost" size="sm" disabled={schedule.week.version === 0} onClick={() => open({ kind: "history" })}>{t("schedule.history")}</Button>
-                <Button variant="ghost" size="sm" onClick={() => window.print()}>{t("schedule.print")}</Button>
+                <Button variant="ghost" size="sm" onClick={() => printOrExplain(() => toast.show(t("print.openInSafari"), "info"))}>{t("schedule.print")}</Button>
                 <Button variant="ghost" size="sm" disabled={schedule.entries.length === 0} onClick={exportCsv}>{t("schedule.exportCsv")}</Button>
               </div>
             )}
@@ -179,6 +182,7 @@ export function ResidentialSchedulePage() {
 
           {error ? <ErrorState kind="server" onRetry={() => { setState(null); void load(); }} /> : !schedule || !byDay ? <Skeleton className="h-64" /> : (
             <>
+              <div data-print-only data-print-schedule className="contents">
               <div className="hidden print:block">
                 <h1 className="text-xl font-semibold">{t("schedule.printTitle", { name: schedule.establishment.name })}</h1>
                 <p>{weekLabel} · <WeekStatusText schedule={schedule} /></p>
@@ -208,6 +212,7 @@ export function ResidentialSchedulePage() {
                     {(individualDay?.get(day) ?? []).map((x) => <IndividualCard key={x.shiftId} shift={x} warned={warnedShifts.has(x.shiftId)} />)}
                   </Card>
                 ))}
+              </div>
               </div>
               </div>
               {removedPublished.length > 0 && (
@@ -282,6 +287,7 @@ function EntryCard({ entry, warned, onEdit, onRemove }: { entry: ScheduleEntry; 
       <div className="flex flex-wrap gap-1">
         <Badge tone={entry.published ? "success" : "neutral"}>{entry.published ? t("schedule.status.publishedShort") : t("schedule.status.draft")}</Badge>
         {entry.assignmentStatus && <Badge tone={entry.assignmentStatus === "accepted" ? "success" : "accent"}>{t(`schedule.assignment.${entry.assignmentStatus}`)}</Badge>}
+        {entry.attendance && <Badge tone={entry.attendance === "finished" ? "success" : "accent"} data-testid="attendance-indicator">{t(`schedule.attendance.${entry.attendance}`)}</Badge>}
         {entry.substitution && <Badge tone="warning">{t("assignments.scheduleSubstitution", { name: entry.substitution.substituteName ?? t("assignments.unnamed"), time: timeOf(entry.substitution.effectiveAt) })}</Badge>}
         {warned && <Badge tone="warning">{t("schedule.warnings.badge")}</Badge>}
       </div>
@@ -306,6 +312,7 @@ function IndividualCard({ shift, warned }: { shift: ScheduleIndividualShift; war
       <div className="flex flex-wrap gap-1">
         <Badge tone="neutral">{t("schedule.individual.badge")}</Badge>
         {shift.assignmentStatus && <Badge tone={shift.assignmentStatus === "accepted" ? "success" : "accent"}>{t(`schedule.assignment.${shift.assignmentStatus}`)}</Badge>}
+        {shift.attendance && <Badge tone={shift.attendance === "finished" ? "success" : "accent"} data-testid="attendance-indicator">{t(`schedule.attendance.${shift.attendance}`)}</Badge>}
         {warned && <Badge tone="warning">{t("schedule.warnings.badge")}</Badge>}
       </div>
       <Link to={`/agency/shifts/${shift.shiftId}`} className="text-[var(--color-accent-700)] underline print:hidden">{t("schedule.individual.open")}</Link>
