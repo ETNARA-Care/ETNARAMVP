@@ -11,6 +11,7 @@ import { getResidentPhotoEligibility, uploadActivityPhoto } from "@/api/activity
 import { PhotoPicker, type PhotoEligibility } from "@/features/activityPhotos/PhotoPicker";
 import type { PreparedPhoto } from "@/features/activityPhotos/preparePhoto";
 import { photoErrorKey } from "@/features/activityPhotos/photoErrors";
+import { IncidentReportSheet } from "@/features/incidents/IncidentReportSheet";
 import { ACTIVITY_OPTIONS, ACTIVITY_TYPES, activityInput, TYPE_FIELDS, valueKey, type OptionField } from "@/features/residential/activities";
 import { assignmentsApi, type MyResident } from "@/api/residentialAssignments";
 import { createLatestRequest, scopedTo, type OrganizationScoped } from "@/features/residential/latestRequest";
@@ -38,6 +39,8 @@ export function CaregiverResidentsPage() {
   const lang = i18n.resolvedLanguage;
   const [state, setState] = useState<OrganizationScoped<MyResident[]> | null>(null);
   const [recording, setRecording] = useState<{ organizationId: string; resident: MyResident } | null>(null);
+  // 185: «Reportar incidente» con el formulario de siempre; el servidor exige asignación vigente y, con ponches, la sesión.
+  const [reporting, setReporting] = useState<{ organizationId: string; resident: MyResident } | null>(null);
   const latest = useRef(createLatestRequest());
   const load = useCallback(async () => {
     const token = getToken();
@@ -76,13 +79,23 @@ export function CaregiverResidentsPage() {
             <li key={`${r.shiftId}|${r.careRecipientId}`}><Card className="p-[var(--spacing-md)]">
               <p className="font-medium text-[var(--color-text-primary)]">{r.name}</p>
               <p className="text-[var(--text-small)] text-[var(--color-text-secondary)]">{t("assignments.mine.until", { establishment: r.establishment, time: fmt(r.until, lang) })}</p>
-              <div className="mt-3"><Button size="sm" variant="secondary" onClick={() => organizationId && setRecording({ organizationId, resident: r })}>{t("activities.record")}</Button></div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button size="sm" variant="secondary" onClick={() => organizationId && setRecording({ organizationId, resident: r })}>{t("activities.record")}</Button>
+                <Button size="sm" variant="danger" onClick={() => organizationId && setReporting({ organizationId, resident: r })}>{t("incidents.report")}</Button>
+              </div>
             </Card></li>
           ))}
         </ul>
       )}
       {recording && recording.organizationId === organizationId && <ActivityDialog organizationId={recording.organizationId} resident={recording.resident} onClose={() => setRecording(null)}
         onSessionClosed={() => { setRecording(null); void load(); }} />}
+      <IncidentReportSheet open={!!reporting && reporting.organizationId === organizationId} onClose={() => setReporting(null)}
+        organizationId={reporting?.organizationId} careRecipientId={reporting?.resident.careRecipientId}
+        errorMessage={(e) => {
+          const code = (e as { code?: string } | null)?.code;
+          if (code === "ATTENDANCE_SESSION_REQUIRED") { setReporting(null); void load(); return t("incidents.sessionClosed"); }
+          return code === "NOT_FOUND" ? t("incidents.notAssigned") : t("incidents.failed");
+        }} />
     </div>
   );
 }

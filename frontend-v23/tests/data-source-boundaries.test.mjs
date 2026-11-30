@@ -114,7 +114,10 @@ test("validation fixes use curated real endpoints", async () => {
   assert.match(today, /listFamilyShifts/);
   assert.match(today, /caregiver\?\.displayName/);
   assert.match(caregiver, /listMyCredentials/);
-  assert.match(incident, /createIncident/);
+  // 185: el formulario de incidente es un componente compartido con «Mis residentes» (Hogares).
+  const incidentSheet = await readFile(new URL("../src/features/incidents/IncidentReportSheet.tsx", import.meta.url), "utf8");
+  assert.match(incidentSheet, /createIncident/);
+  assert.match(incident, /<IncidentReportSheet /);
   assert.match(incident, /Reportar incidente/);
   assert.match(family, /Credenciales verificadas/);
   assert.match(family, /documentos y datos privados permanecen protegidos/);

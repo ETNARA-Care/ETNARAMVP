@@ -1288,5 +1288,11 @@
     "noEstablishments": "First create an establishment in Settings → Establishments.",
     "loadError": "The resident's placement could not be loaded.",
     "retry": "Retry"
+  },
+  "incidents": {
+    "report": "Report incident",
+    "sessionClosed": "Your attendance session is closed. Punch in to report incidents.",
+    "notAssigned": "This resident is no longer assigned to you. Tell the administration.",
+    "failed": "The report could not be sent. Try again or tell the administration."
   }
 }
