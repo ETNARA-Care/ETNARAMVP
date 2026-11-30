@@ -602,7 +602,7 @@
     "alerts": {
       "explain": "Las alertas avisan de algo que revisar; no son prueba de fraude.",
       "emptyTitle": "Sin alertas",
-      "emptyDetail": "Aquí verás tardanzas, salidas anticipadas, ausencias, sesiones sin cerrar, ponches fuera del perímetro, reincidencias, sesiones largas e intentos bloqueados.",
+      "emptyDetail": "Aquí verás tardanzas, salidas anticipadas, ausencias, sesiones sin cerrar, actividades registradas después de la salida, ponches fuera del perímetro, reincidencias, sesiones largas e intentos bloqueados.",
       "kind": {
         "outside_perimeter": "Ponche fuera del perímetro",
         "recidivism": "3 o más ponches fuera del perímetro en 7 días",
@@ -612,7 +612,8 @@
         "early_leave": "Salida antes de terminar el turno",
         "absence": "Sin entrada pasada la tolerancia de ausencia",
         "open_session": "Sesión sin cerrar después del fin del turno",
-        "absence_cleared": "Ausencia aclarada: llegó una entrada registrada a tiempo"
+        "absence_cleared": "Ausencia aclarada: llegó una entrada registrada a tiempo",
+        "activity_after_punch_out": "Actividad registrada después de ponchar la salida (revisar)"
       },
       "seen": "Vista",
       "acknowledge": "Marcar como vista"
@@ -870,7 +871,9 @@
       "description": "Los residentes que tienes asignados ahora. Solo puedes ver y registrar el cuidado de ellos.",
       "emptyTitle": "Sin residentes asignados",
       "emptyDetail": "Cuando la administración te asigne residentes aparecerán aquí.",
-      "until": "{{establishment}} · hasta las {{time}}"
+      "until": "{{establishment}} · hasta las {{time}}",
+      "sessionTitle": "Poncha tu entrada para ver a tus residentes",
+      "sessionDetail": "Con los ponches activos, tus residentes asignados y el registro de actividades están disponibles solo mientras tu entrada está ponchada. Al ponchar la salida dejan de mostrarse."
     },
     "toasts": {
       "assigned_one": "Residente asignado.",
@@ -1091,7 +1094,8 @@
     "errors": {
       "fallback": "No se pudo registrar. Vuelve a intentarlo.",
       "notEnabled": "Este tipo de actividad no está habilitado en tu hogar.",
-      "notAssigned": "Ya no tienes asignado a este residente."
+      "notAssigned": "Ya no tienes asignado a este residente.",
+      "sessionClosed": "Tu sesión de asistencia está cerrada. Poncha tu entrada para registrar actividades."
     }
   },
   "family": {
