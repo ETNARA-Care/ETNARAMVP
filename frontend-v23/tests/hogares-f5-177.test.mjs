@@ -74,7 +74,9 @@ test("F5: portal familiar del hogar (D5) — solo su familiar; sin turnos, horar
 });
 
 test("F5: actividades del cuidador — solo de sus residentes asignados, con el turno de la asignación; no clínicas", () => {
-  assert.match(caregiver, /queue\.submit\(\{ organizationId, shiftId: resident\.shiftId/);
+  // 184: los argumentos se preparan una vez (con o sin foto); el turno sigue siendo el de la asignación.
+  assert.match(caregiver, /const args = \{ organizationId, shiftId: resident\.shiftId/);
+  assert.match(caregiver, /queue\.submit\(args\)/);
   assert.match(caregiver, /careRecipientId: resident\.careRecipientId/);
   assert.match(es.activities.nonClinicalHint, /No escribas diagnósticos, medicamentos ni datos de salud/);
   assert.doesNotMatch(activities, /vital|presión|glucosa|medic|blood|pressure|glucose/i);

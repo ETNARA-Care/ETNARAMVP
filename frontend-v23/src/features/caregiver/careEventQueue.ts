@@ -109,6 +109,7 @@ export function failureMessage(error: unknown): string {
   if (apiError?.code === "CHECK_IN_OUTSIDE_WINDOW") return "El turno ya había terminado; no se pudo registrar el inicio.";
   if (apiError?.code === "RESIDENTIAL_USE_PUNCHES") return "En este hogar la entrada se registra en «Ponchar»; este inicio no se envió.";
   if (apiError?.code === "NO_APPLICABLE_REQUIREMENT_SET") return "Tu agencia todavía no configuró los requisitos de tu puesto; no se pudo registrar el inicio.";
+  if (apiError?.code === "ATTENDANCE_SESSION_REQUIRED") return "Tu entrada no estaba ponchada a esa hora; la actividad no se envió.";
   if (apiError?.code === "CLIENT_EVENT_ID_CONFLICT") return "El registro no coincide con uno ya guardado.";
   return "No se pudo enviar.";
 }
