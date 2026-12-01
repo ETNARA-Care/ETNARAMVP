@@ -60,6 +60,15 @@ function requestMessage(error: unknown): string {
   return "No pudimos guardar el turno. Intenta nuevamente.";
 }
 
+/**
+ * «Ofrecer turno» y sus ofertas solo aplican a un turno sin asignar de UN residente. Un turno del establecimiento de
+ * un hogar (sin residente) no tiene ofertas de cobertura: ni se consultan ni se ofrecen. Agencias: todo turno tiene
+ * residente, nada cambia.
+ */
+function coverageOffersApply(shift: Pick<Shift, "status" | "care_recipient_id">): boolean {
+  return shift.status === "unassigned" && Boolean(shift.care_recipient_id);
+}
+
 function isOperationalShift(shift: Shift, now = new Date()): boolean {
   if (shift.status === "completed" || shift.status === "cancelled") return false;
   if (shift.status === "in_progress") return true;
@@ -160,7 +169,12 @@ function AgencyShiftsContent() {
         assignments.find((assignment) => assignment.response_status === "accepted")
           ?? assignments.find((assignment) => assignment.response_status === "pending"),
       ])));
-      const offerRows = await Promise.all(operationalShiftRows.filter((shift) => shift.status === "unassigned").map(async (shift) => [shift.id, await listShiftCoverageOffers(organizationId, shift.id, token)] as const));
+      // Las ofertas de cobertura son secundarias: solo existen para turnos sin asignar CON residente (un turno del
+      // establecimiento de un hogar no tiene residente y el backend responde 404), y un fallo aquí nunca debe vaciar la
+      // lista de turnos ya cargada (30-nov, pruebas físicas de TestA).
+      const offerRows = await Promise.all(operationalShiftRows.filter(coverageOffersApply).map(async (shift) => [
+        shift.id, await listShiftCoverageOffers(organizationId, shift.id, token).catch(() => [] as ShiftCoverageOffer[]),
+      ] as const));
       setOffersByShift(Object.fromEntries(offerRows));
     } catch {
       setError(true);
@@ -213,7 +227,7 @@ function AgencyShiftsContent() {
     const timer = window.setInterval(() => {
       const token = getToken();
       if (!token) return;
-      void Promise.all(shifts.filter((shift) => shift.status === "unassigned").map(async (shift) => [
+      void Promise.all(shifts.filter(coverageOffersApply).map(async (shift) => [
         shift.id, await listShiftCoverageOffers(organizationId, shift.id, token),
       ] as const)).then((rows) => setOffersByShift(Object.fromEntries(rows))).catch(() => undefined);
     }, 30_000);
@@ -476,7 +490,7 @@ function AgencyShiftsContent() {
  <div className="flex flex-wrap items-center gap-2">
                   {/* Una sola etiqueta con la misma regla del Resumen y del Centro operacional. */}
                   {shift.closed_without_service ? <ClosedWithoutServiceBadge /> : (() => { const state = coverageOf({ ...shift, assignmentResponse: assignment?.response_status === "accepted" || assignment?.response_status === "pending" ? assignment.response_status : null }); return <Badge tone={coverageTone[state]}>{coverageLabel[state]}</Badge>; })()}
- {shift.status === "unassigned" && !assignment && canStartCoverage && <Button variant="secondary" size="md" className="whitespace-nowrap" loading={offeringShiftId === shift.id} disabled={eligibleWorkers.length === 0} onClick={(event) => { event.stopPropagation(); void offerOpenShift(shift); }}>{campaign?.campaignStatus === "exhausted" ? "Reintentar cobertura" : "Ofrecer turno"}</Button>}
+ {coverageOffersApply(shift) && !assignment && canStartCoverage && <Button variant="secondary" size="md" className="whitespace-nowrap" loading={offeringShiftId === shift.id} disabled={eligibleWorkers.length === 0} onClick={(event) => { event.stopPropagation(); void offerOpenShift(shift); }}>{campaign?.campaignStatus === "exhausted" ? "Reintentar cobertura" : "Ofrecer turno"}</Button>}
  {shift.status === "unassigned" && !assignment && <Button size="md" className="whitespace-nowrap" disabled={eligibleWorkers.length === 0} onClick={(event) => { event.stopPropagation(); openAssignment(shift); }}>Asignar cuidador</Button>}
                 </div>
               </Card>
