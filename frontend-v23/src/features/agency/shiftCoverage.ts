@@ -56,11 +56,11 @@ export function summarizeCoverage(shifts: CoverageInput[], now: number = Date.no
 }
 
 /** "1 esperando respuesta · 1 sin cuidador · 1 sin llegada", o null si todo está bien. */
-export function coverageProblems(summary: CoverageSummary): string | null {
+export function coverageProblems(summary: CoverageSummary, punchAttendance = false): string | null {
   const parts = [
     summary.open ? `${summary.open} sin cuidador` : "",
     summary.awaiting ? `${summary.awaiting} esperando respuesta` : "",
-    summary.late ? `${summary.late} sin llegada` : "",
+    summary.late ? `${summary.late} ${punchAttendance ? "sin ponche de entrada" : "sin llegada"}` : "",
   ].filter(Boolean);
   return parts.length ? parts.join(" · ") : null;
 }
@@ -74,6 +74,21 @@ export const coverageLabel: Record<CoverageState, string> = {
   awaiting: "Esperando respuesta",
   open: "Sin cuidador",
 };
+
+/**
+ * Hogares con ponches (HOGAR_PONCHES): la asistencia es el ponche, no la llegada de las agencias. Mismos estados,
+ * otras palabras: presente, salida ponchada y sin ponche de entrada.
+ */
+export const punchCoverageLabel: Record<CoverageState, string> = {
+  ...coverageLabel,
+  in_progress: "Presente",
+  completed: "Salida ponchada",
+  late: "Sin ponche de entrada",
+};
+
+export function coverageLabelFor(state: CoverageState, punchAttendance = false): string {
+  return (punchAttendance ? punchCoverageLabel : coverageLabel)[state];
+}
 
 export const coverageTone: Record<CoverageState, "neutral" | "accent" | "success" | "warning" | "danger"> = {
   cancelled: "neutral",

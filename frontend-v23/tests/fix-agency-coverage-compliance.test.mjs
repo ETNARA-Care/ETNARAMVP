@@ -28,7 +28,7 @@ test("summary, shift board, shifts and residents use the same rule", () => {
   assert.match(board, /summarizeCoverage\(active\)/);
   assert.doesNotMatch(board, /filter\(\(s\) => !s\.caregiver\)/);
   const shifts = read("src/pages/agency/AgencyShiftsPage.tsx");
-  assert.match(shifts, /coverageOf\(\{ \.\.\.shift, assignmentResponse/);
+  assert.match(shifts, /coverageOf\(\{ \.\.\.withPunchStatus\(shift, punches\), assignmentResponse/);
   assert.doesNotMatch(shifts, /<StatusBadge status=\{shift\.status\} \/>/);
   const residents = read("src/pages/agency/AgencySupportPages.tsx");
   assert.match(residents, /Esperando respuesta de \$\{workerName\}/);

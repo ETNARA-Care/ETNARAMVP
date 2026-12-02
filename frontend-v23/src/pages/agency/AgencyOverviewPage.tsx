@@ -61,7 +61,7 @@ function AgencyOverviewContent() {
  return (
  <div className="space-y-4 sm:space-y-6 lg:space-y-8">
  <Briefing organizationName={activeOrganization?.name ?? "tu organización"} center={operations.data} centerLoading={operations.loading} centerError={operations.error}
- todayShifts={todayShifts} recipients={activeRecipients} careEventsToday={todayEvents.length} />
+ todayShifts={todayShifts} recipients={activeRecipients} careEventsToday={todayEvents.length} punchAttendance={supervision.punchAttendance} />
  <section className="xl:hidden">
  <h2 className="font-display text-[1.15rem] text-[var(--color-text-primary)]">Acciones rápidas</h2>
  <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -71,7 +71,7 @@ function AgencyOverviewContent() {
  <div className="grid grid-cols-1 gap-4 sm:gap-6 xl:grid-cols-12">
  <AttentionQueue center={operations.data} loading={operations.loading} error={operations.error} onRetry={() => void operations.reload()} className="xl:col-span-8" />
  <ReadinessPanel rows={compliance.rows} places={compliance.places} error={compliance.error} credentialAlerts={credentialAlerts.length} residential={residential} className="xl:col-span-4" />
- <ShiftBoard shifts={todayShifts} onCreate={() => navigate("/agency/shifts?create=1")} className="xl:col-span-12" />
+ <ShiftBoard shifts={todayShifts} punchAttendance={supervision.punchAttendance} onCreate={() => navigate("/agency/shifts?create=1")} className="xl:col-span-12" />
  <WorkforcePanel workers={supervision.workers} todayShifts={todayShifts} alerts={alerts} className="xl:col-span-4" />
  <ExpiringDocuments rows={compliance.rows} credentialAlerts={credentialAlerts} residential={residential} className="xl:col-span-8" />
  <ResidentsPanel recipients={activeRecipients} rows={compliance.rows} places={compliance.places} residential={residential} className="xl:col-span-4" />
