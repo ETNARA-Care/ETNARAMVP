@@ -2,6 +2,7 @@ import { useNavigate } from "react-router-dom";
 import type { OperationalAlert } from "@/api/operations";
 import type { WorkerMembership } from "@/api/shifts";
 import type { AdminShift } from "@/features/agency/useAgencySupervision";
+import { coverageOf } from "@/features/agency/shiftCoverage";
 import { AdminPanel, AdminPanelHeader, SeverityBadge } from "@/components/admin/AdminUI";
 
 /** ETNARA Workforce: personal activo, quién trabaja ahora y alertas reales de credenciales y llegadas. */
@@ -10,7 +11,8 @@ export function WorkforcePanel({ workers, todayShifts, alerts, className = "" }:
 }) {
  const navigate = useNavigate();
  const active = workers.filter((w) => w.status === "active").length;
- const onShift = new Set(todayShifts.filter((s) => s.status === "in_progress" && s.caregiver).map((s) => s.caregiver!.id)).size;
+ // En curso: llegada registrada o, en un turno del establecimiento de un hogar, entrada ponchada (misma regla que Turnos).
+ const onShift = new Set(todayShifts.filter((s) => coverageOf(s) === "in_progress" && s.caregiver).map((s) => s.caregiver!.id)).size;
  const issues = alerts.filter((a) => a.category === "expiring_credential" || a.category === "missed_check_in");
  return (
  <AdminPanel className={`flex flex-col ${className}`}>

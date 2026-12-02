@@ -1,19 +1,26 @@
 import { attendanceApi, type WeekRow } from "@/api/residentialAttendance";
-import type { ShiftStatus } from "@/api/shifts";
 import { hasOrgFeature } from "@/auth/orgFeatures";
+import type { PunchAttendanceState } from "@/features/agency/shiftCoverage";
 import { isResidentialOrganization } from "./modality";
 
 /**
- * Hogares con HOGAR_PONCHES: la asistencia real de un turno sale de los ponches (la misma «Asistencia semanal» de la
- * pantalla Asistencia, 173–175), no del registro de llegada de las agencias. Inicio y Turnos usan esto para mostrar
- * quién está presente y el estado del turno. Agencias e independientes: nunca se usa.
+ * Hogares con HOGAR_PONCHES: la asistencia de un turno del establecimiento sale de los ponches (la misma «Asistencia
+ * semanal» de la pantalla Asistencia, 173–175), no del registro de llegada de las agencias. Inicio y Turnos la usan para
+ * mostrar quién está presente. Los turnos tradicionales (de un residente) conservan la llegada de siempre, y agencias e
+ * independientes nunca pasan por aquí.
  */
 export function usesPunchAttendance(organization: { type?: string | null; features?: readonly string[] | null } | null | undefined): boolean {
   return isResidentialOrganization(organization) && hasOrgFeature(organization?.features, "HOGAR_PONCHES");
 }
 
+/** Turno del establecimiento (calendario del hogar, 172): es el que la Asistencia semanal cubre. */
+export function isPunchShift(shift: { establishment_name?: string | null }): boolean {
+  return Boolean(shift.establishment_name);
+}
+
 export interface PunchShiftState { present: boolean; firstInAt: string | null; lastOutAt: string | null }
-export type PunchAttendance = Record<string, PunchShiftState>;
+/** null = la Asistencia semanal no respondió: no se sabe quién ponchó. */
+export type PunchAttendance = Record<string, PunchShiftState> | null;
 
 /** Lunes (AAAA-MM-DD) de la semana de `date` en la hora de Puerto Rico, que es como el backend define la semana. */
 export function puertoRicoWeekStart(date: Date): string {
@@ -23,8 +30,8 @@ export function puertoRicoWeekStart(date: Date): string {
 }
 
 /** Une las filas (turno × persona) de la Asistencia semanal en un estado por turno. */
-export function mergeWeekRows(rows: WeekRow[]): PunchAttendance {
-  const out: PunchAttendance = {};
+export function mergeWeekRows(rows: WeekRow[]): Record<string, PunchShiftState> {
+  const out: Record<string, PunchShiftState> = {};
   for (const row of rows) {
     const prev = out[row.shiftId] ?? { present: false, firstInAt: null, lastOutAt: null };
     out[row.shiftId] = {
@@ -37,30 +44,38 @@ export function mergeWeekRows(rows: WeekRow[]): PunchAttendance {
 }
 
 /**
- * Carga la asistencia por ponches de la semana actual y de la anterior (turnos de noche que cruzan el lunes) de cada
- * establecimiento. Es secundaria: si falla, devuelve {} y las pantallas siguen con los turnos.
+ * Asistencia por ponches de la semana actual y de la anterior (turnos de noche que cruzan el lunes) de cada
+ * establecimiento. Solo lectura. Si cualquier consulta falla devuelve null («Asistencia no disponible»), nunca un
+ * resultado parcial que haría parecer que alguien no ponchó.
  */
 export async function loadPunchAttendance(organizationId: string, token: string, now = new Date()): Promise<PunchAttendance> {
   try {
     const { establishments } = await attendanceApi.establishments(organizationId, token);
     const weeks = [puertoRicoWeekStart(new Date(now.getTime() - 7 * 86_400_000)), puertoRicoWeekStart(now)];
     const results = await Promise.all(establishments.flatMap((e) => weeks.map((w) =>
-      attendanceApi.week(organizationId, e.id, w, token).then((r) => r.week.rows).catch(() => [] as WeekRow[]))));
+      attendanceApi.week(organizationId, e.id, w, token).then((r) => r.week.rows))));
     return mergeWeekRows(results.flat());
   } catch {
-    return {};
+    return null;
   }
 }
 
+/** Estado de asistencia por ponches de un turno, o undefined si el turno no es del establecimiento (tradicional). */
+export function punchStateOf(shift: { id: string; establishment_name?: string | null }, attendance: PunchAttendance): PunchAttendanceState | undefined {
+  if (!isPunchShift(shift)) return undefined;
+  if (attendance === null) return "unavailable";
+  const state = attendance[shift.id];
+  if (state?.present) return "present";
+  if (state?.firstInAt && state.lastOutAt) return "punched_out";
+  return "none";
+}
+
 /**
- * Estado del turno según los ponches: con una sesión abierta, «en curso» (presente); con entrada y salida ponchadas y
- * ninguna sesión abierta, «completado» (salida ponchada). Sin ponches, el turno queda como está, y la regla común de
- * cobertura lo marca «sin ponche de entrada» pasada la tolerancia.
+ * Añade al turno su asistencia por ponches (solo turnos del establecimiento y solo con el modo encendido). No cambia
+ * el estado del turno: la salida ponchada no lo completa.
  */
-export function withPunchStatus<T extends { id: string; status: ShiftStatus }>(shift: T, attendance: PunchAttendance | null | undefined): T {
-  const state = attendance?.[shift.id];
-  if (!state || shift.status === "cancelled") return shift;
-  if (state.present) return { ...shift, status: "in_progress" };
-  if (state.firstInAt && state.lastOutAt) return { ...shift, status: "completed" };
-  return shift;
+export function withPunchAttendance<T extends { id: string; establishment_name?: string | null }>(shift: T, enabled: boolean, attendance: PunchAttendance): T & { attendance?: PunchAttendanceState } {
+  if (!enabled) return shift;
+  const state = punchStateOf(shift, attendance);
+  return state ? { ...shift, attendance: state } : shift;
 }

@@ -11,13 +11,16 @@ import {
   type Shift,
   type WorkerMembership,
 } from "@/api/shifts";
-import { loadPunchAttendance, usesPunchAttendance, withPunchStatus } from "@/features/residential/punchAttendance";
+import { loadPunchAttendance, usesPunchAttendance, withPunchAttendance } from "@/features/residential/punchAttendance";
+import type { PunchAttendanceState } from "@/features/agency/shiftCoverage";
 
 export interface AdminShift extends Shift {
   recipient?: CareRecipient;
   caregiver?: WorkerMembership;
   /** Respuesta de el cuidador asignado: solo "accepted" cuenta como cubierto. */
   assignmentResponse?: "pending" | "accepted" | null;
+  /** Hogar con ponches, turno del establecimiento: asistencia por ponches (sin valor = turno tradicional). */
+  attendance?: PunchAttendanceState;
 }
 
 export interface AdminCareEvent extends CareEvent {
@@ -90,7 +93,7 @@ export function useAgencySupervision(): AgencySupervisionState {
  setWorkers(workerRows);
       setRecipients(recipientRows);
       setShifts(shiftRows.map((shift) => ({
-        ...withPunchStatus(shift, punches),
+        ...withPunchAttendance(shift, punchAttendance, punches),
         recipient: recipientById[shift.care_recipient_id ?? ""],
         caregiver: workerByMembershipId[activeAssignmentByShiftId[shift.id]?.organization_worker_membership_id ?? ""],
         assignmentResponse: (activeAssignmentByShiftId[shift.id]?.response_status as "pending" | "accepted" | undefined) ?? null,

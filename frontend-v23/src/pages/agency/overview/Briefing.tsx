@@ -2,7 +2,7 @@ import type { OperationsCenter } from "@/api/operations";
 import type { AdminShift } from "@/features/agency/useAgencySupervision";
 import { Skeleton } from "@/components/ui";
 import { plural } from "./overviewModel";
-import { coverageProblems, summarizeCoverage } from "@/features/agency/shiftCoverage";
+import { coverageOf, coverageProblems, summarizeCoverage } from "@/features/agency/shiftCoverage";
 
 /** Saludo editorial: la situación del día en una frase + cifras ejecutivas reales. */
 export function Briefing({ organizationName, center, centerLoading, centerError, todayShifts, recipients, careEventsToday, punchAttendance = false }: {
@@ -13,8 +13,8 @@ export function Briefing({ organizationName, center, centerLoading, centerError,
  const dateLabel = raw.charAt(0).toUpperCase() + raw.slice(1);
  const coverage = summarizeCoverage(todayShifts);
  const uncovered = coverage.total - coverage.confirmed;
- const problems = coverageProblems(coverage, punchAttendance);
- const inProgress = todayShifts.filter((s) => s.status === "in_progress").length;
+ const problems = coverageProblems(coverage);
+ const inProgress = todayShifts.filter((s) => coverageOf(s) === "in_progress").length;
  const urgent = center?.summary.critical ?? 0;
  const toPlan = (center?.summary.warning ?? 0) + (center?.summary.info ?? 0);
 

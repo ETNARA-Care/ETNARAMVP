@@ -6,7 +6,7 @@ import type { AdminShift } from "@/features/agency/useAgencySupervision";
 import { Avatar, EmptyState } from "@/components/ui";
 import { AdminPanel, AdminPanelHeader } from "@/components/admin/AdminUI";
 import { timeFmt } from "./overviewModel";
-import { coverageLabelFor, coverageOf, coverageProblems, summarizeCoverage } from "@/features/agency/shiftCoverage";
+import { coverageOf, coverageProblems, shiftCoverageLabel, summarizeCoverage } from "@/features/agency/shiftCoverage";
 
 const MAX_ROWS = 8;
 const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
@@ -15,7 +15,7 @@ const caregiverLabel = (s: AdminShift) => s.caregiver?.display_name ?? s.caregiv
 /** La persona atendida o, en un turno del establecimiento de un hogar, «Turno del establecimiento · nombre». */
 const shiftTitle = (s: AdminShift) => s.recipient || s.establishment_name ? shiftRecipientName(s, s.recipient) : "Sin persona asignada";
 
-function Timeline({ shifts, punchAttendance }: { shifts: AdminShift[]; punchAttendance: boolean }) {
+function Timeline({ shifts }: { shifts: AdminShift[] }) {
  const navigate = useNavigate();
  const base = startOfToday();
  const starts = shifts.map((s) => hourOf(s.scheduled_start, base));
@@ -53,7 +53,7 @@ function Timeline({ shifts, punchAttendance }: { shifts: AdminShift[]; punchAtte
  {who ? <Avatar name={who} size={26} /> : <UserPlus size={16} className="shrink-0" aria-hidden />}
  <span className="min-w-0">
  <span className={`block truncate text-sm font-medium ${who ? "text-[var(--color-text-primary)]" : ""}`}>{who ?? "Sin cubrir"}</span>
- {(() => { const state = coverageOf(s); const flagged = state === "awaiting" || state === "late"; return <span className={`block truncate text-[0.6875rem] ${flagged ? "font-medium text-[var(--color-warning-700)]" : who ? "text-[var(--color-text-muted)]" : "opacity-80"}`}>{state === "in_progress" ? coverageLabelFor(state, punchAttendance) : flagged ? coverageLabelFor(state, punchAttendance) : `${timeFmt(s.scheduled_start)} – ${timeFmt(s.scheduled_end)}`}</span>; })()}
+ {(() => { const state = coverageOf(s); const flagged = state === "awaiting" || state === "late" || state === "attendance_unavailable"; return <span className={`block truncate text-[0.6875rem] ${flagged ? "font-medium text-[var(--color-warning-700)]" : who ? "text-[var(--color-text-muted)]" : "opacity-80"}`}>{state === "in_progress" || state === "punched_out" || flagged ? shiftCoverageLabel(state, s) : `${timeFmt(s.scheduled_start)} – ${timeFmt(s.scheduled_end)}`}</span>; })()}
  </span>
  </button>
  );
@@ -74,7 +74,7 @@ function Timeline({ shifts, punchAttendance }: { shifts: AdminShift[]; punchAtte
  );
 }
 
-function CompactList({ shifts, punchAttendance }: { shifts: AdminShift[]; punchAttendance: boolean }) {
+function CompactList({ shifts }: { shifts: AdminShift[] }) {
  const navigate = useNavigate();
  const period = (s: AdminShift) => { const h = new Date(s.scheduled_start).getHours(); return h < 12 ? "Mañana" : h < 18 ? "Tarde" : "Noche"; };
  const groups = ["Mañana", "Tarde", "Noche"].map((label) => ({ label, items: shifts.filter((s) => period(s) === label) })).filter((g) => g.items.length);
@@ -93,8 +93,8 @@ function CompactList({ shifts, punchAttendance }: { shifts: AdminShift[]; punchA
  <span className="min-w-0 flex-1">
  <span className={`block truncate text-sm font-medium ${who ? "text-[var(--color-text-primary)]" : "text-[var(--color-danger-700)]"}`}>{who ?? "Sin cubrir"}{who && s.assignmentResponse === "pending" && <span className="font-normal text-[var(--color-warning-700)]"> · esperando respuesta</span>}</span>
  <span className="block truncate text-xs text-[var(--color-text-muted)]">{shiftTitle(s)}, {timeFmt(s.scheduled_start)} – {timeFmt(s.scheduled_end)}</span>
- {punchAttendance && who && (() => { const state = coverageOf(s); return state === "in_progress" || state === "late" || state === "completed"
-   ? <span className={`block truncate text-xs ${state === "late" ? "font-medium text-[var(--color-warning-700)]" : "text-[var(--color-text-secondary)]"}`}>{coverageLabelFor(state, true)}</span> : null; })()}
+ {s.attendance && who && (() => { const state = coverageOf(s); return state === "in_progress" || state === "late" || state === "punched_out" || state === "attendance_unavailable"
+   ? <span className={`block truncate text-xs ${state === "late" || state === "attendance_unavailable" ? "font-medium text-[var(--color-warning-700)]" : "text-[var(--color-text-secondary)]"}`}>{shiftCoverageLabel(state, s)}</span> : null; })()}
  </span>
  {!who && <span className="shrink-0 rounded-[10px] bg-[var(--color-navy-900)] px-3 py-1.5 text-xs font-medium text-white">Asignar</span>}
  </button>
@@ -108,10 +108,10 @@ function CompactList({ shifts, punchAttendance }: { shifts: AdminShift[]; punchA
  );
 }
 
-export function ShiftBoard({ shifts, onCreate, className = "", punchAttendance = false }: { shifts: AdminShift[]; onCreate: () => void; className?: string; punchAttendance?: boolean }) {
+export function ShiftBoard({ shifts, onCreate, className = "" }: { shifts: AdminShift[]; onCreate: () => void; className?: string }) {
  const active = shifts.filter((s) => s.status !== "cancelled");
  const coverage = summarizeCoverage(active);
- const problems = coverageProblems(coverage, punchAttendance);
+ const problems = coverageProblems(coverage);
  const rowCount = new Set(active.map((s) => s.care_recipient_id ?? s.id)).size;
  return (
  <AdminPanel className={className}>
@@ -119,8 +119,8 @@ export function ShiftBoard({ shifts, onCreate, className = "", punchAttendance =
  description={active.length ? `${coverage.confirmed} de ${active.length} confirmados.${problems ? ` ${problems}.` : ""}` : "No hay turnos programados para hoy."}
  action={<button type="button" onClick={onCreate} className="inline-flex min-h-9 items-center gap-1.5 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm font-medium hover:border-[var(--color-text-primary)]/25"><CalendarPlus size={15} aria-hidden />Crear turno</button>} />
  {active.length ? (<>
- <Timeline shifts={active} punchAttendance={punchAttendance} />
- <CompactList shifts={active} punchAttendance={punchAttendance} />
+ <Timeline shifts={active} />
+ <CompactList shifts={active} />
  {rowCount > MAX_ROWS && <p className="hidden px-6 pb-5 text-sm text-[var(--color-text-secondary)] md:block">Se muestran {MAX_ROWS} de {rowCount} personas. El resto está en Turnos.</p>}
  </>) : <div className="p-5 sm:p-6"><EmptyState title="Sin turnos hoy" description="Cuando programes turnos, verás aquí la cobertura del día." /></div>}
  </AdminPanel>

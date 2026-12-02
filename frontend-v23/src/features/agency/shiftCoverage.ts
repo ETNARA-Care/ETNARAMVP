@@ -7,13 +7,22 @@ import type { ShiftStatus } from "@/api/shifts";
  *  - asignado pero sin respuesta = esperando respuesta (no está cubierto)
  *  - aceptado, pasaron 15 min del inicio y no hay llegada = sin llegada
  */
-export type CoverageState = "cancelled" | "completed" | "in_progress" | "late" | "covered" | "awaiting" | "open";
+export type CoverageState = "cancelled" | "completed" | "in_progress" | "late" | "covered" | "awaiting" | "open"
+  // Solo turnos del establecimiento de un hogar con ponches (features/residential/punchAttendance):
+  | "punched_out" | "attendance_unavailable";
+
+/**
+ * Asistencia por ponches de un turno del establecimiento de un hogar con HOGAR_PONCHES (sin valor = turno tradicional:
+ * se usa la llegada de siempre). «punched_out» es la salida ponchada, no el fin del turno: el turno no se completa por eso.
+ */
+export type PunchAttendanceState = "present" | "punched_out" | "none" | "unavailable";
 
 export interface CoverageInput {
   status: ShiftStatus;
   scheduled_start: string;
   scheduled_end: string;
   assignmentResponse?: "pending" | "accepted" | null;
+  attendance?: PunchAttendanceState;
 }
 
 export const LATE_AFTER_MS = 15 * 60_000;
@@ -21,11 +30,16 @@ export const LATE_AFTER_MS = 15 * 60_000;
 export function coverageOf(shift: CoverageInput, now: number = Date.now()): CoverageState {
   if (shift.status === "cancelled") return "cancelled";
   if (shift.status === "completed") return "completed";
+  if (shift.attendance === "present") return "in_progress";
+  if (shift.attendance === "punched_out") return "punched_out";
   if (shift.status === "in_progress") return "in_progress";
   if (shift.assignmentResponse === "accepted") {
     const start = new Date(shift.scheduled_start).getTime();
     const end = new Date(shift.scheduled_end).getTime();
-    return now > start + LATE_AFTER_MS && now < end ? "late" : "covered";
+    const overdue = now > start + LATE_AFTER_MS && now < end;
+    // Sin datos de asistencia no se afirma que nadie ponchó.
+    if (overdue && shift.attendance === "unavailable") return "attendance_unavailable";
+    return overdue ? "late" : "covered";
   }
   if (shift.assignmentResponse === "pending") return "awaiting";
   return "open";
@@ -33,7 +47,8 @@ export function coverageOf(shift: CoverageInput, now: number = Date.now()): Cove
 
 /** Cuenta como cubierto solo lo confirmado: aceptado, en curso o terminado. */
 export function isConfirmed(state: CoverageState): boolean {
-  return state === "covered" || state === "late" || state === "in_progress" || state === "completed";
+  return state === "covered" || state === "late" || state === "in_progress" || state === "completed"
+    || state === "punched_out" || state === "attendance_unavailable";
 }
 
 export interface CoverageSummary {
@@ -42,25 +57,33 @@ export interface CoverageSummary {
   awaiting: number;
   open: number;
   late: number;
+  /** Turnos del establecimiento con ponches: sin ponche de entrada pasada la tolerancia. */
+  noPunch: number;
+  unavailable: number;
 }
 
 export function summarizeCoverage(shifts: CoverageInput[], now: number = Date.now()): CoverageSummary {
-  const states = shifts.map((shift) => coverageOf(shift, now)).filter((state) => state !== "cancelled");
+  const rows = shifts.map((shift) => ({ state: coverageOf(shift, now), punch: Boolean(shift.attendance) })).filter((r) => r.state !== "cancelled");
+  const states = rows.map((r) => r.state);
   return {
     total: states.length,
     confirmed: states.filter(isConfirmed).length,
     awaiting: states.filter((state) => state === "awaiting").length,
     open: states.filter((state) => state === "open").length,
-    late: states.filter((state) => state === "late").length,
+    late: rows.filter((r) => r.state === "late" && !r.punch).length,
+    noPunch: rows.filter((r) => r.state === "late" && r.punch).length,
+    unavailable: states.filter((state) => state === "attendance_unavailable").length,
   };
 }
 
 /** "1 esperando respuesta · 1 sin cuidador · 1 sin llegada", o null si todo está bien. */
-export function coverageProblems(summary: CoverageSummary, punchAttendance = false): string | null {
+export function coverageProblems(summary: CoverageSummary): string | null {
   const parts = [
     summary.open ? `${summary.open} sin cuidador` : "",
     summary.awaiting ? `${summary.awaiting} esperando respuesta` : "",
-    summary.late ? `${summary.late} ${punchAttendance ? "sin ponche de entrada" : "sin llegada"}` : "",
+    summary.late ? `${summary.late} sin llegada` : "",
+    summary.noPunch ? `${summary.noPunch} sin ponche de entrada` : "",
+    summary.unavailable ? `asistencia no disponible (${summary.unavailable})` : "",
   ].filter(Boolean);
   return parts.length ? parts.join(" · ") : null;
 }
@@ -73,21 +96,20 @@ export const coverageLabel: Record<CoverageState, string> = {
   covered: "Confirmado",
   awaiting: "Esperando respuesta",
   open: "Sin cuidador",
+  punched_out: "Salida ponchada",
+  attendance_unavailable: "Asistencia no disponible",
 };
 
-/**
- * Hogares con ponches (HOGAR_PONCHES): la asistencia es el ponche, no la llegada de las agencias. Mismos estados,
- * otras palabras: presente, salida ponchada y sin ponche de entrada.
- */
-export const punchCoverageLabel: Record<CoverageState, string> = {
+/** Turnos del establecimiento con ponches: la asistencia es el ponche, no la llegada de las agencias. */
+const punchCoverageLabel: Record<CoverageState, string> = {
   ...coverageLabel,
   in_progress: "Presente",
-  completed: "Salida ponchada",
   late: "Sin ponche de entrada",
 };
 
-export function coverageLabelFor(state: CoverageState, punchAttendance = false): string {
-  return (punchAttendance ? punchCoverageLabel : coverageLabel)[state];
+/** Etiqueta del turno: la de ponches solo si el turno tiene asistencia por ponches; si no, la de siempre. */
+export function shiftCoverageLabel(state: CoverageState, shift: { attendance?: PunchAttendanceState }): string {
+  return (shift.attendance ? punchCoverageLabel : coverageLabel)[state];
 }
 
 export const coverageTone: Record<CoverageState, "neutral" | "accent" | "success" | "warning" | "danger"> = {
@@ -98,4 +120,6 @@ export const coverageTone: Record<CoverageState, "neutral" | "accent" | "success
   covered: "success",
   awaiting: "warning",
   open: "danger",
+  punched_out: "neutral",
+  attendance_unavailable: "warning",
 };

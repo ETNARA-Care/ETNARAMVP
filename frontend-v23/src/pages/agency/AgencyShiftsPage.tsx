@@ -24,8 +24,8 @@ import { ClosedWithoutServiceBadge } from "@/features/shifts/ClosedWithoutServic
 import { formatWindow as formatSmartMatchWindow, smartMatchErrorMessage } from "@/features/smartmatch/smartmatchText";
 import { useLocationOptions } from "@/features/serviceLocation/useLocationOptions";
 import { LocationSelect } from "@/features/serviceLocation/LocationSelect";
-import { coverageLabelFor, coverageOf, coverageTone } from "@/features/agency/shiftCoverage";
-import { loadPunchAttendance, usesPunchAttendance, withPunchStatus, type PunchAttendance } from "@/features/residential/punchAttendance";
+import { coverageOf, coverageTone, shiftCoverageLabel } from "@/features/agency/shiftCoverage";
+import { loadPunchAttendance, usesPunchAttendance, withPunchAttendance, type PunchAttendance } from "@/features/residential/punchAttendance";
 import { plural } from "@/pages/agency/overview/overviewModel";
 
 function localDateTime(date: Date): string {
@@ -116,7 +116,7 @@ function AgencyShiftsContent() {
   const [shifts, setShifts] = useState<Shift[] | null>(null);
   // Hogar con HOGAR_PONCHES: estado de asistencia real (ponches) para la etiqueta de cada turno. Secundario.
   const punchAttendance = usesPunchAttendance(activeOrganization);
-  const [punches, setPunches] = useState<PunchAttendance | null>(null);
+  const [punches, setPunches] = useState<PunchAttendance>(null);
   const [recipients, setRecipients] = useState<CareRecipient[]>([]);
   const [workers, setWorkers] = useState<AssignableWorker[]>([]);
   const [assignmentByShift, setAssignmentByShift] = useState<Record<string, Assignment | undefined>>({});
@@ -158,13 +158,16 @@ function AgencyShiftsContent() {
       ]);
       const operationalShiftRows = shiftRows.filter((shift) => isOperationalShift(shift));
       const activeWorkers = workerRows.filter((worker) => worker.status === "active");
-      const [assignmentRows, workerCompliance] = await Promise.all([
+      const [assignmentRows, workerCompliance, punchRows] = await Promise.all([
         Promise.all(operationalShiftRows.map(async (shift) => [shift.id, await listAssignments(organizationId, shift.id, token)] as const)),
         Promise.all(activeWorkers.map(async (worker) => ({
           ...worker,
           compliance: await getWorkerCompliance(organizationId, worker.id, token),
         }))),
+        // Junto con los turnos, para no mostrar un estado de asistencia provisional. Nunca lanza.
+        punchAttendance ? loadPunchAttendance(organizationId, token) : Promise.resolve(null),
       ]);
+      setPunches(punchRows);
       setShifts(operationalShiftRows);
       setRecipients(recipientRows.filter((recipient) => recipient.status === "active"));
       setWorkers(workerCompliance);
@@ -180,7 +183,6 @@ function AgencyShiftsContent() {
         shift.id, await listShiftCoverageOffers(organizationId, shift.id, token).catch(() => [] as ShiftCoverageOffer[]),
       ] as const));
       setOffersByShift(Object.fromEntries(offerRows));
-      setPunches(punchAttendance ? await loadPunchAttendance(organizationId, token) : null);
     } catch {
       setError(true);
       setShifts([]);
@@ -494,7 +496,7 @@ function AgencyShiftsContent() {
                 </div>
  <div className="flex flex-wrap items-center gap-2">
                   {/* Una sola etiqueta con la misma regla del Resumen y del Centro operacional. */}
-                  {shift.closed_without_service ? <ClosedWithoutServiceBadge /> : (() => { const state = coverageOf({ ...withPunchStatus(shift, punches), assignmentResponse: assignment?.response_status === "accepted" || assignment?.response_status === "pending" ? assignment.response_status : null }); return <Badge tone={coverageTone[state]}>{coverageLabelFor(state, punchAttendance)}</Badge>; })()}
+                  {shift.closed_without_service ? <ClosedWithoutServiceBadge /> : (() => { const row = { ...withPunchAttendance(shift, punchAttendance, punches), assignmentResponse: assignment?.response_status === "accepted" || assignment?.response_status === "pending" ? assignment.response_status : null }; const state = coverageOf(row); return <Badge tone={coverageTone[state]}>{shiftCoverageLabel(state, row)}</Badge>; })()}
  {coverageOffersApply(shift) && !assignment && canStartCoverage && <Button variant="secondary" size="md" className="whitespace-nowrap" loading={offeringShiftId === shift.id} disabled={eligibleWorkers.length === 0} onClick={(event) => { event.stopPropagation(); void offerOpenShift(shift); }}>{campaign?.campaignStatus === "exhausted" ? "Reintentar cobertura" : "Ofrecer turno"}</Button>}
  {shift.status === "unassigned" && !assignment && <Button size="md" className="whitespace-nowrap" disabled={eligibleWorkers.length === 0} onClick={(event) => { event.stopPropagation(); openAssignment(shift); }}>Asignar cuidador</Button>}
                 </div>
