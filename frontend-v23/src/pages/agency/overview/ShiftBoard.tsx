@@ -1,17 +1,19 @@
 import { useState } from "react";
 import { CalendarPlus, UserPlus } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { recipientName } from "@/api/shifts";
+import { shiftRecipientName } from "@/api/shifts";
 import type { AdminShift } from "@/features/agency/useAgencySupervision";
 import { Avatar, EmptyState } from "@/components/ui";
 import { AdminPanel, AdminPanelHeader } from "@/components/admin/AdminUI";
 import { timeFmt } from "./overviewModel";
-import { coverageLabel, coverageOf, coverageProblems, summarizeCoverage } from "@/features/agency/shiftCoverage";
+import { coverageOf, coverageProblems, shiftCoverageLabel, summarizeCoverage } from "@/features/agency/shiftCoverage";
 
 const MAX_ROWS = 8;
 const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
 const hourOf = (v: string, base: number) => (new Date(v).getTime() - base) / 3_600_000;
 const caregiverLabel = (s: AdminShift) => s.caregiver?.display_name ?? s.caregiver?.internal_role ?? null;
+/** La persona atendida o, en un turno del establecimiento de un hogar, «Turno del establecimiento · nombre». */
+const shiftTitle = (s: AdminShift) => s.recipient || s.establishment_name ? shiftRecipientName(s, s.recipient) : "Sin persona asignada";
 
 function Timeline({ shifts }: { shifts: AdminShift[] }) {
  const navigate = useNavigate();
@@ -39,7 +41,7 @@ function Timeline({ shifts }: { shifts: AdminShift[] }) {
  const rowShifts = shifts.filter((s) => (s.care_recipient_id ?? s.id) === rowId);
  return (
  <div key={rowId} className="contents">
- <div className="flex min-w-0 items-center border-t border-[var(--color-border)] text-sm text-[var(--color-text-secondary)]"><span className="truncate">{rowShifts[0].recipient ? recipientName(rowShifts[0].recipient) : "Sin persona asignada"}</span></div>
+ <div className="flex min-w-0 items-center border-t border-[var(--color-border)] text-sm text-[var(--color-text-secondary)]"><span className="truncate">{shiftTitle(rowShifts[0])}</span></div>
  <div className="relative h-[60px] border-t border-[var(--color-border)]">
  {ticks.slice(1, -1).map((t) => <span key={t} className="absolute inset-y-0 w-px bg-[var(--color-border)]/70" style={{ left: `${pct(t)}%` }} aria-hidden />)}
  {rowShifts.map((s) => {
@@ -51,7 +53,7 @@ function Timeline({ shifts }: { shifts: AdminShift[] }) {
  {who ? <Avatar name={who} size={26} /> : <UserPlus size={16} className="shrink-0" aria-hidden />}
  <span className="min-w-0">
  <span className={`block truncate text-sm font-medium ${who ? "text-[var(--color-text-primary)]" : ""}`}>{who ?? "Sin cubrir"}</span>
- {(() => { const state = coverageOf(s); const flagged = state === "awaiting" || state === "late"; return <span className={`block truncate text-[0.6875rem] ${flagged ? "font-medium text-[var(--color-warning-700)]" : who ? "text-[var(--color-text-muted)]" : "opacity-80"}`}>{state === "in_progress" ? "En curso" : flagged ? coverageLabel[state] : `${timeFmt(s.scheduled_start)} – ${timeFmt(s.scheduled_end)}`}</span>; })()}
+ {(() => { const state = coverageOf(s); const flagged = state === "awaiting" || state === "late" || state === "attendance_unavailable"; return <span className={`block truncate text-[0.6875rem] ${flagged ? "font-medium text-[var(--color-warning-700)]" : who ? "text-[var(--color-text-muted)]" : "opacity-80"}`}>{state === "in_progress" || state === "punched_out" || flagged ? shiftCoverageLabel(state, s) : `${timeFmt(s.scheduled_start)} – ${timeFmt(s.scheduled_end)}`}</span>; })()}
  </span>
  </button>
  );
@@ -90,7 +92,9 @@ function CompactList({ shifts }: { shifts: AdminShift[] }) {
  {who ? <Avatar name={who} size={28} /> : <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[var(--color-danger-100)] text-[var(--color-danger-700)]"><UserPlus size={15} aria-hidden /></span>}
  <span className="min-w-0 flex-1">
  <span className={`block truncate text-sm font-medium ${who ? "text-[var(--color-text-primary)]" : "text-[var(--color-danger-700)]"}`}>{who ?? "Sin cubrir"}{who && s.assignmentResponse === "pending" && <span className="font-normal text-[var(--color-warning-700)]"> · esperando respuesta</span>}</span>
- <span className="block truncate text-xs text-[var(--color-text-muted)]">{s.recipient ? recipientName(s.recipient) : "Sin persona asignada"}, {timeFmt(s.scheduled_start)} – {timeFmt(s.scheduled_end)}</span>
+ <span className="block truncate text-xs text-[var(--color-text-muted)]">{shiftTitle(s)}, {timeFmt(s.scheduled_start)} – {timeFmt(s.scheduled_end)}</span>
+ {s.attendance && who && (() => { const state = coverageOf(s); return state === "in_progress" || state === "late" || state === "punched_out" || state === "attendance_unavailable"
+   ? <span className={`block truncate text-xs ${state === "late" || state === "attendance_unavailable" ? "font-medium text-[var(--color-warning-700)]" : "text-[var(--color-text-secondary)]"}`}>{shiftCoverageLabel(state, s)}</span> : null; })()}
  </span>
  {!who && <span className="shrink-0 rounded-[10px] bg-[var(--color-navy-900)] px-3 py-1.5 text-xs font-medium text-white">Asignar</span>}
  </button>

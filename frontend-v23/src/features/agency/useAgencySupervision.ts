@@ -11,12 +11,16 @@ import {
   type Shift,
   type WorkerMembership,
 } from "@/api/shifts";
+import { loadPunchAttendance, usesPunchAttendance, withPunchAttendance } from "@/features/residential/punchAttendance";
+import type { PunchAttendanceState } from "@/features/agency/shiftCoverage";
 
 export interface AdminShift extends Shift {
   recipient?: CareRecipient;
   caregiver?: WorkerMembership;
   /** Respuesta de el cuidador asignado: solo "accepted" cuenta como cubierto. */
   assignmentResponse?: "pending" | "accepted" | null;
+  /** Hogar con ponches, turno del establecimiento: asistencia por ponches (sin valor = turno tradicional). */
+  attendance?: PunchAttendanceState;
 }
 
 export interface AdminCareEvent extends CareEvent {
@@ -31,6 +35,8 @@ interface AgencySupervisionState {
  workers: WorkerMembership[];
   shifts: AdminShift[];
   events: AdminCareEvent[];
+  /** Hogar con HOGAR_PONCHES: el estado de los turnos sale de los ponches (presente / salida ponchada). */
+  punchAttendance: boolean;
   reload: () => Promise<void>;
 }
 
@@ -45,6 +51,7 @@ export function isToday(value: string): boolean {
 export function useAgencySupervision(): AgencySupervisionState {
   const { activeOrganization } = useAuth();
   const organizationId = activeOrganization?.id;
+  const punchAttendance = usesPunchAttendance(activeOrganization);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [recipients, setRecipients] = useState<CareRecipient[]>([]);
@@ -73,6 +80,8 @@ export function useAgencySupervision(): AgencySupervisionState {
         }))),
       ]);
 
+      // Hogares con ponches: la asistencia de la pantalla Asistencia (secundaria; si falla, los turnos siguen igual).
+      const punches = punchAttendance ? await loadPunchAttendance(organizationId, token) : null;
       const recipientById = Object.fromEntries(recipientRows.map((recipient) => [recipient.id, recipient]));
       const workerByMembershipId = Object.fromEntries(workerRows.map((worker) => [worker.id, worker]));
       const activeAssignmentByShiftId = Object.fromEntries(assignmentRows.map(({ shiftId, assignments }) => [
@@ -84,7 +93,7 @@ export function useAgencySupervision(): AgencySupervisionState {
  setWorkers(workerRows);
       setRecipients(recipientRows);
       setShifts(shiftRows.map((shift) => ({
-        ...shift,
+        ...withPunchAttendance(shift, punchAttendance, punches),
         recipient: recipientById[shift.care_recipient_id ?? ""],
         caregiver: workerByMembershipId[activeAssignmentByShiftId[shift.id]?.organization_worker_membership_id ?? ""],
         assignmentResponse: (activeAssignmentByShiftId[shift.id]?.response_status as "pending" | "accepted" | undefined) ?? null,
@@ -103,7 +112,7 @@ export function useAgencySupervision(): AgencySupervisionState {
     } finally {
       setLoading(false);
     }
-  }, [organizationId]);
+  }, [organizationId, punchAttendance]);
 
   useEffect(() => {
     void reload();
@@ -115,5 +124,5 @@ export function useAgencySupervision(): AgencySupervisionState {
       window.removeEventListener("focus", onFocus);
     };
   }, [reload]);
- return useMemo(() => ({ loading, error, recipients, workers, shifts, events, reload }), [loading, error, recipients, workers, shifts, events, reload]);
+ return useMemo(() => ({ loading, error, recipients, workers, shifts, events, punchAttendance, reload }), [loading, error, recipients, workers, shifts, events, punchAttendance, reload]);
 }
