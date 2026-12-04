@@ -59,10 +59,21 @@ export function LoginPage() {
   }
 
   return (
-    <div className="relative min-h-dvh flex items-center justify-center bg-[var(--color-navy-950)] px-[var(--spacing-md)] py-16">
+    <div className="relative isolate min-h-dvh flex flex-col items-center justify-center overflow-hidden bg-[var(--color-navy-950)] px-[var(--spacing-md)] py-16">
+      {/* Fondo decorativo: cuadrícula fina y brillo. Sin texto ni datos. */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 -z-10"
+        style={{
+          backgroundImage:
+            "radial-gradient(640px 420px at 50% 18%, rgba(156,192,162,.22), transparent 65%), radial-gradient(520px 380px at 100% 100%, rgba(46,87,133,.45), transparent 60%), linear-gradient(rgba(185,205,179,.08) 1px, transparent 1px), linear-gradient(90deg, rgba(185,205,179,.08) 1px, transparent 1px)",
+          backgroundSize: "auto, auto, 36px 36px, 36px 36px",
+        }}
+      />
       <LanguageSwitcher className="absolute right-[max(1rem,env(safe-area-inset-right))] top-[max(1rem,env(safe-area-inset-top))]" />
-      <Card className="w-full max-w-[400px] flex flex-col gap-5">
+      <Card className="w-full max-w-[400px] flex flex-col gap-5 border border-white/60 shadow-[0_0_0_1px_rgba(185,205,179,.18),0_30px_80px_rgba(0,0,0,.45),0_0_110px_rgba(156,192,162,.16)]">
         <div className="text-center">
+          <img src={`${import.meta.env.BASE_URL}etnara-mark.svg`} alt="" width={52} height={52} className="mx-auto mb-3 h-[52px] w-[52px] rounded-2xl shadow-[0_8px_22px_rgba(15,24,48,.25)]" />
           <h1 className="font-display text-[length:var(--text-h1)] leading-tight text-[var(--color-text-primary)]">{t("appName", { ns: "common" })}</h1>
           <p className="text-[var(--text-small)] text-[var(--color-text-secondary)] mt-1">
             {t("login.tagline")}
@@ -102,7 +113,12 @@ export function LoginPage() {
             {t("login.forgot")}
           </Link>
         </form>
+        <p className="flex items-center justify-center gap-2 border-t border-[var(--color-border,rgba(15,24,48,.1))] pt-4 font-mono text-[11px] tracking-wide text-[var(--color-text-secondary)]">
+          <span aria-hidden="true" className="inline-block h-2 w-2 rounded-full bg-emerald-600 shadow-[0_0_0_3px_rgba(5,150,105,.18)]" />
+          {t("login.secure")}
+        </p>
       </Card>
+      <p className="mt-6 font-mono text-[11px] uppercase tracking-[.14em] text-white/55">{t("login.madeIn")}</p>
     </div>
   );
 }
