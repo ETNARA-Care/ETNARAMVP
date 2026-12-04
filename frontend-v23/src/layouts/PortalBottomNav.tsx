@@ -1,6 +1,7 @@
-import { NavLink } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { NavLink, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import type { LucideIcon } from "lucide-react";
+import { X, type LucideIcon } from "lucide-react";
 
 /**
  * Barra inferior única para los tres portales (Administrativo, Cuidador y
@@ -31,10 +32,51 @@ function ActiveMark({ on }: { on: boolean }) {
   return on ? <span data-active-mark className="absolute top-0 h-[3px] w-8 rounded-b-full bg-[var(--color-success-700)]" aria-hidden /> : null;
 }
 
-export function PortalBottomNav({ tabs, button, hideFrom }: { tabs: PortalTab[]; button?: PortalTabButton; hideFrom?: "lg" }) {
-  const count = tabs.length + (button ? 1 : 0);
+const MAX_TABS = 5;
+const onPath = (pathname: string, to: string) => pathname === to || pathname.startsWith(`${to}/`);
+
+/**
+ * `moreSheet` (4-dic): con más de cinco pestañas las etiquetas se cortan en el teléfono. Las
+ * rutas de `moreSheet.secondary` pasan a una hoja que abre la última pestaña («Más»); el destino de esa
+ * pestaña queda como último enlace de la hoja, con la etiqueta `moreSheet.lastLabel`.
+ */
+export function PortalBottomNav({ tabs: allTabs, button: ownButton, hideFrom, moreSheet }: { tabs: PortalTab[]; button?: PortalTabButton; hideFrom?: "lg"; moreSheet?: { lastLabel: string; secondary: string[] } }) {
   const { t } = useTranslation("shell");
-  return (
+  const { pathname } = useLocation();
+  const [sheet, setSheet] = useState(false);
+  const isSecondary = (tab: PortalTab) => !!moreSheet?.secondary.includes(tab.to);
+  const collapse = !!moreSheet && !ownButton && allTabs.length > MAX_TABS && allTabs.some(isSecondary);
+  const more = allTabs[allTabs.length - 1];
+  const hidden = collapse ? [...allTabs.slice(0, -1).filter(isSecondary), { ...more, label: moreSheet!.lastLabel }] : [];
+  const tabs = collapse ? allTabs.slice(0, -1).filter((tab) => !isSecondary(tab)) : allTabs;
+  const button: PortalTabButton | undefined = collapse
+    ? { icon: more.icon, label: more.label, onClick: () => setSheet(true), active: hidden.some((tab) => onPath(pathname, tab.to)), expanded: sheet }
+    : ownButton;
+  const count = tabs.length + (button ? 1 : 0);
+  useEffect(() => { if (!sheet) return; document.body.style.overflow = "hidden"; return () => { document.body.style.overflow = ""; }; }, [sheet]);
+  return (<>
+    {collapse && sheet && (
+      <div className="fixed inset-0 z-[var(--z-modal)]" role="dialog" aria-modal="true" aria-label={t("nav.allSections")} data-more-sheet>
+        <button type="button" aria-label={t("actions.close", { ns: "common" })} className="absolute inset-0 bg-[var(--color-navy-950)]/50" onClick={() => setSheet(false)} />
+        <div className="absolute inset-x-0 bottom-0 rounded-t-[24px] bg-[var(--color-surface)] px-4 pb-[calc(env(safe-area-inset-bottom,0px)+1.25rem)] pt-3">
+          <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--color-text-primary)]/15" aria-hidden />
+          <div className="mb-3 flex items-center justify-between px-1">
+            <p className="font-display text-xl text-[var(--color-text-primary)]">{more.label}</p>
+            <button type="button" onClick={() => setSheet(false)} aria-label={t("actions.close", { ns: "common" })} className="grid h-11 w-11 place-items-center rounded-full bg-[var(--color-text-primary)]/5 text-[var(--color-text-secondary)]"><X size={17} aria-hidden /></button>
+          </div>
+          <ul className="mx-auto grid max-w-[32rem] grid-cols-2 gap-2">
+            {hidden.map((tab) => (
+              <li key={tab.to} className="min-w-0">
+                <NavLink to={tab.to} onClick={() => setSheet(false)} className={({ isActive }) => `flex min-h-14 min-w-0 items-center gap-3 rounded-[14px] border px-3.5 py-3 text-sm ${isActive ? "border-[var(--color-navy-900)]/30 bg-[var(--color-navy-900)]/5 font-medium text-[var(--color-navy-900)]" : "border-[var(--color-border)] text-[var(--color-text-primary)]"}`}>
+                  <tab.icon size={19} strokeWidth={1.75} className="shrink-0" aria-hidden />
+                  <span className="min-w-0 leading-tight">{tab.label}</span>
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    )}
     <nav
       aria-label={t("nav.main")}
       data-portal-nav
@@ -63,5 +105,5 @@ export function PortalBottomNav({ tabs, button, hideFrom }: { tabs: PortalTab[];
         )}
       </ul>
     </nav>
-  );
+  </>);
 }

@@ -87,7 +87,7 @@ export function CaregiverLayout() {
 
     <main className="mx-auto w-full max-w-[760px] px-4 py-5 pb-28 sm:px-6"><RoleTermsGate organizationId={activeOrganization?.id} /><Outlet/></main>
 
-    <PortalBottomNav tabs={[
+    <PortalBottomNav moreSheet={{ lastLabel: t("account.settings"), secondary: [CAREGIVER_RESIDENTS_PATH, "/caregiver/horario", "/caregiver/smartmatch"] }} tabs={[
       { to: "/caregiver/today", icon: Home, label: t("caregiver.items.today") },
       ...(punches ? [{ to: CAREGIVER_PUNCH_PATH, icon: Fingerprint, label: t("caregiver.items.punch") }] : []),
       ...(myResidents ? [{ to: CAREGIVER_RESIDENTS_PATH, icon: Users, label: t("caregiver.items.residents") }] : []),

@@ -87,31 +87,33 @@ export function CaregiverTodayPage() {
   if (shifts === null) return <div className="flex flex-col gap-4"><Skeleton className="h-16" /><Skeleton className="h-52" /><Skeleton className="h-28" /></div>;
   if (error) return <ErrorState kind={error} onRetry={() => void load()} />;
 
-  return <div className="flex flex-col gap-7">
+  // Solo la primera letra en mayúscula: «Viernes, 4 de diciembre» (no «4 De Diciembre»).
+  const dateLabel = now.toLocaleDateString("es-PR", { weekday: "long", day: "numeric", month: "long" }).replace(/^./, (c) => c.toUpperCase());
+  return <div className="flex flex-col gap-5">
     <header className="px-1">
-      <p className="text-sm capitalize text-[var(--color-text-muted)]">{now.toLocaleDateString("es-PR", { weekday: "long", day: "numeric", month: "long" })}</p>
+      <p className="text-sm text-[var(--color-text-muted)]">{dateLabel}</p>
       <h1 className="mt-1 font-[var(--font-display)] text-3xl text-[var(--color-navy-900)]">{greeting(now)}, {firstName}</h1>
     </header>
 
-    <AppLockOffer />
-
     {main ? <Link to={`/caregiver/shifts/${main.id}`} className="block">
-      <Card className={`overflow-hidden border-0 p-0 ${main.status === "in_progress" ? "bg-[var(--color-navy-900)]! text-white" : "bg-white"}`}>
-        <div className="p-5">
-          <div className="mb-5 flex items-start justify-between gap-3">
-            <div>
+      <Card className={`overflow-hidden border-0 p-0! ${main.status === "in_progress" ? "bg-[var(--color-navy-900)]! text-white" : "bg-white"}`}>
+        <div className="p-4">
+          <div className="mb-3 flex items-start justify-between gap-3">
+            <div className="min-w-0">
               <p className={`text-xs font-semibold uppercase tracking-[0.12em] ${main.status === "in_progress" ? "text-white/65" : "text-[var(--color-text-muted)]"}`}>Turno de hoy</p>
-              <h2 className={`mt-1 text-xl font-semibold ${main.status === "in_progress" ? "text-white" : "text-[var(--color-navy-900)]"}`}>{shiftRecipientName(main, recipientById[main.care_recipient_id ?? ""])}</h2>
+              <h2 className={`mt-1 text-lg font-semibold leading-snug ${main.status === "in_progress" ? "text-white" : "text-[var(--color-navy-900)]"}`}>{shiftRecipientName(main, recipientById[main.care_recipient_id ?? ""])}</h2>
             </div>
-            <span className={`rounded-full px-3 py-1 text-xs font-semibold ${main.assignment_response_status === "pending" ? "bg-amber-100 text-amber-800" : main.status === "in_progress" ? "bg-white/15 text-white" : "bg-[var(--color-success-100)] text-[var(--color-navy-900)]"}`}>{shiftLabel(main)}</span>
+            <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${main.assignment_response_status === "pending" ? "bg-amber-100 text-amber-800" : main.status === "in_progress" ? "bg-white/15 text-white" : "bg-[var(--color-success-100)] text-[var(--color-navy-900)]"}`}>{shiftLabel(main)}</span>
           </div>
-          <div className={`flex items-center justify-between border-t pt-4 ${main.status === "in_progress" ? "border-white/15" : "border-[var(--color-border)]"}`}>
+          <div className={`flex items-center justify-between border-t pt-3 ${main.status === "in_progress" ? "border-white/15" : "border-[var(--color-border)]"}`}>
             <div><p className={`text-xs ${main.status === "in_progress" ? "text-white/60" : "text-[var(--color-text-muted)]"}`}>Horario</p><p className="mt-1 font-medium">{windowLabel(main)}</p><div className="mt-1.5"><OfflineReadyMark shiftId={main.id} onDark={main.status === "in_progress"} /></div></div>
             <ChevronRight size={21} aria-hidden />
           </div>
         </div>
       </Card>
     </Link> : <EmptyState title="No tienes turno hoy" description="Tu próximo turno aparecerá aquí cuando esté programado." />}
+
+    <AppLockOffer />
 
     {pendingOffers > 0 && <Link to="/caregiver/shifts" className="block">
       <Card className="flex items-center gap-3 border-[var(--color-accent-700)]/30 bg-white p-4">
