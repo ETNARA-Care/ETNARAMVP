@@ -157,16 +157,14 @@ export function AppLockOffer() {
   }
 
   return (
-    <Card className="flex flex-col gap-3 border-[var(--color-navy-900)]/20 bg-white p-4">
-      <div className="flex items-start gap-3">
-        <Fingerprint size={22} aria-hidden className="mt-0.5 shrink-0 text-[var(--color-navy-900)]" />
-        <div className="min-w-0 flex-1">
-          <p className="font-semibold text-[var(--color-navy-900)]">Protege la app con tu cara o huella</p>
-          <p className="mt-0.5 text-sm text-[var(--color-text-secondary)]">Tu sesión se queda abierta para trabajar sin señal. Con el bloqueo, nadie más puede ver tus turnos si pierdes el teléfono.</p>
-        </div>
-        <button type="button" aria-label="Ahora no" className="-m-2 h-11 w-11 shrink-0 text-[var(--color-text-muted)]" onClick={dismiss}><X size={18} className="mx-auto" /></button>
+    <Card className="flex items-center gap-3 border-[var(--color-navy-900)]/20 bg-white p-3!" data-testid="lock-offer">
+      <Fingerprint size={20} aria-hidden className="shrink-0 text-[var(--color-navy-900)]" />
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-semibold leading-snug text-[var(--color-navy-900)]">Protege la app con tu cara o huella</p>
+        <p className="text-xs leading-snug text-[var(--color-text-secondary)]">Nadie más verá tus turnos si pierdes el teléfono.</p>
       </div>
-      <Button fullWidth loading={busy} onClick={() => void activate()}>Activar bloqueo</Button>
+      <Button size="sm" loading={busy} onClick={() => void activate()}>Activar</Button>
+      <button type="button" aria-label="Ahora no" className="-m-1 h-11 w-9 shrink-0 text-[var(--color-text-muted)]" onClick={dismiss}><X size={18} className="mx-auto" /></button>
     </Card>
   );
 }
