@@ -14,6 +14,7 @@ import { listMyCredentials, uploadMyCredentialDocument, type CredentialSummary }
 import { getMyAvailability, saveMyAvailability, type MyAvailability } from "@/api/availability";
 import { LocationConsentCard } from "@/features/serviceLocation/LocationConsentCard";
 import { NotificationSettingsCard } from "@/features/push/NotificationSettingsCard";
+import { ProfessionalEntryCard } from "@/features/professional/ProfessionalEntryCard";
 import { GuideLink } from "@/features/residential/GuideLink";
 import { CAREGIVER_GUIDE_PATH } from "@/features/residential/modality";
 
@@ -221,6 +222,7 @@ export function CaregiverProfilePage() {
           {user?.email && <p className="text-[var(--text-caption)] text-[var(--color-text-muted)] mt-1">Sesión: {user.email}</p>}
         </div>
       </Card>
+      <ProfessionalEntryCard />
       <NotificationSettingsCard />
       <Card id="my-credentials" className="overflow-hidden p-0 scroll-mt-24">
         <div className="bg-[var(--color-navy-900)] p-5 text-white">

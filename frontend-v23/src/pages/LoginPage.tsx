@@ -39,6 +39,8 @@ export function LoginPage() {
       navigate("/select-organization", { replace: true });
       return;
     }
+    // Cuenta sin organizaciones (registro propio de cuidador, PR 4) -> Perfil Profesional.
+    if (!isPlatformAdmin && organizations.length === 0) { navigate("/profesional", { replace: true }); return; }
     const route = resolveExperienceRoute(roles, isPlatformAdmin);
     if (route) navigate(route, { replace: true });
   }, [status, organizations, activeOrganization, roles, isPlatformAdmin, navigate]);

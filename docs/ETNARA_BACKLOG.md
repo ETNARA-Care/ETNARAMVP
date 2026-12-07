@@ -2,6 +2,10 @@
 
 ## In Progress
 
+### PERFIL-PRO-194-FE — PR 4: registro público y portal del Perfil Profesional
+- Status: PR en borrador (7-dic-2026), todo apagado. Backend: ETNARA-Backend migración 194. Merge = despliegue a GitHub Pages: requiere autorización de Rafa.
+- Activación pendiente de: textos legales publicados, Turnstile (variable TURNSTILE_SITE_KEY), interruptores CAREGIVER_PROFILE_SIGNUP / CAREGIVER_PROFILE_EXISTING.
+
 ### PHOTO-V2-FE — Fotos v2: V3 familia, V4 agencia, V5 cuidadora
 - Branch claude/activity-photos-v2-frontend → draft PR #261. Needs backend 141–144 (#248, #249, #250 + local 144). Local commits for D1/D2 not yet pushed (needs Rafa's authorization). Not authorized: merge, deploy, turn on ACTIVITY_PHOTOS.
 

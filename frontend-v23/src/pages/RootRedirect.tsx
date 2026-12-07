@@ -30,6 +30,11 @@ export function RootRedirect() {
     return <Navigate to="/select-organization" replace />;
   }
 
+  // Cuenta sin organizaciones (registro propio de cuidador, PR 4): su casa es el Perfil Profesional.
+  if (!isPlatformAdmin && organizations.length === 0) {
+    return <Navigate to="/profesional" replace />;
+  }
+
   const route = resolveExperienceRoute(roles, isPlatformAdmin);
   return <Navigate to={route ?? "/login"} replace />;
 }
