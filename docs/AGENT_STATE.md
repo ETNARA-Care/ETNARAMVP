@@ -1,5 +1,8 @@
 # ETNARA Frontend Agent State
 
+## 2026-12-08 — Seguridad permanente · análisis en CI (rama claude/seguridad-ci-analisis, apilada sobre la de react-router)
+- .github/workflows/security-scan.yml: secretos en todo el historial (frontend-v23/scripts/scan-history-secrets.mjs; 551 commits, 0 hallazgos) y npm audit (producción bloquea desde high; desarrollo en critical). tests/secret-scanner.test.mjs (3). Suite 604/604. NO autorizado: merge.
+
 ## 2026-12-08 — Seguridad · react-router 7.18.7 (rama claude/seguridad-dependencias-react-router, PR borrador)
 - npm audit (producción): react-router/react-router-dom <=7.18.4 con 6 avisos (alta). Subida dentro de v7 a 7.18.7: 0 vulnerabilidades. Suite 601/601, typecheck y build OK. NO autorizado: merge.
 
