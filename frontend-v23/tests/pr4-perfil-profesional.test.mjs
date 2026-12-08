@@ -39,10 +39,16 @@ test("signup: uniform answer, honeypot, Turnstile only with a site key, closed s
   assert.match(signup, /minLength=\{12\}|\.length < 12|>= 12/);
 });
 
-test("zero organizations → /profesional, without touching multi-org or platform admins", () => {
+test("zero organizations → /profesional only with a profile or open creation; everyone else exactly as before", () => {
+  const hook = read("src/features/professional/useZeroOrgDestination.ts");
+  assert.match(hook, /status === "authenticated" && !isPlatformAdmin && organizations\.length === 0/);
+  assert.match(hook, /s\.hasProfile \|\| s\.canCreateFromAccount \? "\/profesional" : null/);
+  assert.match(hook, /\.catch\(\(\) => done\(null\)\)/);
+  assert.match(hook, /if \(!applies\) return null;/, "sin llamada para cuentas con organizaciones o administradoras");
   for (const src of [root, login]) {
-    assert.match(src, /!isPlatformAdmin && organizations\.length === 0/);
-    assert.ok(src.indexOf("organizations.length > 1") < src.indexOf("organizations.length === 0"), "la selección de organización sigue primero");
+    assert.match(src, /useZeroOrgDestination\(\)/);
+    assert.doesNotMatch(src, /organizations\.length === 0/);
+    assert.ok(src.indexOf("organizations.length > 1") < src.indexOf("zeroOrg &&") || src.indexOf("organizations.length > 1") < src.indexOf("if (zeroOrg)"), "la selección de organización sigue primero");
   }
 });
 

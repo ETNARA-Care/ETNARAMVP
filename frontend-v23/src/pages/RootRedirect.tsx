@@ -1,6 +1,7 @@
 import { Navigate } from "react-router-dom";
 import { useAuth } from "@/auth/AuthProvider";
 import { resolveExperienceRoute } from "@/auth/roles";
+import { useZeroOrgDestination } from "@/features/professional/useZeroOrgDestination";
 
 /**
  * "/" ya no es la landing de desarrollo -- con auth real, la raíz decide
@@ -13,8 +14,9 @@ import { resolveExperienceRoute } from "@/auth/roles";
  */
 export function RootRedirect() {
   const { status, organizations, activeOrganization, roles, isPlatformAdmin } = useAuth();
+  const zeroOrg = useZeroOrgDestination();
 
-  if (status === "loading") {
+  if (status === "loading" || zeroOrg === "pending") {
     return (
       <div className="min-h-dvh flex items-center justify-center">
         <div className="h-8 w-8 rounded-full border-2 border-[var(--color-navy-800)] border-t-transparent animate-spin" aria-label="Cargando sesión" />
@@ -30,10 +32,8 @@ export function RootRedirect() {
     return <Navigate to="/select-organization" replace />;
   }
 
-  // Cuenta sin organizaciones (registro propio de cuidador, PR 4): su casa es el Perfil Profesional.
-  if (!isPlatformAdmin && organizations.length === 0) {
-    return <Navigate to="/profesional" replace />;
-  }
+  // PR 4: cuenta sin organizaciones CON perfil profesional (o alta abierta) → Perfil Profesional. Si no, igual que antes.
+  if (zeroOrg) return <Navigate to={zeroOrg} replace />;
 
   const route = resolveExperienceRoute(roles, isPlatformAdmin);
   return <Navigate to={route ?? "/login"} replace />;
