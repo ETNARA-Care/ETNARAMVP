@@ -3,8 +3,14 @@ name: ETNARA Frontend CI
 on:
   push:
     branches: [main]
+  # 8-dic-2026: también en PR apilados (base distinta de main, p. ej. PR 5 sobre PR 4). Es el evento normal de PR
+  # (nunca la variante «target»): corre con un token de solo lectura y sin secretos. La comprobación obligatoria de main no
+  # cambia: un PR hacia main sigue necesitando este mismo CI en verde y su revisión.
   pull_request:
-    branches: [main]
+
+# Mínimo privilegio para el token del CI.
+permissions:
+  contents: read
 
 jobs:
   validate-frontend:
