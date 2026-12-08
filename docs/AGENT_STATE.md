@@ -1,5 +1,11 @@
 # ETNARA Frontend Agent State
 
+## 2026-12-08 — Seguridad permanente · análisis en CI (rama claude/seguridad-ci-analisis, apilada sobre la de react-router)
+- .github/workflows/security-scan.yml: secretos en todo el historial (frontend-v23/scripts/scan-history-secrets.mjs; 551 commits, 0 hallazgos) y npm audit (producción bloquea desde high; desarrollo en critical). tests/secret-scanner.test.mjs (3). Suite 604/604. NO autorizado: merge.
+
+## 2026-12-08 — Seguridad · react-router 7.18.7 (rama claude/seguridad-dependencias-react-router, PR borrador)
+- npm audit (producción): react-router/react-router-dom <=7.18.4 con 6 avisos (alta). Subida dentro de v7 a 7.18.7: 0 vulnerabilidades. Suite 601/601, typecheck y build OK. NO autorizado: merge.
+
 ## 2026-11-25 — Fase 1 independientes, portal (rama claude/fase1-independientes, PR borrador; backend ETNARA-Backend #284, migración 164)
 - Textos según el tipo de organización (features/practice/practiceText.ts, arrivalText.proximityText): en una práctica no hay «agencia» en la familia (inicio y lugar del servicio), en «Mi día» («Ir a Mi práctica»), en el detalle del turno ni en la llegada («queda registrado»; «No requiere revisión de otra persona» en la administración). Agencias y hogares sin cambios.
 - Activación: «Tu nombre profesional» obligatorio solo al crear la cuenta de una práctica (invitation.independent).
