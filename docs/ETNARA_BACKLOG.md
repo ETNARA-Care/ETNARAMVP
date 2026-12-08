@@ -2,6 +2,9 @@
 
 ## In Progress
 
+### PERFIL-PRO-FOTO-FE — Fotografía de perfil opcional (mejora futura, NO priorizada)
+- Documentada por pedido de Rafa (8-dic-2026); detalle de alcance y seguridad en ETNARA-Backend docs/ETNARA_BACKLOG.md (PERFIL-PRO-FOTO). No implementar hasta su aprobación.
+
 ### PERFIL-PRO-194-FE — PR 4: registro público y portal del Perfil Profesional
 - Status: PR en borrador (7-dic-2026), todo apagado. Backend: ETNARA-Backend migración 194. Merge = despliegue a GitHub Pages: requiere autorización de Rafa.
 - Activación pendiente de: textos legales publicados, Turnstile (variable TURNSTILE_SITE_KEY), interruptores CAREGIVER_PROFILE_SIGNUP / CAREGIVER_PROFILE_EXISTING.

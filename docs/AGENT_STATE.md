@@ -1,5 +1,11 @@
 # ETNARA Frontend Agent State
 
+## 2026-12-08 — PR 4 · legales publicados (backend 196) y corrección del registro
+- Direcciones legales desde el servidor (196: aprobada ⇒ publicada en https); se quitaron las variables VITE_LEGAL_*. legalReady exige versiones Y direcciones: sin ellas el registro muestra «Muy pronto», la casilla está desactivada y el envío se bloquea (también en «Crea tu perfil»).
+- Corregido: el registro leía v.terms pero el servidor responde termsVersion/privacyVersion; con versiones aprobadas habría seguido «cerrado». Ahora se normaliza en getSignupLegalVersions. Las capturas usan las respuestas reales del servidor.
+- Orden de despliegue: backend #319 (195) → #320 (196) → este PR. Foto de perfil: backlog (PERFIL-PRO-FOTO), sin implementar.
+- Pruebas: 613/613, typecheck, build, lint (solo avisos previos de otros portales).
+
 ## 2026-12-08 — PR 4 · ajustes pedidos por Rafa antes del merge (#324)
 - Únete: botón principal «Crear mi perfil gratis» en la cabecera (blanco sobre azul marino), visible sin desplazarse; se mantiene el de abajo.
 - Disponibilidad: máximo 21 franjas (mañana/tarde/noche × 7). Requiere el backend 195 (ETNARA-Backend #319) desplegado ANTES de este PR.

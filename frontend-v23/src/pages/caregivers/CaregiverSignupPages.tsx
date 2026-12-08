@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowRight, BadgeCheck, CalendarClock, Clock, HeartHandshake
 import { Button, Input, Select } from "@/components/ui";
 import type { ApiError } from "@/api/client";
 import {
-  completeSignup, getSignupLegalVersions, professionalErrorMessage, requestSignup, type LegalVersions,
+  completeSignup, getSignupLegalVersions, professionalErrorMessage, requestSignup, legalReady, type LegalVersions,
 } from "@/api/professionalProfile";
 import { PUERTO_RICO_MUNICIPALITIES } from "@/features/smartmatch/municipalities";
 import { PrivacyNote, TURNSTILE_SITE_KEY, TurnstileWidget } from "@/features/professional/ProfessionalUi";
@@ -24,7 +24,7 @@ function useSignupAvailability() {
   useEffect(() => {
     let alive = true;
     getSignupLegalVersions()
-      .then((v) => { if (alive) { setVersions(v); setState(v.terms && v.privacy ? "open" : "closed"); } })
+      .then((v) => { if (alive) { setVersions(v); setState(legalReady(v) ? "open" : "closed"); } })
       .catch(() => { if (alive) setState("closed"); });
     return () => { alive = false; };
   }, []);
@@ -184,7 +184,7 @@ export function CaregiverSignupVerifyPage() {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!canSubmit || !versions?.terms || !versions.privacy) return;
+    if (!canSubmit || !legalReady(versions) || !versions?.terms || !versions.privacy) return;
     setSubmitting(true);
     setProblem(null);
     try {
@@ -231,8 +231,8 @@ export function CaregiverSignupVerifyPage() {
             {PUERTO_RICO_MUNICIPALITIES.map((m) => <option key={m} value={m}>{m}</option>)}
           </Select>
           <label className="flex min-h-11 cursor-pointer items-start gap-3 text-[length:var(--text-small)] text-[var(--color-text-primary)]">
-            <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--color-navy-800)]" checked={form.accept} onChange={(e) => set("accept", e.target.checked)} required />
-            <LegalAcceptText terms={versions?.terms} privacy={versions?.privacy} suffix=" de ETNARA Care" />
+            <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--color-navy-800)]" checked={form.accept} disabled={!legalReady(versions)} onChange={(e) => set("accept", e.target.checked)} required />
+            <LegalAcceptText versions={versions} suffix=" de ETNARA Care" />
           </label>
           <p className="text-[length:var(--text-caption)] text-[var(--color-text-secondary)]">Las novedades por correo son opcionales: puedes activarlas luego en Privacidad. Empiezan desactivadas.</p>
           {problem && <p role="alert" className="text-[length:var(--text-small)] text-[var(--color-danger-700)]">{problem}</p>}

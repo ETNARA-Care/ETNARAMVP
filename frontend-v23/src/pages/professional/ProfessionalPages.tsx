@@ -11,7 +11,7 @@ import { getToken } from "@/auth/token";
 import {
   AVAILABILITY_PERIODS, CARE_SETTINGS, EMPLOYMENT_TYPES, EXPERIENCE_BANDS, HEADLINE_ROLES, LANGUAGES, MAX_AVAILABILITY_SLOTS,
   MAX_EXPERIENCE, MAX_MUNICIPALITIES, SETTING_TYPES, createExperience, createProfileFromAccount, deleteExperience, exportMyData,
-  getExistingLegalVersions, getPreferences, getProfile, getProfileStatus, listExperience, professionalErrorMessage, profileProgress,
+  getExistingLegalVersions, getPreferences, legalReady, getProfile, getProfileStatus, listExperience, professionalErrorMessage, profileProgress,
   toPreferencesUpdate, updatePreferences, updateProfile,
   type ExperienceEntry, type LegalVersions, type Preferences, type ProfessionalProfile, type ProfileStatus,
 } from "@/api/professionalProfile";
@@ -452,7 +452,7 @@ export function ProfessionalCreatePage() {
   }, [status?.canCreateFromAccount]);
   if (status?.hasProfile) return <Navigate to="/profesional" replace />;
   if (!status?.canCreateFromAccount || unavailable) return <RequireProfile>{null}</RequireProfile>;
-  const legalOk = Boolean(versions?.terms && versions.privacy);
+  const legalOk = legalReady(versions);
   async function create(event: FormEvent) {
     event.preventDefault();
     if (!versions?.terms || !versions.privacy) return;
@@ -473,12 +473,12 @@ export function ProfessionalCreatePage() {
               <option value="">Elige tu municipio</option>{PUERTO_RICO_MUNICIPALITIES.map((m) => <option key={m} value={m}>{m}</option>)}
             </Select>
             <label className="flex min-h-11 cursor-pointer items-start gap-3 text-[length:var(--text-small)] text-[var(--color-text-primary)]">
-              <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--color-navy-800)]" checked={accept} onChange={(e) => setAccept(e.target.checked)} />
-              <LegalAcceptText terms={versions?.terms} privacy={versions?.privacy} />
+              <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--color-navy-800)]" checked={accept} disabled={!legalOk} onChange={(e) => setAccept(e.target.checked)} />
+              <LegalAcceptText versions={versions} />
             </label>
           </div>
         </ProfessionalCard>
-        {!legalOk && versions && <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">Los textos legales todavía no están aprobados.</p>}
+        {!legalOk && versions && <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">Los documentos legales todavía no están aprobados y publicados.</p>}
         {problem && <p role="alert" className="text-[length:var(--text-small)] text-[var(--color-danger-700)]">{problem}</p>}
         <Button type="submit" size="lg" fullWidth loading={saving} disabled={!municipality || !accept || !legalOk}>Crear mi perfil</Button>
         <PrivacyNote />

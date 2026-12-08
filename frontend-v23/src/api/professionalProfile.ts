@@ -7,7 +7,15 @@ import { apiClient, type ApiError } from "./client";
  *   Alta desde una cuenta de cuidadora existente: interruptor CAREGIVER_PROFILE_EXISTING (apagado → 404).
  */
 
-export interface LegalVersions { terms: string | null; privacy: string | null; marketing: string | null }
+/** Versiones vigentes aprobadas y la dirección https de cada documento publicado (backend 196). */
+export interface LegalVersions {
+  terms: string | null; privacy: string | null; marketing: string | null;
+  termsUrl: string | null; privacyUrl: string | null; marketingUrl: string | null;
+}
+/** Solo se puede aceptar si las dos versiones están aprobadas Y sus documentos publicados. */
+export const legalReady = (v: LegalVersions | null | undefined) => Boolean(v?.terms && v.privacy && v.termsUrl && v.privacyUrl);
+type SignupLegalResponse = { termsVersion: string | null; privacyVersion: string | null; marketingVersion: string | null; termsUrl?: string | null; privacyUrl?: string | null; marketingUrl?: string | null };
+type ExistingLegalResponse = { terms: string | null; privacy: string | null; marketing: string | null; termsUrl?: string | null; privacyUrl?: string | null; marketingUrl?: string | null };
 
 export const CARE_SETTINGS = [
   { value: "DOMICILIO", label: "Cuido a domicilio" },
@@ -69,7 +77,10 @@ export interface Preferences {
 export type PreferencesUpdate = Omit<Preferences, "marketingConsentAt" | "marketingWithdrawnAt">;
 
 // ---- Registro público (sin sesión) ----
-export const getSignupLegalVersions = () => apiClient.get<LegalVersions>("/caregiver-signup/legal-versions");
+export const getSignupLegalVersions = async (): Promise<LegalVersions> => {
+  const r = await apiClient.get<SignupLegalResponse>("/caregiver-signup/legal-versions");
+  return { terms: r.termsVersion ?? null, privacy: r.privacyVersion ?? null, marketing: r.marketingVersion ?? null, termsUrl: r.termsUrl ?? null, privacyUrl: r.privacyUrl ?? null, marketingUrl: r.marketingUrl ?? null };
+};
 export const requestSignup = (email: string, turnstileToken: string | undefined, website: string) =>
   apiClient.post<{ ok: true }>("/caregiver-signup/request", { email, turnstileToken, website });
 export const completeSignup = (body: { token: string; password: string; displayName: string; residenceMunicipality: string; termsVersion: string; privacyVersion: string }) =>
@@ -77,7 +88,10 @@ export const completeSignup = (body: { token: string; password: string; displayN
 
 // ---- Perfil propio (con sesión) ----
 export const getProfileStatus = (token: string) => apiClient.get<ProfileStatus>("/me/professional-profile/status", token);
-export const getExistingLegalVersions = (token: string) => apiClient.get<LegalVersions>("/me/professional-profile/legal-versions", token);
+export const getExistingLegalVersions = async (token: string): Promise<LegalVersions> => {
+  const r = await apiClient.get<ExistingLegalResponse>("/me/professional-profile/legal-versions", token);
+  return { terms: r.terms ?? null, privacy: r.privacy ?? null, marketing: r.marketing ?? null, termsUrl: r.termsUrl ?? null, privacyUrl: r.privacyUrl ?? null, marketingUrl: r.marketingUrl ?? null };
+};
 export const createProfileFromAccount = (token: string, body: { residenceMunicipality: string; termsVersion: string; privacyVersion: string }) =>
   apiClient.post<ProfessionalProfile>("/me/professional-profile", body, token);
 export const getProfile = (token: string) => apiClient.get<ProfessionalProfile>("/me/professional-profile", token);

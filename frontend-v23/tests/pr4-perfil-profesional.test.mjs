@@ -105,18 +105,26 @@ test("revisión de Rafa (8-dic): CTA visible en Únete, 21 franjas, legales cons
   assert.ok(signup.indexOf('data-testid="join-cta"') < signup.indexOf('aria-label="Qué incluye"'), "el botón está en la cabecera, antes de la lista");
   assert.match(api, /MAX_AVAILABILITY_SLOTS = 21;/);
   const legal = read("src/features/professional/LegalLinks.tsx");
-  assert.match(legal, /VITE_LEGAL_TERMS_URL/);
-  assert.match(legal, /VITE_LEGAL_PRIVACY_URL/);
+  assert.doesNotMatch(legal + deploy, /VITE_LEGAL_/, "las direcciones vienen del servidor (196), no de variables de compilación");
   assert.match(legal, /u\.protocol === "https:"/);
   assert.match(legal, /rel="noopener noreferrer"/);
-  assert.match(legal, /se publicará aquí cuando esté aprobado/);
+  assert.match(legal, /todavía no está publicado\. No podrás aceptarlo/);
   assert.match(signup, /<LegalAcceptText /);
   assert.match(pages, /<LegalAcceptText /);
   assert.doesNotMatch(signup + pages, /Acepto los Términos y condiciones \(versión/);
-  assert.match(deploy, /VITE_LEGAL_TERMS_URL: \$\{\{ vars\.LEGAL_TERMS_URL \}\}/);
   const css = read("src/features/professional/professional.css");
   assert.match(css, /^\[data-portal="profesional"\] p\.text-/m);
   assert.doesNotMatch(read("src/components/ui/Form.tsx"), /text-\[length:var\(--text-caption\)\]/, "el kit compartido no cambia");
   assert.match(ui, /import "\.\/professional\.css";/);
   assert.match(pages, /pb-\[calc\(104px\+env\(safe-area-inset-bottom\)\)\]/);
+});
+
+test("196: sin documentos aprobados Y publicados no se puede aceptar ni completar el registro", () => {
+  assert.match(api, /export const legalReady = \(v: LegalVersions \| null \| undefined\) => Boolean\(v\?\.terms && v\.privacy && v\.termsUrl && v\.privacyUrl\);/);
+  assert.match(api, /terms: r\.termsVersion \?\? null/, "el registro lee las claves reales del servidor (termsVersion/privacyVersion)");
+  assert.match(signup, /setState\(legalReady\(v\) \? "open" : "closed"\)/);
+  assert.match(signup, /disabled=\{!legalReady\(versions\)\}/);
+  assert.match(signup, /if \(!canSubmit \|\| !legalReady\(versions\)/);
+  assert.match(pages, /const legalOk = legalReady\(versions\);/);
+  assert.match(pages, /disabled=\{!legalOk\} onChange=\{\(e\) => setAccept/);
 });
