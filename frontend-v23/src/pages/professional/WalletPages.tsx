@@ -481,7 +481,7 @@ export function WalletCredentialPage() {
         <Button size="lg" variant="secondary" icon={<RefreshCw size={18} />} onClick={() => navigate(`/profesional/cartera/credencial/${credential.id}/actualizar`)} disabled={!canUpload(credential)}>Actualizar</Button>
         <Button size="lg" icon={<Share2 size={18} />} onClick={() => navigate(`/profesional/cartera/credencial/${credential.id}/compartir`)}>Compartir</Button>
       </div>
-      <Button variant="ghost" fullWidth icon={<Trash2 size={18} />} className="text-[var(--color-danger-700)]" onClick={() => setDeleting(true)} data-testid="delete-credential">Eliminar credencial</Button>
+      <Button variant="ghost" fullWidth icon={<Trash2 size={18} />} className="!text-[var(--color-danger-700)]" onClick={() => setDeleting(true)} data-testid="delete-credential">Eliminar credencial</Button>
       <DeleteCredentialSheet open={deleting} onClose={() => setDeleting(false)} credential={credential}
         organizations={[...new Set(shares.map((g) => g.organizationName))]} verifiedBy={ver.approved.map((x) => x.organization.name)} />
     </RequireWallet>
