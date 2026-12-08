@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { uploadErrorMessage } from "@/api/uploadErrors";
 import { ArrowLeft, BriefcaseBusiness, Eye, FileText, MessageSquare, Plus, ShieldCheck, Upload } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "@/auth/AuthProvider";
@@ -249,7 +250,8 @@ export function AgencyWorkerProfilePage() {
         const detail = error.status === 0
           ? "RED"
           : `${error.status}${error.code ? ` · ${error.code}` : ""}`;
-        toast.show(`No pudimos ${stage}. Código: ${detail}.`, "danger");
+        // Auditoría 8-dic-2026 (punto 12): si el servidor rechazó el contenido, se explica qué hacer.
+        toast.show(uploadErrorMessage(error, `No pudimos ${stage}. Código: ${detail}.`), "danger");
       } else {
         toast.show("No pudimos cargar el documento. Intenta nuevamente.", "danger");
       }
