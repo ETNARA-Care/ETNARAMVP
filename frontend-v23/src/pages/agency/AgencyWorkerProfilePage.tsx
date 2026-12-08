@@ -24,6 +24,7 @@ import { Badge, Button, Card, EmptyState, ErrorState, Input, Modal, PageHeader, 
 import { WorkerCredentialBadge } from "./WorkerCredentialBadge";
 import { formatCredentialDate } from "./workerCredentialUtils";
 import { AccessInvitationPanel } from "./AccessInvitationPanel";
+import { WorkerWalletLink } from "./AgencyWalletPages";
 import { StaffRoleCard } from "@/features/agency/StaffRoleCard";
 import { openCaregiverConversation } from "@/api/messaging";
 import type { ApiError } from "@/api/client";
@@ -354,6 +355,9 @@ export function AgencyWorkerProfilePage() {
           {worker.ended_at && <Detail label="Fecha de finalización" value={new Date(worker.ended_at).toLocaleDateString("es-PR")} />}
         </dl>
       </Card>
+
+      {/* PR 5: credenciales que la cuidadora compartió desde su Wallet (solo con CARTERA_VERIFICACION). */}
+      <WorkerWalletLink workerId={worker.worker_id} />
 
       <Card>
         <div className="flex items-center gap-2 mb-3">
