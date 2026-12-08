@@ -11,8 +11,8 @@ import { localizeType } from "./walletRules";
  *   CAREGIVER_WALLET apagado          → /me/wallet* responde 404 NOT_AVAILABLE («Muy pronto»).
  *   Consentimiento sin aprobar        → sharingAvailable=false (no se puede compartir).
  *   Retirar un acceso                 → funciona siempre, con el interruptor encendido o apagado.
- *   Pantallas de la organización      → fuera de este PR (separadas en un PR 5b en borrador, sin autorización de
- *                                        implementación); la cuidadora solo ve las verificaciones que le hicieron.
+ *   Verificación de la organización   → dos interruptores de plataforma + CARTERA_VERIFICACION; nunca en la
+ *                                        modalidad independiente (la base lo impide).
  *
  * «Vigente» (fechas del documento) y «Verificada por <organización>» (revisión documental de una organización) son
  * dos cosas distintas y se muestran por separado. Una verificación no es una acreditación oficial.
@@ -67,6 +67,27 @@ export interface MyVerification {
 export interface MyVerifications { notice: string; items: MyVerification[] }
 
 // Organización
+export interface SharedCredential {
+  grantId: string; credentialId: string; scope: GrantScope; grantedAt: string;
+  type: { code: string; name: string; restricted: boolean };
+  issuingEntityName: string | null; issuedAt: string | null; expiresAt: string | null; status: CredentialStatus;
+  document: { version: number; contentType: string; filename: string; sizeBytes: number; uploadedAt: string } | null;
+  notice: string | null;
+}
+export interface OrgVerification {
+  id: string; kind: string; grantId: string; credentialId: string; type: { code: string; name: string };
+  decision: VerificationDecision; rejectionReason: RejectionReason | null; notes: string | null;
+  verifiedBy: { role: string; name: string }; verifiedAt: string; expiresAt: string | null; fileVersion: number;
+  state: VerificationState | string; invalidatedAt: string | null; invalidationReason: string | null; blocksExistingAssignments: boolean;
+}
+export interface OrgVerifications { notice: string; items: OrgVerification[] }
+export interface PendingVerification { grantId: string; workerId: string; credentialId: string; type: { code: string; name: string }; grantedAt: string }
+export interface WalletViewer { membershipId: string; userId: string; email: string; professionalName: string; role: string | null; grantedAt: string }
+export interface AffectedAssignments {
+  notice: string; verificationId: string; worker: { id: string; name: string | null } | null;
+  invalidationReason: string | null; blocksExistingAssignments: boolean;
+  assignments: Array<{ assignmentId: string; shiftId: string; scheduledStart: string | null; scheduledEnd: string | null; responseStatus: string | null }>;
+}
 
 export const REJECTION_REASONS = [
   { value: "ILLEGIBLE", label: "Documento ilegible" },
@@ -123,6 +144,32 @@ export const getMyVerifications = async (token: string): Promise<MyVerifications
   return { ...v, items: v.items.map((x) => ({ ...x, type: localizeType(x.type) })) };
 };
 
+// ------------------------------------------------------------------------------------------------ organización
+const org = (o: string) => `/organizations/${enc(o)}`;
+export const listSharedCredentials = async (token: string, organizationId: string, workerId: string) =>
+  (await apiClient.get<{ items: SharedCredential[] }>(`${org(organizationId)}/workers/${enc(workerId)}/shared-credentials`, token)).items.map((c) => ({ ...c, type: localizeType(c.type) }));
+/** El documento pasa por el backend (sin enlace firmado): deja de abrirse en cuanto la cuidadora retira el acceso. */
+export const openSharedDocument = (token: string, organizationId: string, workerId: string, grantId: string) =>
+  apiClient.getBinary(`${org(organizationId)}/workers/${enc(workerId)}/shared-credentials/${enc(grantId)}/download`, token);
+export const verifySharedCredential = (token: string, organizationId: string, workerId: string, grantId: string,
+  input: { decision: VerificationDecision; rejectionReason?: RejectionReason; notes?: string }) =>
+  apiClient.post<{ id: string; decision: VerificationDecision; notice: string }>(`${org(organizationId)}/workers/${enc(workerId)}/shared-credentials/${enc(grantId)}/verification`, input, token);
+export const listWorkerVerifications = async (token: string, organizationId: string, workerId: string): Promise<OrgVerifications> => {
+  const v = await apiClient.get<OrgVerifications>(`${org(organizationId)}/workers/${enc(workerId)}/wallet-verifications`, token);
+  return { ...v, items: v.items.map((x) => ({ ...x, type: localizeType(x.type) })) };
+};
+export const listPendingVerifications = async (token: string, organizationId: string) =>
+  (await apiClient.get<{ items: PendingVerification[] }>(`${org(organizationId)}/wallet-verifications/pending`, token)).items.map((p) => ({ ...p, type: localizeType(p.type) }));
+export const annulVerification = (token: string, organizationId: string, verificationId: string, reason: AnnulReason) =>
+  apiClient.post<{ id: string; annulled: boolean; changed: boolean }>(`${org(organizationId)}/wallet-verifications/${enc(verificationId)}/annul`, { reason }, token);
+export const getAffectedAssignments = (token: string, organizationId: string, verificationId: string) =>
+  apiClient.get<AffectedAssignments>(`${org(organizationId)}/wallet-verifications/${enc(verificationId)}/affected-assignments`, token);
+export const listWalletViewers = async (token: string, organizationId: string) =>
+  (await apiClient.get<{ items: WalletViewer[] }>(`${org(organizationId)}/wallet-viewers`, token)).items;
+export const setWalletViewer = (token: string, organizationId: string, input: { membershipId: string; authorized: boolean; professionalName?: string }) =>
+  apiClient.post<{ membershipId: string; authorized: boolean; changed: boolean }>(`${org(organizationId)}/wallet-viewers`, input, token);
+
+// Reglas puras (sin red), en su propio archivo para probarlas tal cual con node --test.
 export * from "./walletRules";
 
 export function formatDay(isoDay: string | null | undefined): string {

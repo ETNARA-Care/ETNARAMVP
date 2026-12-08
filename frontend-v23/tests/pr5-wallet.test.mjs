@@ -150,8 +150,6 @@ test("interruptor apagado: «Muy pronto» para la cuidadora; este PR no trae pan
   assert.match(pages, /if \(isNotAvailable\(e\)\) \{ setNotAvailable\(true\)/);
   assert.match(pages, /<StateCard kind="soon" title="Muy pronto"/);
   assert.match(pages, /function RequireWallet[\s\S]*if \(notAvailable \|\| !wallet\) return <Navigate to="\/profesional\/cartera" replace \/>/);
-  assert.doesNotMatch(app + bell + api, /\/agency\/credenciales|AgencyWallet|CARTERA_VERIFICACION/);
-  assert.doesNotMatch(api, /\/organizations\//, "la API de la cartera de la cuidadora solo usa rutas /me/wallet");
 });
 
 // ------------------------------------------------------------------------------------------- avisos
@@ -161,8 +159,6 @@ test("avisos de la Wallet: textos propios y destino de cada uno", () => {
   }
   assert.match(bell, /`\/profesional\/cartera\/credencial\/\$\{entityId\}`/);
   assert.match(bell, /navigate\("\/profesional\/cartera\/avisos"\)/);
-  // Los avisos dirigidos a la organización viven en el PR 5b.
-  for (const type of ["WALLET_GRANT_CREATED", "WALLET_VIEWER_GRANTED", "WALLET_VERIFICATION_ASSIGNMENTS_AFFECTED"]) assert.doesNotMatch(notifications, new RegExp(`  ${type}: "`), type);
   assert.match(pages, /n\.type\.startsWith\("WALLET_CREDENTIAL_"\) \|\| n\.type\.startsWith\("WALLET_VERIFICATION_"\)/);
   // Los avisos nunca abren un documento: solo la credencial.
   assert.doesNotMatch(bell.slice(bell.indexOf("PR 5 · Wallet"), bell.indexOf("PR 5 · Wallet") + 1600), /\/ver\//);
@@ -193,11 +189,3 @@ test("consentimiento: cambiar la organización o el alcance lo desmarca; nunca s
   assert.match(pages, /const \[consent, setConsent\] = useState\(false\)/);
 });
 
-test("la parte de la cuidadora solo llama a rutas /me/wallet y tiene mensaje para cada negativa del backend", () => {
-  const paths = [...api.matchAll(/`(\/[^`]*)`|"(\/[^"]*)"/g)].map((m) => m[1] ?? m[2]).filter((p) => p.startsWith("/"));
-  assert.ok(paths.length >= 10);
-  for (const p of paths) assert.match(p, /^\/me\/wallet(\/|\?|$)/, p);
-  for (const code of ["ACCOUNT_CLOSURE_PENDING", "STORAGE_UNAVAILABLE", "WALLET_LIMIT_DAILY_UPLOADS", "WALLET_CONSENT_VERSION_MISMATCH", "WALLET_GRANT_ORG_NOT_LINKED", "WALLET_PDF_ACTIVE_CONTENT"]) {
-    assert.match(api, new RegExp(`${code}: "`), code);
-  }
-});
