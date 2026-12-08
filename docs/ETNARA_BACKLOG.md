@@ -2,6 +2,11 @@
 
 ## In Progress
 
+### NETWORK-OFERTAS — ETNARA Network · Ofertas de trabajo (SHIFT_BOARD)
+- Status: **Plan y maquetas presentados (8-dic-2026); implementación NO autorizada.** Plan: https://claude.ai/artifact/TUq8xeJKatXRTMjQNSWmso
+- 4 PR: N1 backend (migración 197: ofertas, solicitudes, límites configurables, identidad verificada de la organización, elección con bloqueo, avisos), N2 cuidadora, N3 portal administrativo, N4 ETNARA Central. Unas 7 jornadas. Sin infraestructura nueva.
+- Bloqueantes de activación: consulta legal (Ley 417-1947) y textos de ETNARA Network publicados; registro de cuidadoras encendido; respaldo cifrado previo; pruebas de seguridad; al menos una organización verificada.
+
 ### PHOTO-V2-FE — Fotos v2: V3 familia, V4 agencia, V5 cuidadora
 - Branch claude/activity-photos-v2-frontend → draft PR #261. Needs backend 141–144 (#248, #249, #250 + local 144). Local commits for D1/D2 not yet pushed (needs Rafa's authorization). Not authorized: merge, deploy, turn on ACTIVITY_PHOTOS.
 

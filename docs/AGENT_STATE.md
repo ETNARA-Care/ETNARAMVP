@@ -1,5 +1,13 @@
 # ETNARA Frontend Agent State
 
+## 2026-12-08 — ETNARA Network · Ofertas de trabajo: plan y maquetas (sin implementación)
+- Rafa eligió «ETNARA Network» como nombre comercial de la expansión: Perfil Profesional + Wallet + Ofertas de trabajo. En pantalla: «Ofertas de trabajo» y «Mis solicitudes» (cuidadora); «Publicar oferta» y «Mis publicaciones» (portal administrativo). Los identificadores técnicos no cambian (SHIFT_BOARD, tablas, rutas, migraciones).
+- Decisiones: ven las ofertas cuidadoras internas y externas (SmartMatch sin cambios); pago exacto obligatorio por hora o por turno, con total estimado; duración máx. 30 días o hasta la fecha del turno; 30 publicaciones activas por organización y 20 solicitudes activas por cuidadora, configurables en ETNARA Central; independientes no publican pero sí solicitan; acceso gratuito para la cuidadora.
+- Pedidos adicionales: nombre, logo e identidad verificada de la organización en cada oferta; avisos opcionales de compatibles; explorar fuera de la disponibilidad; controles comerciales por organización sin precios ni cobros; sin sobreasignación por concurrencia; credenciales declaradas ≠ verificadas; datos y direcciones protegidos; sin cambios en SmartMatch ni en los flujos actuales.
+- Plan actualizado: https://claude.ai/artifact/TUq8xeJKatXRTMjQNSWmso — 4 PR (N1 backend 197, N2 cuidadora, N3 portal administrativo, N4 Central), unas 7 jornadas, sin infraestructura nueva, $0 en infraestructura. 12 maquetas ETNARA Network presentadas.
+- Pendiente de Rafa: documento que acredita la identidad de una organización; usar el logo de Facturación sin carga nueva.
+- Autorizado SOLO el plan y las maquetas: no implementar, fusionar, desplegar ni encender interruptores.
+
 ## 2026-11-25 — Fase 1 independientes, portal (rama claude/fase1-independientes, PR borrador; backend ETNARA-Backend #284, migración 164)
 - Textos según el tipo de organización (features/practice/practiceText.ts, arrivalText.proximityText): en una práctica no hay «agencia» en la familia (inicio y lugar del servicio), en «Mi día» («Ir a Mi práctica»), en el detalle del turno ni en la llegada («queda registrado»; «No requiere revisión de otra persona» en la administración). Agencias y hogares sin cambios.
 - Activación: «Tu nombre profesional» obligatorio solo al crear la cuenta de una práctica (invitation.independent).
