@@ -1,5 +1,10 @@
 # ETNARA Frontend Agent State
 
+## 2026-12-08 — ETNARA Network · N0 (backend 197) listo para revisión
+- Fase 1 consolidada por Rafa (18:14). Solo N0 autorizado: independencia de permisos Care/Network, backend ETNARA-Backend #332 (borrador, migración 197; N1 usará la 198). Sin cambios de frontend en N0.
+- Para N3 (portal): GET /me devuelve `products` ("CARE"/"NETWORK") por organización; una organización sin Care responde 403 PRODUCT_NOT_AVAILABLE en rutas de Care. Personal y familia no ven organizaciones sin Care.
+- Interruptores apagados. No fusionar, desplegar ni comenzar N1 sin aprobación.
+
 ## 2026-12-08 — ETNARA Network · Ofertas de trabajo: plan y maquetas (sin implementación)
 - Rafa eligió «ETNARA Network» como nombre comercial de la expansión: Perfil Profesional + Wallet + Ofertas de trabajo. En pantalla: «Ofertas de trabajo» y «Mis solicitudes» (cuidadora); «Publicar oferta» y «Mis publicaciones» (portal administrativo). Los identificadores técnicos no cambian (SHIFT_BOARD, tablas, rutas, migraciones).
 - Decisiones: ven las ofertas cuidadoras internas y externas (SmartMatch sin cambios); pago exacto obligatorio por hora o por turno, con total estimado; duración máx. 30 días o hasta la fecha del turno; 30 publicaciones activas por organización y 20 solicitudes activas por cuidadora, configurables en ETNARA Central; independientes no publican pero sí solicitan; acceso gratuito para la cuidadora.
