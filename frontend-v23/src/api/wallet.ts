@@ -121,6 +121,7 @@ export const createCredential = (token: string, input: { credentialTypeCode: str
   apiClient.post<{ id: string }>("/me/wallet/credentials", input, token);
 export const updateCredential = (token: string, id: string, input: { issuingEntityName?: string | null; issuedAt?: string | null; expiresAt?: string | null }) =>
   apiClient.patch<void>(`/me/wallet/credentials/${enc(id)}`, input, token);
+/** Borra la credencial: la base revoca sus accesos y pasa sus verificaciones a históricas (la evidencia se conserva). */
 export const deleteCredential = (token: string, id: string) => apiClient.delete<void>(`/me/wallet/credentials/${enc(id)}`, token);
 export const uploadCredentialFile = (token: string, id: string, file: Blob, contentType: string, filename: string) =>
   apiClient.postBinary<unknown>(`/me/wallet/credentials/${enc(id)}/files?filename=${enc(filename.slice(0, 255))}`, file, contentType, token);
@@ -220,7 +221,7 @@ const MESSAGES: Record<string, string> = {
   WALLET_DATES_OUT_OF_ORDER: "La fecha de vencimiento no puede ser anterior a la de emisión.",
   WALLET_CREDENTIAL_NOT_FOUND: "Esta credencial ya no existe.",
   WALLET_FILE_NOT_FOUND: "Este documento ya no existe.",
-  WALLET_RETENTION_HOLD: "Este documento está en uso por una verificación y no se puede borrar todavía.",
+  WALLET_RETENTION_HOLD: "Hay un documento en retención y todavía no se puede borrar. Inténtalo más adelante.",
   WALLET_OWNER_REQUIRED: "La cartera es solo para cuentas de cuidador con perfil profesional.",
   WALLET_CONSENT_NOT_APPROVED: "Compartir no está disponible: el documento de consentimiento aún no está aprobado.",
   WALLET_CONSENT_VERSION_MISMATCH: "El documento de consentimiento se actualizó. Vuelve a leerlo y acéptalo.",

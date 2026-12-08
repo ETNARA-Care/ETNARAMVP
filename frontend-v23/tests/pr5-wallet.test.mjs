@@ -84,7 +84,7 @@ test("el formulario de compartir: casilla de consentimiento sin marcar, versión
 test("retirar es inmediato y no hay «Deshacer»; volver a compartir pide consentimiento nuevo", () => {
   // Ni botón ni acción de deshacer (los comentarios que explican la regla no cuentan).
   const code = (src) => src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-  for (const src of [pages, org, api]) assert.doesNotMatch(code(src), /Deshacer|\bundo\b/i);
+  for (const src of [pages, org, api]) { assert.doesNotMatch(code(src), /Deshacer/); assert.doesNotMatch(code(src), /\bundo\b/i); } // «No se puede deshacer» es un aviso, no una acción
   assert.match(api, /export const revokeGrant = [^\n]*apiClient\.delete/);
   assert.match(api, /revokeOrganization = [\s\S]{0,120}?\/me\/wallet\/grants\?organizationId=/);
   assert.match(pages, /choice === "ALL"\) await revokeOrganization\(token, target\.organizationId\)/);
@@ -94,6 +94,20 @@ test("retirar es inmediato y no hay «Deshacer»; volver a compartir pide consen
   assert.match(pages, /Revisar o retirar accesos/);
   const shared = pages.slice(pages.indexOf("export function WalletSharedPage"), pages.indexOf("// ------------------------------------------------------------------------------------------------ 10"));
   assert.doesNotMatch(shared, /<RequireWallet>/, "la pantalla de accesos no exige la cartera encendida");
+});
+
+test("eliminar credencial: confirmación explícita, aviso de organizaciones y verificaciones, backend existente", () => {
+  assert.match(api, /export const deleteCredential = \(token: string, id: string\) => apiClient\.delete<void>\(`\/me\/wallet\/credentials\/\$\{enc\(id\)\}`, token\)/);
+  const sheet = pages.slice(pages.indexOf("function DeleteCredentialSheet"), pages.indexOf("// ------------------------------------------------------------------------------------------------ 6"));
+  assert.match(sheet, /const \[understood, setUnderstood\] = useState\(false\)/);
+  assert.match(sheet, /disabled=\{!understood\}/);
+  assert.match(sheet, /Perderán el acceso de inmediato/);
+  assert.match(sheet, /dejará de valer para asignaciones nuevas/);
+  assert.match(sheet, /los turnos ya asignados siguen sus reglas/);
+  assert.match(sheet, /se conservan; nadie puede borrarlos/);
+  assert.match(sheet, /No se puede deshacer/);
+  assert.match(pages, /organizations=\{\[\.\.\.new Set\(shares\.map\(\(g\) => g\.organizationName\)\)\]\} verifiedBy=\{ver\.approved\.map/);
+  assert.match(api, /WALLET_RETENTION_HOLD: "Hay un documento en retención/);
 });
 
 // ------------------------------------------------------------------------------------------- tipos restringidos

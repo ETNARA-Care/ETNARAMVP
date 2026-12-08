@@ -2,13 +2,13 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { Link, Navigate, Outlet, useLocation, useNavigate, useParams } from "react-router-dom";
 import {
   AlarmClock, AlertCircle, BellRing, Building2, ChevronRight, Download, Eye, FileText, History, Lock, Plus, RefreshCw, Share2,
-  ShieldCheck, ShieldOff, Upload, Wallet as WalletIcon, X,
+  ShieldCheck, ShieldOff, Trash2, Upload, Wallet as WalletIcon, X,
 } from "lucide-react";
 import { Button, Input, Modal, Select, useToast } from "@/components/ui";
 import { getToken } from "@/auth/token";
 import { listMyNotifications, markNotificationRead, walletNotificationText, type NotificationItem } from "@/api/notifications";
 import {
-  WALLET_ACCEPT, activeGrants, addableTypes, canUpload, createCredential, createGrant, currentFile, daysUntil, formatBytes, formatDateTime,
+  WALLET_ACCEPT, activeGrants, addableTypes, canUpload, createCredential, createGrant, deleteCredential, currentFile, daysUntil, formatBytes, formatDateTime,
   formatDay, getAccessLog, getFileViewUrl, getGrants, getMyVerifications, getWallet, grantsByOrganization, invalidationLabel, isNotAvailable,
   listCredentialTypes, nextExpiring, precheckFile, rejectionLabel, revokeGrant, revokeOrganization, roleLabel, scopeLabel, shareReady,
   todayInPuertoRico, updateCredential, uploadCredentialFile, validityOf, verificationsFor, walletCounts, walletErrorMessage,
@@ -392,6 +392,7 @@ export function WalletCredentialPage() {
   const credential = useCredential();
   const { grants, verifications } = useWallet();
   const navigate = useNavigate();
+  const [deleting, setDeleting] = useState(false);
   if (!credential) return <RequireWallet><Navigate to="/profesional/cartera" replace /></RequireWallet>;
   const today = todayInPuertoRico();
   const v = validityOf(credential, today);
@@ -480,7 +481,60 @@ export function WalletCredentialPage() {
         <Button size="lg" variant="secondary" icon={<RefreshCw size={18} />} onClick={() => navigate(`/profesional/cartera/credencial/${credential.id}/actualizar`)} disabled={!canUpload(credential)}>Actualizar</Button>
         <Button size="lg" icon={<Share2 size={18} />} onClick={() => navigate(`/profesional/cartera/credencial/${credential.id}/compartir`)}>Compartir</Button>
       </div>
+      <Button variant="ghost" fullWidth icon={<Trash2 size={18} />} className="text-[var(--color-danger-700)]" onClick={() => setDeleting(true)} data-testid="delete-credential">Eliminar credencial</Button>
+      <DeleteCredentialSheet open={deleting} onClose={() => setDeleting(false)} credential={credential}
+        organizations={[...new Set(shares.map((g) => g.organizationName))]} verifiedBy={ver.approved.map((x) => x.organization.name)} />
     </RequireWallet>
+  );
+}
+
+/**
+ * Eliminar una credencial (backend 191–193, sin cambios): la base revoca al instante cada acceso (CREDENTIAL_DELETED),
+ * pasa sus verificaciones a históricas —dejan de valer para asignaciones nuevas y la organización recibe el aviso de
+ * revisar los turnos futuros; los turnos ya asignados siguen sus reglas— y borra los archivos. El historial de accesos,
+ * las concesiones y las verificaciones se conservan como evidencia. Un documento en retención no se puede borrar.
+ */
+function DeleteCredentialSheet({ open, onClose, credential, organizations, verifiedBy }: {
+  open: boolean; onClose: () => void; credential: WalletCredential; organizations: string[]; verifiedBy: string[];
+}) {
+  const { reload } = useWallet();
+  const navigate = useNavigate();
+  const { show } = useToast();
+  const [understood, setUnderstood] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const close = () => { if (!saving) { setUnderstood(false); setProblem(null); onClose(); } };
+  async function remove() {
+    setSaving(true); setProblem(null);
+    try {
+      await deleteCredential(tokenOrThrow(), credential.id);
+      await reload();
+      show(`${credential.type.name} eliminada`, "success");
+      navigate("/profesional/cartera", { replace: true });
+    } catch (e) { setProblem(walletErrorMessage(e)); setSaving(false); }
+  }
+  return (
+    <Modal open={open} onClose={close} sheetOnMobile title={`¿Eliminar ${credential.type.name}?`}
+      footer={<div className="flex w-full flex-col gap-2">
+        <Button variant="danger" size="lg" fullWidth loading={saving} disabled={!understood} onClick={() => void remove()} data-testid="confirm-delete">Eliminar credencial</Button>
+        <Button variant="secondary" size="lg" fullWidth onClick={close} disabled={saving}>Cancelar</Button>
+      </div>}>
+      <div className="flex flex-col gap-3 text-[var(--color-text-secondary)]" data-testid="delete-sheet">
+        <p>Se borrarán la credencial y {credential.files.length === 1 ? "su documento" : `sus ${credential.files.length} versiones del documento`}. No se puede deshacer.</p>
+        {organizations.length > 0 && (
+          <div className="rounded-[var(--radius-md)] bg-[var(--color-warning-100)] px-3 py-3 text-[length:var(--text-small)] text-[var(--color-warning-700)]" data-testid="delete-warning-orgs">
+            <p className="font-semibold">{organizations.length === 1 ? "Tiene" : "Tienen"} acceso: {organizations.join(", ")}.</p>
+            <p className="mt-1">Perderán el acceso de inmediato.{verifiedBy.length > 0 ? ` La verificación de ${[...new Set(verifiedBy)].join(", ")} dejará de valer para asignaciones nuevas y recibirán un aviso para revisar los turnos futuros que dependían de ella; los turnos ya asignados siguen sus reglas.` : ""}</p>
+          </div>
+        )}
+        <p className="text-[length:var(--text-small)]">Tu historial de accesos y el registro de las revisiones se conservan; nadie puede borrarlos.</p>
+        <label className="flex cursor-pointer items-start gap-3 text-[var(--color-text-primary)]">
+          <input type="checkbox" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} className="mt-1 h-5 w-5 shrink-0 accent-[var(--color-danger-700)]" data-testid="delete-understood" />
+          <span>Entiendo que esta acción es definitiva.</span>
+        </label>
+        <InlineError>{problem}</InlineError>
+      </div>
+    </Modal>
   );
 }
 

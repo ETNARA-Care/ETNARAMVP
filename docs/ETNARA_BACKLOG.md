@@ -4,7 +4,7 @@
 
 ### WALLET-PR5-FE — PR 5: Wallet de credenciales (cuidadora y organización)
 - Status: PR en borrador (8-dic-2026), todo apagado. Backend 191–193 en producción con CAREGIVER_WALLET, CAREGIVER_WALLET_JOB, CAREGIVER_WALLET_VERIFICATION y CARTERA_VERIFICACION apagados.
-- Para fusionar: PR 4 (#324) fusionado antes; decisión de Rafa sobre consentUrl en GET /me/wallet/grants (sin él, compartir queda bloqueado).
+- Para fusionar: PR 4 (#324) y backend #320 (consentUrl) fusionados antes.
 - Para activar: consentimiento de compartir aprobado y publicado, antivirus (sin contratar), respaldo cifrado previo, al menos una persona autorizada por organización.
 - Siguiente prioridad tras el PR 5: Turnos Disponibles.
 
