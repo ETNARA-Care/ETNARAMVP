@@ -1,3 +1,4 @@
+import { BrandSplash } from "@/components/BrandSplash";
 import { useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
@@ -70,8 +71,9 @@ export function LoginPage() {
           backgroundSize: "auto, auto, 36px 36px, 36px 36px",
         }}
       />
+      {submitting && <BrandSplash label={t("login.signingIn")} />}
       <LanguageSwitcher className="absolute right-[max(1rem,env(safe-area-inset-right))] top-[max(1rem,env(safe-area-inset-top))]" />
-      <Card className="w-full max-w-[400px] flex flex-col gap-5 border border-white/60 shadow-[0_0_0_1px_rgba(185,205,179,.18),0_30px_80px_rgba(0,0,0,.45),0_0_110px_rgba(156,192,162,.16)]">
+      <Card className="etnara-card-in w-full max-w-[400px] flex flex-col gap-5 border border-white/60 shadow-[0_0_0_1px_rgba(185,205,179,.18),0_30px_80px_rgba(0,0,0,.45),0_0_110px_rgba(156,192,162,.16)]">
         <div className="text-center">
           <img src={`${import.meta.env.BASE_URL}etnara-mark.svg`} alt="" width={52} height={52} className="mx-auto mb-3 h-[52px] w-[52px] rounded-2xl shadow-[0_8px_22px_rgba(15,24,48,.25)]" />
           <h1 className="font-display text-[length:var(--text-h1)] leading-tight text-[var(--color-text-primary)]">{t("appName", { ns: "common" })}</h1>
