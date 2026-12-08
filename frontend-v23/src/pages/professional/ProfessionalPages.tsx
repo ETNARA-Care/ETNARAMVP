@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate, Outlet, useNavigate } from "react-router-dom";
 import {
-  ArrowLeft, Briefcase, CalendarClock, ChevronRight, Download, Home, LogOut, MapPin, Plus, ShieldCheck, Sparkles, Trash2, UserRound, Wallet,
+  ArrowLeft, Briefcase, CalendarClock, ChevronRight, Download, Home, LogOut, MapPin, Plus, ShieldCheck, Sparkles, Trash2, UserRound,
 } from "lucide-react";
 import { Button, Input, Select, Textarea, useToast } from "@/components/ui";
 import { useAuth } from "@/auth/AuthProvider";
@@ -20,6 +20,7 @@ import {
   AvailabilityGrid, ChipGroup, MunicipalityPicker, PrivacyNote, ProfessionalCard, ProgressBar, Switch,
 } from "@/features/professional/ProfessionalUi";
 import { LegalAcceptText } from "@/features/professional/LegalLinks";
+import { WalletEntryCard } from "@/features/professional/WalletEntryCard";
 
 /**
  * ETNARA Perfil Profesional · portal propio del cuidador (backend 190 y 194). Independiente de cualquier organización:
@@ -114,7 +115,7 @@ export function ProfessionalLayout() {
 }
 
 /** Redirige a /crear o explica por qué no hay perfil (nunca muestra pantallas vacías). */
-function RequireProfile({ children }: { children: ReactNode }) {
+export function RequireProfile({ children }: { children: ReactNode }) {
   const { status } = useProfessional();
   const { roles, isPlatformAdmin, organizations, logout } = useAuth();
   if (status?.hasProfile) return <>{children}</>;
@@ -164,10 +165,7 @@ export function ProfessionalHomePage() {
         </ul>
       </ProfessionalCard>
       <div className="grid gap-3">
-        <div className="flex items-center gap-3 rounded-[var(--radius-lg)] border border-dashed border-[var(--color-border)] bg-[var(--color-surface)] p-4">
-          <Wallet size={22} aria-hidden className="text-[var(--color-navy-700)]" />
-          <div><p className="font-medium text-[var(--color-text-primary)]">Cartera de credenciales</p><p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">Próximamente</p></div>
-        </div>
+        <WalletEntryCard />
         <div className="flex items-center gap-3 rounded-[var(--radius-lg)] border border-dashed border-[var(--color-border)] bg-[var(--color-surface)] p-4">
           <Sparkles size={22} aria-hidden className="text-[var(--color-navy-700)]" />
           <div><p className="font-medium text-[var(--color-text-primary)]">ETNARA Turnos Disponibles</p><p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">Próximamente</p></div>

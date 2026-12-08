@@ -1,5 +1,13 @@
 # ETNARA Frontend Agent State
 
+## 2026-12-08 — PR 5 · Cartera de credenciales del cuidador (rama claude/pr5-cartera-profesional, sobre el PR 4; borrador, sin merge)
+- Autorizado por Rafa (8-dic) con la matriz del informe: solo interfaz y permisos acordados, rutas /me/wallet existentes (backend 191/192/193).
+- Nuevo: src/api/caregiverWallet.ts, src/pages/professional/WalletPages.tsx, src/features/professional/WalletEntryCard.tsx, rutas /profesional/cartera/*.
+- Interruptores sin cambios: CAREGIVER_WALLET apagado → 404 NOT_AVAILABLE → la tarjeta del Inicio queda «Próximamente» y las pantallas redirigen a /profesional. Compartir solo con la versión aprobada de WALLET_SHARING.
+- Ley 300 y antecedentes: restringidos, no se ofrecen para cargar ni compartir. Turnos Disponibles sigue «Próximamente».
+- Pruebas: tests/pr5-cartera-profesional.test.mjs (8); suite 621/621; tsc y build OK.
+- Siguiente: revisión de Rafa; nada se fusiona ni despliega hasta su aprobación expresa (y después del PR 4).
+
 ## 2026-12-08 — PR 4 · legales publicados (backend 196) y corrección del registro
 - Direcciones legales desde el servidor (196: aprobada ⇒ publicada en https); se quitaron las variables VITE_LEGAL_*. legalReady exige versiones Y direcciones: sin ellas el registro muestra «Muy pronto», la casilla está desactivada y el envío se bloquea (también en «Crea tu perfil»).
 - Corregido: el registro leía v.terms pero el servidor responde termsVersion/privacyVersion; con versiones aprobadas habría seguido «cerrado». Ahora se normaliza en getSignupLegalVersions. Las capturas usan las respuestas reales del servidor.

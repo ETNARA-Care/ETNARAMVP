@@ -590,3 +590,5 @@ Status: Complete
 - Update AGENT_STATE after each task.
 - Do not mark complete without validation.
 - Preserve exact next step if a session ends early.
+
+- [ ] PR 5 · Cartera de credenciales del cuidador (interfaz): desarrollada en claude/pr5-cartera-profesional, pendiente de revisión; no fusionar antes del PR 4 ni sin aprobación. Interruptores apagados.
