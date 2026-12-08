@@ -1,5 +1,10 @@
 # ETNARA Frontend Agent State
 
+## 2026-12-08 — Auditoría de seguridad de 14 puntos · .gitignore de entorno (rama claude/seguridad-gitignore-entorno, PR borrador)
+- Nuevo .gitignore en la raíz (antes no había: frontend/ y frontend-v2/ no ignoraban nada): .env y variantes y claves en cualquier carpeta; solo se permiten frontend-v23/.env.example y .env.production (revisados: solo VITE_API_URL pública).
+- tests/secrets-hygiene.test.mjs (5): archivos de entorno versionados, variables solo públicas, reglas del .gitignore, claves/credenciales versionadas, escáner de claves con forma real. Suite 606/606.
+- Commit auditado y desplegado en GitHub Pages: 55f4a08 (mismo). NO autorizado: merge.
+
 ## 2026-11-25 — Fase 1 independientes, portal (rama claude/fase1-independientes, PR borrador; backend ETNARA-Backend #284, migración 164)
 - Textos según el tipo de organización (features/practice/practiceText.ts, arrivalText.proximityText): en una práctica no hay «agencia» en la familia (inicio y lugar del servicio), en «Mi día» («Ir a Mi práctica»), en el detalle del turno ni en la llegada («queda registrado»; «No requiere revisión de otra persona» en la administración). Agencias y hogares sin cambios.
 - Activación: «Tu nombre profesional» obligatorio solo al crear la cuenta de una práctica (invitation.independent).

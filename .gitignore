@@ -1,0 +1,15 @@
+# Archivos de entorno y secretos (auditoría de seguridad 8-dic-2026, punto 13): nunca en el repositorio, en ninguna
+# carpeta. Solo se permiten los dos archivos revisados de frontend-v23: .env.example (comentarios + URL pública) y
+# .env.production (solo la URL pública de la API; el despliegue la sobrescribe con VITE_API_URL del workflow).
+# frontend-v23/tests/secrets-hygiene.test.mjs lo comprueba.
+.env
+.env.*
+!/frontend-v23/.env.example
+!/frontend-v23/.env.production
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+credentials*.json
+service-account*.json

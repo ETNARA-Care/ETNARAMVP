@@ -2,6 +2,9 @@
 
 ## In Progress
 
+### SEC-AUDIT-1208 — Auditoría de 14 puntos · .gitignore de entorno (punto 13)
+- Status: PR en borrador (8-dic-2026). NO autorizado: merge.
+
 ### PHOTO-V2-FE — Fotos v2: V3 familia, V4 agencia, V5 cuidadora
 - Branch claude/activity-photos-v2-frontend → draft PR #261. Needs backend 141–144 (#248, #249, #250 + local 144). Local commits for D1/D2 not yet pushed (needs Rafa's authorization). Not authorized: merge, deploy, turn on ACTIVITY_PHOTOS.
 
