@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { uploadErrorMessage } from "@/api/uploadErrors";
 import { AppLockSetting } from "@/features/caregiver/AppLock";
 import { AGENCY_APPROVAL_LABEL, showAgencyApproval } from "@/features/caregiver/credentialApproval";
 import { useNavigate } from "react-router-dom";
@@ -194,8 +195,8 @@ export function CaregiverProfilePage() {
       setCredentialFiles((current) => ({ ...current, [credential.id]: null }));
       await loadCredentials();
       show("Documento enviado a Administración para revisión.", "success");
-    } catch {
-      show("No pudimos enviar el documento. Intenta nuevamente.", "danger");
+    } catch (error) {
+      show(uploadErrorMessage(error, "No pudimos enviar el documento. Intenta nuevamente."), "danger");
     } finally {
       setUploadingCredentialId(null);
     }

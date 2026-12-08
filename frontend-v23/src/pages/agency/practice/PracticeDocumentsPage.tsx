@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { uploadErrorMessage } from "@/api/uploadErrors";
 import { FilePlus2, Paperclip, RefreshCcw } from "lucide-react";
 import { Navigate } from "react-router-dom";
 import { useAuth } from "@/auth/AuthProvider";
@@ -84,7 +85,7 @@ export function PracticeDocumentsPage() {
     if (!["application/pdf", "image/jpeg", "image/png"].includes(file.type)) { toast.show("Usa un PDF, JPG o PNG.", "warning"); return; }
     setUploading(doc.id);
     try { await uploadMyCredentialDocument(organizationId, doc.id, file, token); toast.show("Archivo adjuntado.", "success"); await load(); }
-    catch { toast.show("No pudimos adjuntar el archivo.", "danger"); }
+    catch (error) { toast.show(uploadErrorMessage(error, "No pudimos adjuntar el archivo."), "danger"); }
     finally { setUploading(null); }
   }
 
