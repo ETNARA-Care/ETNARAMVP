@@ -26,7 +26,8 @@ test("public signup routes live outside ProtectedRoute; portal routes inside it"
   for (const sub of ["perfil", "perfil/datos", "perfil/experiencia", "perfil/municipios", "perfil/disponibilidad", "perfil/preferencias", "privacidad", "crear"]) {
     assert.match(app, new RegExp(`path="${sub}" element=\\{<Professional`));
   }
-  assert.match(app, /path="\/cuidadores\/cartera" element=\{<Navigate to="\/profesional" replace\/>\}/);
+  // PR 5: los correos de vencimiento enlazan a /cuidadores/cartera, que ahora abre la Wallet.
+  assert.match(app, /path="\/cuidadores\/cartera" element=\{<Navigate to="\/profesional\/cartera" replace\/>\}/);
 });
 
 test("signup: uniform answer, honeypot, Turnstile only with a site key, closed shows «Muy pronto»", () => {

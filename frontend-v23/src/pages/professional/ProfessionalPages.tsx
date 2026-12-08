@@ -20,6 +20,7 @@ import {
   AvailabilityGrid, ChipGroup, MunicipalityPicker, PrivacyNote, ProfessionalCard, ProgressBar, Switch,
 } from "@/features/professional/ProfessionalUi";
 import { LegalAcceptText } from "@/features/professional/LegalLinks";
+import { NotificationBell } from "@/features/notifications/NotificationBell";
 
 /**
  * ETNARA Perfil Profesional · portal propio del cuidador (backend 190 y 194). Independiente de cualquier organización:
@@ -55,6 +56,8 @@ function Spinner() {
 const TABS = [
   { to: "/profesional", end: true, label: "Inicio", icon: Home },
   { to: "/profesional/perfil", label: "Perfil", icon: UserRound },
+  // PR 5: cartera de credenciales (backend 191–193). Con CAREGIVER_WALLET apagado la pestaña muestra «Muy pronto».
+  { to: "/profesional/cartera", label: "Cartera", icon: Wallet },
   { to: "/profesional/privacidad", label: "Privacidad", icon: ShieldCheck },
 ] as const;
 
@@ -95,6 +98,7 @@ export function ProfessionalLayout() {
               <p className="text-[length:var(--text-caption)] text-white/70">Perfil Profesional</p>
             </div>
             <div className="flex items-center gap-1">
+              {status?.hasProfile && <NotificationBell onDark />}
               {backTo && <Link to={backTo} className="inline-flex min-h-11 items-center rounded-[var(--radius-sm)] px-3 text-[length:var(--text-small)] text-white/85 hover:bg-white/10">Mi portal</Link>}
               <button type="button" onClick={() => void logout()} aria-label="Cerrar sesión" className="inline-flex h-11 w-11 items-center justify-center rounded-[var(--radius-sm)] text-white/85 hover:bg-white/10"><LogOut size={18} aria-hidden /></button>
             </div>
@@ -114,7 +118,7 @@ export function ProfessionalLayout() {
 }
 
 /** Redirige a /crear o explica por qué no hay perfil (nunca muestra pantallas vacías). */
-function RequireProfile({ children }: { children: ReactNode }) {
+export function RequireProfile({ children }: { children: ReactNode }) {
   const { status } = useProfessional();
   const { roles, isPlatformAdmin, organizations, logout } = useAuth();
   if (status?.hasProfile) return <>{children}</>;
@@ -164,10 +168,11 @@ export function ProfessionalHomePage() {
         </ul>
       </ProfessionalCard>
       <div className="grid gap-3">
-        <div className="flex items-center gap-3 rounded-[var(--radius-lg)] border border-dashed border-[var(--color-border)] bg-[var(--color-surface)] p-4">
+        <Link to="/profesional/cartera" className="flex min-h-[64px] items-center gap-3 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
           <Wallet size={22} aria-hidden className="text-[var(--color-navy-700)]" />
-          <div><p className="font-medium text-[var(--color-text-primary)]">Cartera de credenciales</p><p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">Próximamente</p></div>
-        </div>
+          <div className="flex-1"><p className="font-medium text-[var(--color-text-primary)]">Cartera de credenciales</p><p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">Tus certificaciones, privadas y al día</p></div>
+          <ChevronRight size={18} aria-hidden className="text-[var(--color-text-muted)]" />
+        </Link>
         <div className="flex items-center gap-3 rounded-[var(--radius-lg)] border border-dashed border-[var(--color-border)] bg-[var(--color-surface)] p-4">
           <Sparkles size={22} aria-hidden className="text-[var(--color-navy-700)]" />
           <div><p className="font-medium text-[var(--color-text-primary)]">ETNARA Turnos Disponibles</p><p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">Próximamente</p></div>
