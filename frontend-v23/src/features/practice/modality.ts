@@ -27,7 +27,6 @@ export const INDEPENDENT_HIDDEN_AGENCY_PATHS = [
   "/agency/shift-reports", // cola de revisión de informes (en el PR C publica «Informe del proveedor»)
   "/agency/photos",        // revisión de fotos por supervisión
   "/agency/settings/establishments",
-  "/agency/credenciales",  // PR 5: verificación organizacional de la Wallet (excluida para independientes por acuerdo)
 ] as const;
 
 export function isHiddenForIndependent(pathname: string): boolean {

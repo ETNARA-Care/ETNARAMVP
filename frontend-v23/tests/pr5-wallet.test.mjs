@@ -9,15 +9,10 @@ const rules = await import(new URL("../src/api/walletRules.ts", import.meta.url)
 const app = read("src/App.tsx");
 const api = read("src/api/wallet.ts");
 const pages = read("src/pages/professional/WalletPages.tsx");
-const org = read("src/pages/agency/AgencyWalletPages.tsx");
 const ui = read("src/features/wallet/WalletUi.tsx");
 const professional = read("src/pages/professional/ProfessionalPages.tsx");
-const layout = read("src/layouts/AgencyLayout.tsx");
-const modality = read("src/features/practice/modality.ts");
 const bell = read("src/features/notifications/NotificationBell.tsx");
 const notifications = read("src/api/notifications.ts");
-const features = read("src/auth/orgFeatures.tsx");
-const workerProfile = read("src/pages/agency/AgencyWorkerProfilePage.tsx");
 
 const TODAY = "2026-12-08";
 const cred = (over = {}) => ({ id: "c1", type: { code: "CPR", name: "CPR", restricted: false, uploadsEnabled: true }, issuingEntityName: null, issuedAt: null, expiresAt: null, status: "active", createdAt: "", updatedAt: "", files: [], ...over });
@@ -84,7 +79,7 @@ test("el formulario de compartir: casilla de consentimiento sin marcar, versión
 test("retirar es inmediato y no hay «Deshacer»; volver a compartir pide consentimiento nuevo", () => {
   // Ni botón ni acción de deshacer (los comentarios que explican la regla no cuentan).
   const code = (src) => src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-  for (const src of [pages, org, api]) { assert.doesNotMatch(code(src), /Deshacer/); assert.doesNotMatch(code(src), /\bundo\b/i); } // «No se puede deshacer» es un aviso, no una acción
+  for (const src of [pages, api]) { assert.doesNotMatch(code(src), /Deshacer/); assert.doesNotMatch(code(src), /\bundo\b/i); } // «No se puede deshacer» es un aviso, no una acción
   assert.match(api, /export const revokeGrant = [^\n]*apiClient\.delete/);
   assert.match(api, /revokeOrganization = [\s\S]{0,120}?\/me\/wallet\/grants\?organizationId=/);
   assert.match(pages, /choice === "ALL"\) await revokeOrganization\(token, target\.organizationId\)/);
@@ -117,7 +112,7 @@ test("Ley 300 y antecedentes siguen deshabilitados: nunca se ofrecen ni se suben
   assert.equal(rules.canUpload(cred({ type: { code: "LEY_300", name: "Ley 300", restricted: true, uploadsEnabled: true } })), false);
   assert.equal(rules.canUpload(cred({ type: { code: "CPR", name: "CPR", restricted: false, uploadsEnabled: false } })), false);
   assert.match(pages, /setTypes\(addableTypes\(t\)\)/);
-  for (const src of [pages, org, api]) assert.doesNotMatch(src, /LEY_300|BACKGROUND_CHECK/);
+  for (const src of [pages, api]) assert.doesNotMatch(src, /LEY_300|BACKGROUND_CHECK/);
 });
 
 test("archivos: PDF, JPG o PNG hasta 10 MB; mensajes iguales a los del PR de seguridad de subidas", () => {
@@ -147,64 +142,27 @@ test("navegación móvil: pestaña Cartera en el Perfil Profesional y las rutas 
   assert.match(app, /path="\/cuidadores\/cartera" element=\{<Navigate to="\/profesional\/cartera" replace\/>\}/);
   // Botones y filas táctiles de 44 px o más, y el visor siempre tiene cómo cerrar.
   assert.match(pages, /aria-label="Cerrar visor"/);
-  assert.doesNotMatch(pages + org, /min-h-(8|9)\b|h-9 w-9/);
+  assert.doesNotMatch(pages, /min-h-(8|9)\b|h-9 w-9/);
 });
 
-test("interruptor apagado: «Muy pronto» para la cuidadora; nada visible para la organización", () => {
+test("interruptor apagado: «Muy pronto» para la cuidadora; este PR no trae pantallas de organización (PR 5b)", () => {
   assert.match(api, /export const isNotAvailable = [^\n]*status === 404 && [^\n]*code === "NOT_AVAILABLE"/);
   assert.match(pages, /if \(isNotAvailable\(e\)\) \{ setNotAvailable\(true\)/);
   assert.match(pages, /<StateCard kind="soon" title="Muy pronto"/);
   assert.match(pages, /function RequireWallet[\s\S]*if \(notAvailable \|\| !wallet\) return <Navigate to="\/profesional\/cartera" replace \/>/);
-  assert.match(features, /\| "CARTERA_VERIFICACION"/);
-  assert.match(layout, /walletCredentials \|\| item\.to !== "\/agency\/credenciales"/);
-});
-
-// ------------------------------------------------------------------------------------------- permisos de la organización
-test("organización: solo con CARTERA_VERIFICACION, solo gestión y nunca en la modalidad independiente", () => {
-  assert.match(org, /hasOrgFeature\(activeOrganization\?\.features, "CARTERA_VERIFICACION"\)\s*&& !isIndependentOrganization\(activeOrganization\) && isManager/);
-  assert.match(org, /const isManager = isAdmin \|\| roles\.includes\("SUPERVISOR"\)/);
-  assert.match(org, /if \(!enabled \|\| \(adminOnly && !isAdmin\)\) return <Navigate to="\/agency" replace \/>/);
-  for (const page of ["AgencyWalletQueuePage", "AgencyWalletWorkerPage", "AgencyWalletVerifyPage", "AgencyWalletAffectedPage"]) {
-    const body = org.slice(org.indexOf(`export function ${page}`));
-    assert.match(body.slice(0, body.indexOf("\n}\n")), /<WalletOrgRoute>/, page);
-  }
-  assert.match(org.slice(org.indexOf("export function AgencyWalletViewersPage")), /<WalletOrgRoute adminOnly>/);
-  assert.match(modality, /"\/agency\/credenciales",/, "ruta cerrada para independientes en el layout");
-  assert.match(app, /<Route path="credenciales" element=\{<AgencyWalletQueuePage\/>\}\/>/);
-  assert.match(workerProfile, /<WorkerWalletLink workerId=\{worker\.worker_id\} \/>/);
-  assert.match(org, /export function WorkerWalletLink[\s\S]*if \(!enabled\) return null;/);
-});
-
-test("verificar: abrir el documento antes de decidir, motivo obligatorio al no aprobar, vencida no se aprueba", () => {
-  assert.match(org, /disabled=\{!docUrl \|\| !decision \|\| \(decision === "rejected" && !reason\)\}/);
-  assert.match(org, /disabled=\{value === "approved" && expired\}/);
-  assert.match(org, /Debes abrir el documento antes de decidir/);
-  assert.match(org, /\.\.\.\(decision === "rejected" \? \{ rejectionReason: reason as RejectionReason \} : \{\}\)/);
-  assert.match(org, /placeholder="Solo la ve tu organización"/);
-  // El documento llega por el backend (sin enlace firmado), solo PDF o imagen, y vive en memoria mientras se ve.
-  assert.match(api, /openSharedDocument = [\s\S]{0,120}?apiClient\.getBinary\(`\$\{org\(organizationId\)\}\/workers\/\$\{enc\(workerId\)\}\/shared-credentials\/\$\{enc\(grantId\)\}\/download`/);
-  assert.doesNotMatch(api, /shared-credentials\/[^`]*download-url/);
-  assert.match(org, /declared === "application\/pdf" \|\| declared === "image\/jpeg" \|\| declared === "image\/png" \? declared : ""/);
-  assert.match(org, /URL\.revokeObjectURL\(docUrl\)/);
-  assert.match(org, /Esta consulta queda en el historial de la cuidadora con tu nombre profesional/);
-});
-
-test("autorizar a quién ve documentos exige nombre profesional; anular solo por fraude o impedimento legal", () => {
-  assert.match(org, /editing\.authorize && professionalName\.trim\(\)\.length < 2/);
-  assert.match(org, /\.\.\.\(editing\.authorize \? \{ professionalName: professionalName\.trim\(\) \} : \{\}\)/);
-  assert.match(api, /ANNUL_REASONS = \[\s*\{ value: "FRAUD_CONFIRMED"[^\]]*"LEGAL_IMPEDIMENT"/);
-  assert.match(org, /isAdmin && st\.current\?\.decision === "approved"/);
-  assert.match(org, /navigate\(`\/agency\/credenciales\/anulaciones\/\$\{annulling\.id\}`\)/);
+  assert.doesNotMatch(app + bell + api, /\/agency\/credenciales|AgencyWallet|CARTERA_VERIFICACION/);
+  assert.doesNotMatch(api, /\/organizations\//, "la API de la cartera de la cuidadora solo usa rutas /me/wallet");
 });
 
 // ------------------------------------------------------------------------------------------- avisos
 test("avisos de la Wallet: textos propios y destino de cada uno", () => {
-  for (const type of ["WALLET_CREDENTIAL_EXPIRING", "WALLET_CREDENTIAL_EXPIRED", "WALLET_GRANT_CREATED", "WALLET_GRANT_REVOKED", "WALLET_VIEWER_GRANTED", "WALLET_VIEWER_REVOKED", "WALLET_VERIFICATION_APPROVED", "WALLET_VERIFICATION_REJECTED", "WALLET_VERIFICATION_ANNULLED", "WALLET_VERIFICATION_ASSIGNMENTS_AFFECTED", "WALLET_VERIFICATION_EXISTING_BLOCKED"]) {
+  for (const type of ["WALLET_CREDENTIAL_EXPIRING", "WALLET_CREDENTIAL_EXPIRED", "WALLET_VERIFICATION_APPROVED", "WALLET_VERIFICATION_REJECTED", "WALLET_VERIFICATION_ANNULLED"]) {
     assert.match(notifications, new RegExp(`  ${type}: "`), type);
   }
   assert.match(bell, /`\/profesional\/cartera\/credencial\/\$\{entityId\}`/);
   assert.match(bell, /navigate\("\/profesional\/cartera\/avisos"\)/);
-  assert.match(bell, /`\/agency\/credenciales\/anulaciones\/\$\{entityId\}`/);
+  // Los avisos dirigidos a la organización viven en el PR 5b.
+  for (const type of ["WALLET_GRANT_CREATED", "WALLET_VIEWER_GRANTED", "WALLET_VERIFICATION_ASSIGNMENTS_AFFECTED"]) assert.doesNotMatch(notifications, new RegExp(`  ${type}: "`), type);
   assert.match(pages, /n\.type\.startsWith\("WALLET_CREDENTIAL_"\) \|\| n\.type\.startsWith\("WALLET_VERIFICATION_"\)/);
   // Los avisos nunca abren un documento: solo la credencial.
   assert.doesNotMatch(bell.slice(bell.indexOf("PR 5 · Wallet"), bell.indexOf("PR 5 · Wallet") + 1600), /\/ver\//);
@@ -220,10 +178,26 @@ test("visor de la cuidadora: enlace temporal de 60 s, solo https, sin referer y 
 });
 
 test("fuera de alcance: sin fotografía de perfil, sin servicios nuevos y sin almacenamiento local de documentos", () => {
-  for (const src of [pages, org, api, ui]) {
+  for (const src of [pages, api, ui]) {
     assert.doesNotMatch(src, /avatarUrl|profilePhoto|foto de perfil/i);
     assert.doesNotMatch(src, /localStorage|sessionStorage|indexedDB/);
     assert.doesNotMatch(src, /https:\/\/(?!etnaracare\.com)[a-z0-9.-]+\.[a-z]{2,}/i, "ninguna dirección externa fija");
   }
   assert.doesNotMatch(api, /VITE_|railway|storageapi/i);
+});
+
+// ------------------------------------------------------------------------------------------- incorporado de #330
+test("consentimiento: cambiar la organización o el alcance lo desmarca; nunca se arrastra a otra decisión", () => {
+  assert.match(pages, /onChange=\{\(\) => \{ setScope\(value\); setConsent\(false\); \}\}/);
+  assert.match(pages, /onChange=\{\(e\) => \{ setOrgId\(e\.target\.value\); setConsent\(false\); \}\}/);
+  assert.match(pages, /const \[consent, setConsent\] = useState\(false\)/);
+});
+
+test("la parte de la cuidadora solo llama a rutas /me/wallet y tiene mensaje para cada negativa del backend", () => {
+  const paths = [...api.matchAll(/`(\/[^`]*)`|"(\/[^"]*)"/g)].map((m) => m[1] ?? m[2]).filter((p) => p.startsWith("/"));
+  assert.ok(paths.length >= 10);
+  for (const p of paths) assert.match(p, /^\/me\/wallet(\/|\?|$)/, p);
+  for (const code of ["ACCOUNT_CLOSURE_PENDING", "STORAGE_UNAVAILABLE", "WALLET_LIMIT_DAILY_UPLOADS", "WALLET_CONSENT_VERSION_MISMATCH", "WALLET_GRANT_ORG_NOT_LINKED", "WALLET_PDF_ACTIVE_CONTENT"]) {
+    assert.match(api, new RegExp(`${code}: "`), code);
+  }
 });

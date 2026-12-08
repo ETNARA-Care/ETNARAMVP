@@ -9,9 +9,7 @@ import { useAuth } from "./AuthProvider";
  */
 export type OrgFeature = "SMARTMATCH" | "EN_CAMINO" | "FINANZAS" | "FACTURACION" | "SHIFT_REPORTS" | "ACTIVITY_PHOTOS" | "CONTRACTS"
   // 170 (hogares F0): solo RESIDENTIAL_CARE_HOME, apagados por defecto.
-  | "HOGAR_CALENDARIO" | "HOGAR_ASIGNACIONES" | "HOGAR_PONCHES" | "DEMO_ENVIRONMENT"
-  // 193 / PR 5: verificación de la Wallet por la organización. Nunca en la modalidad independiente.
-  | "CARTERA_VERIFICACION";
+  | "HOGAR_CALENDARIO" | "HOGAR_ASIGNACIONES" | "HOGAR_PONCHES" | "DEMO_ENVIRONMENT";
 
 export function hasOrgFeature(features: readonly string[] | undefined | null, feature: OrgFeature): boolean {
   return Array.isArray(features) && features.includes(feature);

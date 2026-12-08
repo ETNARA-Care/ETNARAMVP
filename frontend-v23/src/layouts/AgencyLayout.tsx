@@ -15,12 +15,10 @@ import { AdminMobileNav } from "@/layouts/admin/AdminMobileNav";
 import type { AdminNavGroup, AdminNavItem } from "@/layouts/admin/adminNav";
 /* Navegación del Portal Administrativo. Solo rutas que ya existen en App.tsx. */
 // Labels are catalog keys (shell:agency.items.*); translated when rendered.
-type NavKey = Omit<AdminNavItem, "label"> & { k: "overview" | "home" | "practiceHome" | "clients" | "documents" | "compliance" | "workers" | "shifts" | "smartmatch" | "planning" | "timesheets" | "finance" | "operations" | "residents" | "quality" | "incidents" | "photos" | "messages" | "agents" | "settings" | "contracts" | "residentialPanel" | "residentialEstablishments" | "residentialSchedule" | "residentialAttendance" | "residentialAssignments" | "residentialReports" | "residentialGuide" | "staffHours" | "walletCredentials" };
+type NavKey = Omit<AdminNavItem, "label"> & { k: "overview" | "home" | "practiceHome" | "clients" | "documents" | "compliance" | "workers" | "shifts" | "smartmatch" | "planning" | "timesheets" | "finance" | "operations" | "residents" | "quality" | "incidents" | "photos" | "messages" | "agents" | "settings" | "contracts" | "residentialPanel" | "residentialEstablishments" | "residentialSchedule" | "residentialAttendance" | "residentialAssignments" | "residentialReports" | "residentialGuide" | "staffHours" };
 const OPERATION: NavKey[] = [
  { to: "/agency", end: true, icon: LayoutDashboard, k: "overview" },
  { to: "/agency/compliance", icon: ShieldCheck, k: "compliance" },
- // PR 5 (193): credenciales compartidas desde la Wallet. Solo con CARTERA_VERIFICACION y rol de gestión; nunca independientes.
- { to: "/agency/credenciales", icon: BadgeCheck, k: "walletCredentials" },
  { to: "/agency/workers", icon: UserCog, k: "workers" },
  { to: "/agency/shifts", icon: CalendarRange, k: "shifts" },
  { to: "/agency/smartmatch", icon: BriefcaseBusiness, k: "smartmatch" },
@@ -116,8 +114,6 @@ export function AgencyLayout() {
  const residentialAttendance = hasOrgFeature(activeOrganization?.features, "HOGAR_PONCHES");
  // 176 (F3): asignaciones y sustituciones solo con HOGAR_ASIGNACIONES encendido por ETNARA central.
  const residentialAssignments = hasOrgFeature(activeOrganization?.features, "HOGAR_ASIGNACIONES");
- // PR 5: la verificación organizacional de la Wallet (CARTERA_VERIFICACION) solo para administración y supervisión.
- const walletCredentials = hasOrgFeature(activeOrganization?.features, "CARTERA_VERIFICACION") && (roles.includes("ORGANIZATION_ADMIN") || roles.includes("SUPERVISOR"));
  const contracts = useContractsAvailable(activeOrganization?.id, roles.includes("ORGANIZATION_ADMIN"), contractsOn);
  const location = useLocation();
  const independent = isIndependentOrganization(activeOrganization);
@@ -131,9 +127,7 @@ export function AgencyLayout() {
    && (residentialSchedule || item.to !== RESIDENTIAL_SCHEDULE_PATH)
    && (residentialAttendance || item.to !== RESIDENTIAL_ATTENDANCE_PATH)
    && (residentialAssignments || item.to !== RESIDENTIAL_ASSIGNMENTS_PATH)
-   && (contracts.available || item.to !== "/agency/contracts")
-   && (walletCredentials || item.to !== "/agency/credenciales")
-   && (!independent || !isHiddenForIndependent(item.to))).map((item) => {
+   && (contracts.available || item.to !== "/agency/contracts")).map((item) => {
      const nav = toNav(item);
      return item.k === "contracts" && contracts.pending > 0 ? { ...nav, label: `${nav.label} (${contracts.pending})` } : nav;
    }) }));

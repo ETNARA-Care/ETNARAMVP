@@ -657,6 +657,7 @@ export function WalletSharePage() {
   const orgs = grants?.organizations ?? [];
   const [orgId, setOrgId] = useState(() => (orgs.length === 1 ? orgs[0].id : ""));
   const [scope, setScope] = useState<GrantScope | "">("");
+  // El consentimiento es para ESTA organización y ESTE alcance: cambiar cualquiera de los dos lo desmarca (incorporado de #330).
   const [consent, setConsent] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -681,7 +682,7 @@ export function WalletSharePage() {
 
   const option = (value: GrantScope, title: string, text: string, disabled = false) => (
     <label className={`flex cursor-pointer items-start gap-3 rounded-[var(--radius-lg)] border-2 bg-[var(--color-surface)] p-4 ${scope === value ? "border-[var(--color-navy-800)]" : "border-[var(--color-border)]"} ${disabled ? "cursor-not-allowed opacity-50" : ""}`}>
-      <input type="radio" name="scope" value={value} checked={scope === value} disabled={disabled} onChange={() => setScope(value)} className="mt-1 h-5 w-5 accent-[var(--color-navy-800)]" />
+      <input type="radio" name="scope" value={value} checked={scope === value} disabled={disabled} onChange={() => { setScope(value); setConsent(false); }} className="mt-1 h-5 w-5 accent-[var(--color-navy-800)]" />
       <span><span className="block font-medium text-[var(--color-text-primary)]">{title}</span><span className="block text-[length:var(--text-small)] text-[var(--color-text-secondary)]">{text}</span></span>
     </label>
   );
@@ -697,7 +698,7 @@ export function WalletSharePage() {
       ) : (
         <form onSubmit={share} className="flex flex-col gap-4" noValidate>
           <div>
-            <Select label="¿Con quién?" value={orgId} onChange={(e) => setOrgId(e.target.value)} required hint="Solo organizaciones con las que trabajas.">
+            <Select label="¿Con quién?" value={orgId} onChange={(e) => { setOrgId(e.target.value); setConsent(false); }} required hint="Solo organizaciones con las que trabajas.">
               <option value="">Elige una organización</option>
               {orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
             </Select>

@@ -89,15 +89,9 @@ function notificationSummary(type: string): string {
 export const WALLET_SUMMARIES: Record<string, string> = {
   WALLET_CREDENTIAL_EXPIRING: "Una credencial de tu cartera vence pronto",
   WALLET_CREDENTIAL_EXPIRED: "Una credencial de tu cartera venció",
-  WALLET_GRANT_CREATED: "Una cuidadora compartió una credencial con la organización",
-  WALLET_GRANT_REVOKED: "Una cuidadora retiró el acceso a una credencial",
-  WALLET_VIEWER_GRANTED: "Te autorizaron a ver credenciales compartidas; cada cuidadora verá tu nombre profesional, rol y cada consulta",
-  WALLET_VIEWER_REVOKED: "Se retiró tu autorización para ver credenciales compartidas",
   WALLET_VERIFICATION_APPROVED: "Una organización aprobó la revisión documental de una credencial tuya",
   WALLET_VERIFICATION_REJECTED: "Una organización rechazó la revisión documental de una credencial tuya",
   WALLET_VERIFICATION_ANNULLED: "Una organización anuló la revisión documental de una credencial tuya",
-  WALLET_VERIFICATION_ASSIGNMENTS_AFFECTED: "Una revisión documental ya no vale para asignaciones nuevas: revisa los turnos futuros que dependían de ella",
-  WALLET_VERIFICATION_EXISTING_BLOCKED: "Una revisión documental fue anulada por fraude confirmado o impedimento legal: los turnos que dependían de ella ya no pueden iniciarse",
 };
 
 /** Texto detallado de un aviso de la Wallet para la propia cuidadora (pantalla Avisos). */

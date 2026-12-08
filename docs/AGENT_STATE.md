@@ -1,5 +1,11 @@
 # ETNARA Frontend Agent State
 
+## 2026-12-08 — PR 5 consolidado (#329 principal; autorizado por Rafa)
+- Base cambiada al PR 4 (sin reescribir historia: commits encima). Pantallas de organización separadas a un PR 5b en borrador (sin autorización de implementación): AgencyWalletPages, /agency/credenciales, CARTERA_VERIFICACION, enlace en la ficha, avisos dirigidos a la organización.
+- Incorporado de #330: el consentimiento se desmarca al cambiar organización o alcance; mensajes para cierre pendiente y almacenamiento no disponible; prueba de que la parte de la cuidadora solo usa /me/wallet.
+- Pruebas: pr5-wallet 16/16; suite 629/629; tsc, build y oxlint sin errores. CI de GitHub no corre con base distinta de main: la batería se ejecutó completa en local.
+- Interruptores apagados. Sin merge ni despliegue.
+
 ## 2026-12-08 — PR 5 · Wallet de credenciales (rama claude/pr5-wallet-credenciales sobre PR 4; backend 191–193 ya en producción, todo apagado)
 - Aprobado por Rafa el 8-dic a las 15:27 con condiciones: privada por defecto, ningún acceso sin consentimiento vigente, «Vigente» ≠ «Verificada por <organización>», retirada inmediata sin «Deshacer», Ley 300 y antecedentes deshabilitados, independientes fuera de la verificación organizacional, sin foto de perfil ni infraestructura nueva, interruptores apagados.
 - Cuidadora (pestaña «Cartera» en /profesional, pantallas 1–11): Mi cartera (contadores, aviso del vencimiento más próximo, cupos), vacía, añadir (tipo, emisor, fechas, PDF/JPG/PNG ≤10 MB), actualizar documento (3 versiones, aviso de nueva verificación), detalle (vigencia con barra, versiones, organizaciones con acceso y su verificación), visor (enlace de 60 s, solo https, sin referer, marca «Solo para ti» en pantalla), avisos (vencimientos y revisiones), compartir (organización, alcance, casilla de consentimiento con la versión del servidor y el documento publicado), con quién compartes + retirar (todas o una; DELETE inmediato), historial de accesos (nombre profesional y rol), estados (confirmación, error con reintento, «Muy pronto»). Campana en la cabecera del portal. /cuidadores/cartera → /profesional/cartera.
