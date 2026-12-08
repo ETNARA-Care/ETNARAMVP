@@ -44,7 +44,8 @@ export const SETTING_TYPES = [
   { value: "OTRO", label: "Otro" },
 ] as const;
 export const MAX_MUNICIPALITIES = 10;
-export const MAX_AVAILABILITY_SLOTS = 14;
+/** 21 = mañana, tarde y noche × 7 días (backend 195; antes 14). */
+export const MAX_AVAILABILITY_SLOTS = 21;
 export const MAX_EXPERIENCE = 20;
 
 export interface ProfileStatus { hasProfile: boolean; isCaregiver: boolean; canCreateFromAccount: boolean; signupOpen: boolean }

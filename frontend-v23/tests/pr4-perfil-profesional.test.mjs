@@ -99,3 +99,24 @@ test("no public profile, no third-party scripts besides Turnstile, no personal d
   const scripts = (ui.match(/https:\/\/[a-z.]+\//g) ?? []);
   assert.deepEqual([...new Set(scripts)], ["https://challenges.cloudflare.com/"]);
 });
+
+test("revisión de Rafa (8-dic): CTA visible en Únete, 21 franjas, legales consultables, ayudas legibles solo aquí", () => {
+  assert.match(signup, /data-testid="join-cta"[\s\S]{0,400}Crear mi perfil gratis/);
+  assert.ok(signup.indexOf('data-testid="join-cta"') < signup.indexOf('aria-label="Qué incluye"'), "el botón está en la cabecera, antes de la lista");
+  assert.match(api, /MAX_AVAILABILITY_SLOTS = 21;/);
+  const legal = read("src/features/professional/LegalLinks.tsx");
+  assert.match(legal, /VITE_LEGAL_TERMS_URL/);
+  assert.match(legal, /VITE_LEGAL_PRIVACY_URL/);
+  assert.match(legal, /u\.protocol === "https:"/);
+  assert.match(legal, /rel="noopener noreferrer"/);
+  assert.match(legal, /se publicará aquí cuando esté aprobado/);
+  assert.match(signup, /<LegalAcceptText /);
+  assert.match(pages, /<LegalAcceptText /);
+  assert.doesNotMatch(signup + pages, /Acepto los Términos y condiciones \(versión/);
+  assert.match(deploy, /VITE_LEGAL_TERMS_URL: \$\{\{ vars\.LEGAL_TERMS_URL \}\}/);
+  const css = read("src/features/professional/professional.css");
+  assert.match(css, /^\[data-portal="profesional"\] p\.text-/m);
+  assert.doesNotMatch(read("src/components/ui/Form.tsx"), /text-\[length:var\(--text-caption\)\]/, "el kit compartido no cambia");
+  assert.match(ui, /import "\.\/professional\.css";/);
+  assert.match(pages, /pb-\[calc\(104px\+env\(safe-area-inset-bottom\)\)\]/);
+});

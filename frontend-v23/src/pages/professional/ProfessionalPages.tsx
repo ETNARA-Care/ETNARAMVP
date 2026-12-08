@@ -19,6 +19,7 @@ import { PUERTO_RICO_MUNICIPALITIES } from "@/features/smartmatch/municipalities
 import {
   AvailabilityGrid, ChipGroup, MunicipalityPicker, PrivacyNote, ProfessionalCard, ProgressBar, Switch,
 } from "@/features/professional/ProfessionalUi";
+import { LegalAcceptText } from "@/features/professional/LegalLinks";
 
 /**
  * ETNARA Perfil Profesional · portal propio del cuidador (backend 190 y 194). Independiente de cualquier organización:
@@ -86,7 +87,7 @@ export function ProfessionalLayout() {
   const value: ProfessionalData = { status, profile, prefs, experience, loading, failed, reload, setProfile, setPrefs, setExperience };
   return (
     <ProfessionalContext.Provider value={value}>
-      <div className="min-h-dvh bg-[var(--color-bg)] pb-[calc(76px+env(safe-area-inset-bottom))]" data-portal="profesional">
+      <div className="min-h-dvh bg-[var(--color-bg)] pb-[calc(104px+env(safe-area-inset-bottom))]" data-portal="profesional">
         <header className="sticky top-0 z-10 bg-[var(--color-navy-950)] px-5 pb-3 pt-[max(env(safe-area-inset-top),0.75rem)] text-white">
           <div className="mx-auto flex max-w-[560px] items-center justify-between gap-3">
             <div>
@@ -473,7 +474,7 @@ export function ProfessionalCreatePage() {
             </Select>
             <label className="flex min-h-11 cursor-pointer items-start gap-3 text-[length:var(--text-small)] text-[var(--color-text-primary)]">
               <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--color-navy-800)]" checked={accept} onChange={(e) => setAccept(e.target.checked)} />
-              <span>Acepto los Términos y condiciones (versión {versions?.terms ?? "—"}) y la Política de privacidad (versión {versions?.privacy ?? "—"}).</span>
+              <LegalAcceptText terms={versions?.terms} privacy={versions?.privacy} />
             </label>
           </div>
         </ProfessionalCard>

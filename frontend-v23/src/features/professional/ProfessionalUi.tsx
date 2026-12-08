@@ -1,3 +1,4 @@
+import "./professional.css";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { Check, Lock, Search, X } from "lucide-react";
 import { PUERTO_RICO_MUNICIPALITIES } from "@/features/smartmatch/municipalities";

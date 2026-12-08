@@ -1,5 +1,13 @@
 # ETNARA Frontend Agent State
 
+## 2026-12-08 — PR 4 · ajustes pedidos por Rafa antes del merge (#324)
+- Únete: botón principal «Crear mi perfil gratis» en la cabecera (blanco sobre azul marino), visible sin desplazarse; se mantiene el de abajo.
+- Disponibilidad: máximo 21 franjas (mañana/tarde/noche × 7). Requiere el backend 195 (ETNARA-Backend #319) desplegado ANTES de este PR.
+- Barra inferior: espacio final de 104 px + área segura; comprobado en el navegador que el último contenido queda por encima de la barra en las 8 pantallas con barra.
+- Legales: enlaces «Términos y condiciones» y «Política de privacidad» en la casilla de aceptación (registro y alta desde cuenta). Abren un diálogo con la versión; si existen VITE_LEGAL_TERMS_URL / VITE_LEGAL_PRIVACY_URL (variables de GitHub LEGAL_TERMS_URL / LEGAL_PRIVACY_URL, solo https) enlazan al documento oficial; si no, dicen que se publicará cuando esté aprobado. No se publica ningún texto.
+- Textos de ayuda: tamaño --text-small solo bajo data-portal="profesional" (professional.css); el kit compartido y los otros portales no cambian.
+- Pruebas: 612/612, typecheck, build, lint.
+
 ## 2026-12-07 — PR 4 · Registro y Perfil Profesional (rama claude/pr4-registro-perfil-profesional; backend ETNARA-Backend migración 194)
 - Público: /cuidadores («Únete», P2), /cuidadores/registro (respuesta uniforme, trampa `website`, Turnstile solo con VITE_TURNSTILE_SITE_KEY), /cuidadores/registro/verificar; /cuidadores/cartera → /profesional. Cerrado → «Muy pronto».
 - Portal /profesional (sesión): Inicio (avance), Perfil (datos + teléfono privado P4, experiencia, municipios ≤10, disponibilidad, preferencias P3), Privacidad (versiones, novedades, «Descargar mis datos» P5), /crear (P1, CAREGIVER_PROFILE_EXISTING). Barra inferior compartida PortalBottomNav (P6).

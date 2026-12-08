@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, BadgeCheck, CalendarClock, Clock, HeartHandshake, MailCheck, MapPin, ShieldCheck, Wallet } from "lucide-react";
+import { ArrowLeft, ArrowRight, BadgeCheck, CalendarClock, Clock, HeartHandshake, MailCheck, MapPin, ShieldCheck, Wallet } from "lucide-react";
 import { Button, Input, Select } from "@/components/ui";
 import type { ApiError } from "@/api/client";
 import {
@@ -8,6 +8,7 @@ import {
 } from "@/api/professionalProfile";
 import { PUERTO_RICO_MUNICIPALITIES } from "@/features/smartmatch/municipalities";
 import { PrivacyNote, TURNSTILE_SITE_KEY, TurnstileWidget } from "@/features/professional/ProfessionalUi";
+import { LegalAcceptText } from "@/features/professional/LegalLinks";
 
 /**
  * ETNARA Perfil Profesional · registro gratuito del cuidador, sin invitación de una agencia (backend 190).
@@ -73,6 +74,14 @@ export function CaregiverJoinPage() {
         <p className="inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] bg-white/10 px-3 py-1 text-[length:var(--text-caption)]"><HeartHandshake size={14} aria-hidden /> Para cuidadores en Puerto Rico</p>
         <h1 className="mt-4 font-display text-[length:var(--text-h1)] leading-[1.1]">Tu perfil profesional, gratis y siempre tuyo</h1>
         <p className="mt-3 text-[length:var(--text-body-lg)] text-white/80">Crea tu cuenta sin necesidad de una invitación. Tú decides qué compartes y con quién.</p>
+        {state === "closed" ? (
+          <p className="mt-6 inline-flex min-h-12 w-full items-center justify-center rounded-[var(--radius-pill)] border border-white/30 px-5 font-medium text-white/90" data-testid="join-cta-soon">Muy pronto</p>
+        ) : (
+          <Link to="/cuidadores/registro" data-testid="join-cta" aria-disabled={state !== "open"}
+            className={`mt-6 inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-[var(--radius-pill)] bg-white px-5 text-[length:var(--text-body-lg)] font-semibold text-[var(--color-navy-950)] shadow-[0_6px_20px_rgba(0,0,0,0.25)] ${state !== "open" ? "pointer-events-none opacity-70" : ""}`}>
+            Crear mi perfil gratis <ArrowRight size={18} aria-hidden />
+          </Link>
+        )}
       </section>
       <ul className="flex flex-col gap-3" aria-label="Qué incluye">
         {BENEFITS.map(({ icon: Icon, title, text }) => (
@@ -85,7 +94,7 @@ export function CaregiverJoinPage() {
       <PrivacyNote>Tu perfil es privado. Ninguna agencia ni hogar lo ve sin tu permiso, y nunca publicamos tus datos ni tus credenciales.</PrivacyNote>
       {state === "closed" ? <ComingSoon /> : (
         <Link to="/cuidadores/registro" className="block" aria-disabled={state !== "open"}>
-          <Button fullWidth size="lg" disabled={state !== "open"} loading={state === "loading"}>Crear mi cuenta gratis</Button>
+          <Button fullWidth size="lg" disabled={state !== "open"} loading={state === "loading"}>Crear mi perfil gratis</Button>
         </Link>
       )}
       <p className="text-center text-[length:var(--text-small)] text-[var(--color-text-secondary)]">¿Ya tienes cuenta? <Link to="/login" className="font-medium text-[var(--color-text-primary)] underline">Entrar</Link></p>
@@ -223,7 +232,7 @@ export function CaregiverSignupVerifyPage() {
           </Select>
           <label className="flex min-h-11 cursor-pointer items-start gap-3 text-[length:var(--text-small)] text-[var(--color-text-primary)]">
             <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--color-navy-800)]" checked={form.accept} onChange={(e) => set("accept", e.target.checked)} required />
-            <span>Acepto los Términos y condiciones (versión {versions?.terms ?? "—"}) y la Política de privacidad (versión {versions?.privacy ?? "—"}) de ETNARA Care.</span>
+            <LegalAcceptText terms={versions?.terms} privacy={versions?.privacy} suffix=" de ETNARA Care" />
           </label>
           <p className="text-[length:var(--text-caption)] text-[var(--color-text-secondary)]">Las novedades por correo son opcionales: puedes activarlas luego en Privacidad. Empiezan desactivadas.</p>
           {problem && <p role="alert" className="text-[length:var(--text-small)] text-[var(--color-danger-700)]">{problem}</p>}
