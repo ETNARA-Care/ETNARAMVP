@@ -1,3 +1,4 @@
+import { PageBanner } from "@/components/PageBanner";
 import { useCallback, useEffect, useState } from "react";
 import { AppLockSetting } from "@/features/caregiver/AppLock";
 import { AGENCY_APPROVAL_LABEL, showAgencyApproval } from "@/features/caregiver/credentialApproval";
@@ -14,6 +15,7 @@ import { listMyCredentials, uploadMyCredentialDocument, type CredentialSummary }
 import { getMyAvailability, saveMyAvailability, type MyAvailability } from "@/api/availability";
 import { LocationConsentCard } from "@/features/serviceLocation/LocationConsentCard";
 import { NotificationSettingsCard } from "@/features/push/NotificationSettingsCard";
+import { ProfessionalEntryCard } from "@/features/professional/ProfessionalEntryCard";
 import { GuideLink } from "@/features/residential/GuideLink";
 import { CAREGIVER_GUIDE_PATH } from "@/features/residential/modality";
 
@@ -65,11 +67,7 @@ export function CaregiverMessagesPage() {
   const { activeOrganization } = useAuth();
   return (
     <div className="flex flex-col gap-4">
-      <div className="rounded-[var(--radius-lg)] bg-[var(--color-navy-900)] p-5 text-white">
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-white/60">Comunicación</p>
-        <h1 className="mt-1 font-[var(--font-serif)] text-2xl">Mensajes</h1>
-        <p className="mt-2 text-sm text-white/70">Coordina con tu equipo desde las conversaciones disponibles para tu cuenta.</p>
-      </div>
+      <PageBanner eyebrow="Comunicación" title="Mensajes" description="Coordina con tu equipo desde las conversaciones disponibles para tu cuenta." />
       {isIndependentOrganization(activeOrganization) ? <RealMessagingPanel recipients={recipients} directTitle="agency" /> : <RealMessagingPanel recipients={recipients} directTitle="agency" canWriteAgency />}
     </div>
   );
@@ -78,7 +76,9 @@ export function CaregiverMessagesPage() {
 export function CaregiverProfilePage() {
   const { user, activeOrganization, activeWorkerProfile: workerProfile, logout } = useAuth();
   const caregiverName = workerProfile?.displayName ?? user?.email ?? "Cuidador/a";
-  const caregiverRole = workerProfile?.internalRole ?? "Cuidador/a";
+  // Los códigos internos se muestran con la misma etiqueta que usa administración; las siglas (CNA, HHA, RN, LPN) van tal cual.
+  const roleLabels: Record<string, string> = { CAREGIVER: "Cuidador/a", SUPERVISOR: "Supervisor/a", OTRO: "Otro" };
+  const caregiverRole = workerProfile?.internalRole ? roleLabels[workerProfile.internalRole] ?? workerProfile.internalRole : "Cuidador/a";
   const navigate = useNavigate();
   const [credentials, setCredentials] = useState<CredentialSummary[] | null>(null);
   const [credentialError, setCredentialError] = useState(false);
@@ -208,11 +208,8 @@ export function CaregiverProfilePage() {
 
   return (
     <div className="flex flex-col gap-[var(--spacing-md)]">
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--color-text-muted)]">Cuenta y herramientas</p>
-        <h1 className="mt-1 font-[var(--font-serif)] text-2xl text-[var(--color-navy-900)]">Más</h1>
-        <GuideLink to={CAREGIVER_GUIDE_PATH} className="mt-2" />
-      </div>
+      <PageBanner eyebrow="Cuenta y herramientas" title="Más" />
+      <GuideLink to={CAREGIVER_GUIDE_PATH} className="px-1" />
       <Card className="flex items-center gap-3">
         <Avatar name={caregiverName} size={48} />
         <div>
@@ -221,8 +218,9 @@ export function CaregiverProfilePage() {
           {user?.email && <p className="text-[var(--text-caption)] text-[var(--color-text-muted)] mt-1">Sesión: {user.email}</p>}
         </div>
       </Card>
+      <ProfessionalEntryCard />
       <NotificationSettingsCard />
-      <Card id="my-credentials" className="overflow-hidden p-0 scroll-mt-24">
+      <Card id="my-credentials" className="overflow-hidden p-0! scroll-mt-24">
         <div className="bg-[var(--color-navy-900)] p-5 text-white">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2"><ShieldCheck size={20} /><p className="font-semibold">Mis credenciales</p></div>

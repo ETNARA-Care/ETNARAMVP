@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Outlet, useNavigate } from "react-router-dom";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { BriefcaseBusiness, Building2, CalendarDays, CalendarRange, Fingerprint, Home, MessageCircle, MoreHorizontal, Users } from "lucide-react";
 import { PortalBottomNav } from "./PortalBottomNav";
 import { AccountMenu } from "./AccountMenu";
@@ -44,6 +44,8 @@ export function CaregiverLayout() {
   // 176 (F3): «Mis residentes» solo en hogares con HOGAR_ASIGNACIONES encendido.
   const myResidents = isResidentialOrganization(activeOrganization) && hasOrgFeature(activeOrganization?.features, "HOGAR_ASIGNACIONES");
   const alsoStaff = roles.includes("ORGANIZATION_ADMIN") || roles.includes("SUPERVISOR");
+  // 8-dic: en «Mi día» la barra superior y los avisos van sobre el azul de la marca, unidos al saludo.
+  const home = useLocation().pathname === "/caregiver/today";
   const { t } = useTranslation("shell");
   const caregiverName = activeWorkerProfile?.displayName ?? user?.email ?? t("caregiver.nameFallback");
   const navigate = useNavigate();
@@ -59,18 +61,19 @@ export function CaregiverLayout() {
   }, [activeOrganization]);
 
   return <CareEventQueueProvider><AppLockGate><div data-portal="caregiver" className="min-h-dvh bg-[var(--color-ivory-50)] text-[var(--color-text-primary)]"><DemoEnvironmentBanner />
-    <header className="sticky top-[var(--demo-banner-offset)] z-30 border-b border-[var(--color-border)]/70 bg-[var(--color-ivory-50)]/95 backdrop-blur">
+    <header className="sticky top-[var(--demo-banner-offset)] z-30 border-b border-[var(--color-border)]/70 bg-[var(--color-ivory-50)]/95 backdrop-blur data-[home-dark]:border-transparent data-[home-dark]:bg-[var(--color-navy-950)]" data-home-dark={home || undefined}>
       <div className="mx-auto flex h-16 w-full max-w-[760px] items-center gap-3 px-4 sm:px-6">
         <img src="/etnara-mark.svg" alt="" className="h-9 w-9 rounded-lg" />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium text-[var(--color-text-secondary)]">{activeOrganization?.name ?? "ETNARA Care"}</p>
-          <p className="truncate text-xs text-[var(--color-text-muted)]">{t("caregiver.portalOf", { name: caregiverName })}</p>
+          <p className={`truncate text-sm font-medium ${home ? "text-white" : "text-[var(--color-text-secondary)]"}`}>{activeOrganization?.name ?? "ETNARA Care"}</p>
+          <p className={`truncate text-xs ${home ? "text-white/65" : "text-[var(--color-text-muted)]"}`}>{t("caregiver.portalOf", { name: caregiverName })}</p>
         </div>
-        <NotificationBell />
+        {home ? <NotificationBell onDark /> : <NotificationBell />}
         <CaregiverAccountMenu userLabel={user?.email ?? caregiverName} />
       </div>
     </header>
 
+    <div className={home ? "bg-[var(--color-navy-950)] empty:hidden [&>*:last-child]:pb-4" : "contents"}>
     <CareEventQueueBanner />
 
     {alsoStaff && <div className="mx-auto w-full max-w-[760px] px-4 pt-4 sm:px-6">
@@ -84,6 +87,8 @@ export function CaregiverLayout() {
         <div className="flex items-center gap-3"><Building2 size={22}/><div><div className="font-semibold">{t("caregiver.manageEstablishment", { name: adminEstablishments[0].name })}</div><div className="text-sm text-[var(--color-text-secondary)]">{t("caregiver.establishmentAccess")}</div></div></div>
       </button>
     </div>}
+
+    </div>
 
     <main className="mx-auto w-full max-w-[760px] px-4 py-5 pb-28 sm:px-6"><RoleTermsGate organizationId={activeOrganization?.id} /><Outlet/></main>
 

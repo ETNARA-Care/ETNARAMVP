@@ -2,6 +2,46 @@
 
 ## 2026-12-08 — Seguridad · react-router 7.18.7 (rama claude/seguridad-dependencias-react-router, PR borrador)
 - npm audit (producción): react-router/react-router-dom <=7.18.4 con 6 avisos (alta). Subida dentro de v7 a 7.18.7: 0 vulnerabilidades. Suite 601/601, typecheck y build OK. NO autorizado: merge.
+## 2026-12-08 — PR 5 consolidado (#329 principal; autorizado por Rafa)
+- Base cambiada al PR 4 (sin reescribir historia: commits encima). Pantallas de organización separadas a un PR 5b en borrador (sin autorización de implementación): AgencyWalletPages, /agency/credenciales, CARTERA_VERIFICACION, enlace en la ficha, avisos dirigidos a la organización.
+- Incorporado de #330: el consentimiento se desmarca al cambiar organización o alcance; mensajes para cierre pendiente y almacenamiento no disponible; prueba de que la parte de la cuidadora solo usa /me/wallet.
+- Pruebas: pr5-wallet 16/16; suite 629/629; tsc, build y oxlint sin errores. CI de GitHub no corre con base distinta de main: la batería se ejecutó completa en local.
+- Interruptores apagados. Sin merge ni despliegue.
+
+## 2026-12-08 — PR 5 · Wallet de credenciales (rama claude/pr5-wallet-credenciales sobre PR 4; backend 191–193 ya en producción, todo apagado)
+- Aprobado por Rafa el 8-dic a las 15:27 con condiciones: privada por defecto, ningún acceso sin consentimiento vigente, «Vigente» ≠ «Verificada por <organización>», retirada inmediata sin «Deshacer», Ley 300 y antecedentes deshabilitados, independientes fuera de la verificación organizacional, sin foto de perfil ni infraestructura nueva, interruptores apagados.
+- Cuidadora (pestaña «Cartera» en /profesional, pantallas 1–11): Mi cartera (contadores, aviso del vencimiento más próximo, cupos), vacía, añadir (tipo, emisor, fechas, PDF/JPG/PNG ≤10 MB), actualizar documento (3 versiones, aviso de nueva verificación), detalle (vigencia con barra, versiones, organizaciones con acceso y su verificación), visor (enlace de 60 s, solo https, sin referer, marca «Solo para ti» en pantalla), avisos (vencimientos y revisiones), compartir (organización, alcance, casilla de consentimiento con la versión del servidor y el documento publicado), con quién compartes + retirar (todas o una; DELETE inmediato), historial de accesos (nombre profesional y rol), estados (confirmación, error con reintento, «Muy pronto»). Campana en la cabecera del portal. /cuidadores/cartera → /profesional/cartera.
+- Con CAREGIVER_WALLET apagado: «Muy pronto»; las pantallas internas vuelven ahí; retirar accesos sigue disponible (GET/DELETE /me/wallet/grants no dependen del interruptor).
+- Organización (/agency/credenciales, pantallas 12–15 + turnos afectados): cola por verificar, credenciales de una cuidadora (enlace también desde su ficha), verificar documento (abrir antes de decidir, motivo obligatorio, nota interna, vencida no se aprueba; el documento pasa por el backend y vive solo en memoria), quién puede ver documentos (solo administración, nombre profesional obligatorio), anulación por fraude o impedimento legal → turnos afectados. Solo con CARTERA_VERIFICACION, solo administración o supervisión, nunca INDEPENDENT_PROVIDER (ruta añadida a INDEPENDENT_HIDDEN_AGENCY_PATHS).
+- Compartir exige además que GET /me/wallet/grants devuelva consentUrl (https); lo añade el backend #320 (196).
+- Mensajes de archivos rechazados iguales a los del PR de seguridad de subidas (frontend #326, backend #321). Nombres del catálogo (en inglés en la base) mostrados en español.
+- Archivos: src/api/wallet.ts, src/api/walletRules.ts (reglas puras), src/features/wallet/WalletUi.tsx, src/pages/professional/WalletPages.tsx, src/pages/agency/AgencyWalletPages.tsx; cambios en App.tsx, ProfessionalPages.tsx, AgencyLayout.tsx, AgencyWorkerProfilePage.tsx, NotificationBell.tsx, notifications.ts, orgFeatures.tsx, practice/modality.ts, shell.json (es/en); test PR 4 ajustado (/cuidadores/cartera).
+- Pruebas: 629/629 (nuevo tests/pr5-wallet.test.mjs, 16), typecheck, build, lint (solo avisos del mismo tipo que el resto del código). Navegador (390 px, red simulada solo en Playwright): 57/57 — pantallas 22, navegación móvil 15, organización 9, permisos 11.
+- Ajustes autorizados (8-dic, 16:17): (1) consentUrl llega del backend #320 (sin migración nueva); (2) «Eliminar credencial» en el detalle con el backend existente: hoja de confirmación con casilla «Entiendo», aviso de organizaciones con acceso y de verificaciones (dejan de valer para asignaciones nuevas; los turnos ya asignados siguen sus reglas), DELETE inmediato, la evidencia se conserva; documento en retención → mensaje y no se borra.
+- Pruebas tras los ajustes: 630/630, typecheck, build, lint; navegador 63/63 (pantallas 22, eliminar 6, navegación 15, organización 9, permisos 11).
+- No autorizado: merge, despliegue, encender interruptores.
+
+## 2026-12-08 — PR 4 · legales publicados (backend 196) y corrección del registro
+- Direcciones legales desde el servidor (196: aprobada ⇒ publicada en https); se quitaron las variables VITE_LEGAL_*. legalReady exige versiones Y direcciones: sin ellas el registro muestra «Muy pronto», la casilla está desactivada y el envío se bloquea (también en «Crea tu perfil»).
+- Corregido: el registro leía v.terms pero el servidor responde termsVersion/privacyVersion; con versiones aprobadas habría seguido «cerrado». Ahora se normaliza en getSignupLegalVersions. Las capturas usan las respuestas reales del servidor.
+- Orden de despliegue: backend #319 (195) → #320 (196) → este PR. Foto de perfil: backlog (PERFIL-PRO-FOTO), sin implementar.
+- Pruebas: 613/613, typecheck, build, lint (solo avisos previos de otros portales).
+
+## 2026-12-08 — PR 4 · ajustes pedidos por Rafa antes del merge (#324)
+- Únete: botón principal «Crear mi perfil gratis» en la cabecera (blanco sobre azul marino), visible sin desplazarse; se mantiene el de abajo.
+- Disponibilidad: máximo 21 franjas (mañana/tarde/noche × 7). Requiere el backend 195 (ETNARA-Backend #319) desplegado ANTES de este PR.
+- Barra inferior: espacio final de 104 px + área segura; comprobado en el navegador que el último contenido queda por encima de la barra en las 8 pantallas con barra.
+- Legales: enlaces «Términos y condiciones» y «Política de privacidad» en la casilla de aceptación (registro y alta desde cuenta). Abren un diálogo con la versión; si existen VITE_LEGAL_TERMS_URL / VITE_LEGAL_PRIVACY_URL (variables de GitHub LEGAL_TERMS_URL / LEGAL_PRIVACY_URL, solo https) enlazan al documento oficial; si no, dicen que se publicará cuando esté aprobado. No se publica ningún texto.
+- Textos de ayuda: tamaño --text-small solo bajo data-portal="profesional" (professional.css); el kit compartido y los otros portales no cambian.
+- Pruebas: 612/612, typecheck, build, lint.
+
+## 2026-12-07 — PR 4 · Registro y Perfil Profesional (rama claude/pr4-registro-perfil-profesional; backend ETNARA-Backend migración 194)
+- Público: /cuidadores («Únete», P2), /cuidadores/registro (respuesta uniforme, trampa `website`, Turnstile solo con VITE_TURNSTILE_SITE_KEY), /cuidadores/registro/verificar; /cuidadores/cartera → /profesional. Cerrado → «Muy pronto».
+- Portal /profesional (sesión): Inicio (avance), Perfil (datos + teléfono privado P4, experiencia, municipios ≤10, disponibilidad, preferencias P3), Privacidad (versiones, novedades, «Descargar mis datos» P5), /crear (P1, CAREGIVER_PROFILE_EXISTING). Barra inferior compartida PortalBottomNav (P6).
+- Cuentas autenticadas sin organizaciones y que no son administradoras → /profesional SOLO si ya tienen perfil o el alta está abierta (useZeroOrgDestination); en cualquier otro caso, igual que antes. Comparado con main en navegador: 24 casos (plataforma, agencia, supervisor, hogar, independiente, familiar, cuidadora con 1 y 2 organizaciones, sin organizaciones) idénticos salvo «sin organizaciones con perfil» → /profesional. Tarjeta en «Mi perfil» del cuidador oculta salvo perfil existente o alta abierta.
+- deploy.yml: VITE_TURNSTILE_SITE_KEY desde la variable de GitHub TURNSTILE_SITE_KEY (sin valor hasta autorización).
+- Pruebas: 611/611 (nuevo tests/pr4-perfil-profesional.test.mjs, 10), typecheck, build, lint sin errores. Capturas de las 12 pantallas reales (390 px) presentadas a Rafa.
+- Merge de este repo = despliegue a GitHub Pages: NO autorizado.
 
 ## 2026-11-25 — Fase 1 independientes, portal (rama claude/fase1-independientes, PR borrador; backend ETNARA-Backend #284, migración 164)
 - Textos según el tipo de organización (features/practice/practiceText.ts, arrivalText.proximityText): en una práctica no hay «agencia» en la familia (inicio y lugar del servicio), en «Mi día» («Ir a Mi práctica»), en el detalle del turno ni en la llegada («queda registrado»; «No requiere revisión de otra persona» en la administración). Agencias y hogares sin cambios.

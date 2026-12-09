@@ -1,3 +1,4 @@
+import { BrandSplash } from "@/components/BrandSplash";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "./AuthProvider";
@@ -15,11 +16,7 @@ export function ProtectedRoute() {
   const location = useLocation();
 
   if (status === "loading") {
-    return (
-      <div className="min-h-dvh flex items-center justify-center">
-        <div className="h-8 w-8 rounded-full border-2 border-[var(--color-navy-800)] border-t-transparent animate-spin" aria-label={t("loading.session")} />
-      </div>
-    );
+    return <BrandSplash label={t("loading.session")} />;
   }
 
   if (status === "error") {

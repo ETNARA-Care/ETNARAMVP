@@ -1,9 +1,11 @@
+import { BrandSplash } from "@/components/BrandSplash";
 import { useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
 import { Button, Input, Card } from "@/components/ui";
 import { useAuth } from "@/auth/AuthProvider";
 import { resolveExperienceRoute } from "@/auth/roles";
+import { useZeroOrgDestination } from "@/features/professional/useZeroOrgDestination";
 import { loginErrorMessage } from "@/auth/errorMessages";
 import type { ApiError } from "@/api/client";
 import { LanguageSwitcher } from "@/features/i18n/LanguageSwitcher";
@@ -12,6 +14,7 @@ import { readPendingOpen } from "@/features/push/pendingOpen";
 
 export function LoginPage() {
   const { status, login, organizations, activeOrganization, roles, isPlatformAdmin } = useAuth();
+  const zeroOrg = useZeroOrgDestination();
   const navigate = useNavigate();
   const { t } = useTranslation("auth");
 
@@ -39,9 +42,11 @@ export function LoginPage() {
       navigate("/select-organization", { replace: true });
       return;
     }
+    // PR 4: cuenta sin organizaciones CON perfil profesional (o alta abierta) -> Perfil Profesional; si no, igual que antes.
+    if (zeroOrg && zeroOrg !== "pending") { navigate(zeroOrg, { replace: true }); return; }
     const route = resolveExperienceRoute(roles, isPlatformAdmin);
     if (route) navigate(route, { replace: true });
-  }, [status, organizations, activeOrganization, roles, isPlatformAdmin, navigate]);
+  }, [status, organizations, activeOrganization, roles, isPlatformAdmin, navigate, zeroOrg]);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -70,8 +75,9 @@ export function LoginPage() {
           backgroundSize: "auto, auto, 36px 36px, 36px 36px",
         }}
       />
+      {submitting && <BrandSplash label={t("login.signingIn")} />}
       <LanguageSwitcher className="absolute right-[max(1rem,env(safe-area-inset-right))] top-[max(1rem,env(safe-area-inset-top))]" />
-      <Card className="w-full max-w-[400px] flex flex-col gap-5 border border-white/60 shadow-[0_0_0_1px_rgba(185,205,179,.18),0_30px_80px_rgba(0,0,0,.45),0_0_110px_rgba(156,192,162,.16)]">
+      <Card className="etnara-card-in w-full max-w-[400px] flex flex-col gap-5 border border-white/60 shadow-[0_0_0_1px_rgba(185,205,179,.18),0_30px_80px_rgba(0,0,0,.45),0_0_110px_rgba(156,192,162,.16)]">
         <div className="text-center">
           <img src={`${import.meta.env.BASE_URL}etnara-mark.svg`} alt="" width={52} height={52} className="mx-auto mb-3 h-[52px] w-[52px] rounded-2xl shadow-[0_8px_22px_rgba(15,24,48,.25)]" />
           <h1 className="font-display text-[length:var(--text-h1)] leading-tight text-[var(--color-text-primary)]">{t("appName", { ns: "common" })}</h1>

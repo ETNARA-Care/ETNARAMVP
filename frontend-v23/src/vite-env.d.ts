@@ -9,6 +9,8 @@ interface ImportMetaEnv {
   readonly VITE_MAP_TILE_SIZE?: string;
   /** Provider logo asset we host (required by Mapbox's attribution terms). */
   readonly VITE_MAP_LOGO_URL?: string;
+  /** Clave PÚBLICA de Cloudflare Turnstile para el registro gratuito de cuidadores (no es un secreto). */
+  readonly VITE_TURNSTILE_SITE_KEY?: string;
 }
 
 interface ImportMeta {

@@ -26,10 +26,10 @@ export interface PortalTabButton {
 }
 
 const itemClass = (active: boolean) =>
-  `relative flex w-full flex-col items-center gap-1 pb-2 pt-2.5 text-[0.6875rem] ${active ? "font-medium text-[var(--color-navy-900)]" : "text-[var(--color-text-muted)]"}`;
+  `relative mx-auto flex w-full max-w-[5.25rem] flex-col items-center gap-1 rounded-[18px] pb-1.5 pt-2 text-[0.6875rem] transition-colors duration-200 ${active ? "bg-[var(--color-navy-900)]/[0.07] font-medium text-[var(--color-navy-900)]" : "text-[var(--color-text-muted)]"}`;
 
 function ActiveMark({ on }: { on: boolean }) {
-  return on ? <span data-active-mark className="absolute top-0 h-[3px] w-8 rounded-b-full bg-[var(--color-success-700)]" aria-hidden /> : null;
+  return on ? <span data-active-mark className="absolute top-[3px] h-[3px] w-5 rounded-full bg-[var(--color-success-700)]" aria-hidden /> : null;
 }
 
 const MAX_TABS = 5;
@@ -77,19 +77,21 @@ export function PortalBottomNav({ tabs: allTabs, button: ownButton, hideFrom, mo
         </div>
       </div>
     )}
+    {/* Menú flotante (8-dic): la franja exterior reserva el área segura de Safari y no intercepta toques. */}
+    <div className={`pointer-events-none fixed inset-x-0 bottom-0 z-[var(--z-nav)] px-3 pb-[env(safe-area-inset-bottom,0px)] ${hideFrom === "lg" ? "lg:hidden" : ""}`}>
     <nav
       aria-label={t("nav.main")}
       data-portal-nav
-      className={`fixed inset-x-0 bottom-0 z-[var(--z-nav)] border-t border-[var(--color-border)] bg-[var(--color-surface)]/95 pb-[env(safe-area-inset-bottom,0px)] backdrop-blur-md ${hideFrom === "lg" ? "lg:hidden" : ""}`}
+      className="pointer-events-auto mx-auto mb-2.5 w-full max-w-[32rem] rounded-[26px] border border-[var(--color-border)] bg-[var(--color-surface)]/92 p-1.5 shadow-[0_14px_38px_rgba(15,24,48,.20),0_2px_6px_rgba(15,24,48,.08)] backdrop-blur-xl"
     >
-      <ul className="mx-auto grid w-full max-w-[32rem]" style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}>
+      <ul className="grid w-full" style={{ gridTemplateColumns: `repeat(${count}, minmax(0, auto))` }}>
         {tabs.map((t) => (
           <li key={t.to} className="min-w-0">
             <NavLink to={t.to} end={t.end} className={({ isActive }) => itemClass(isActive)}>
               {({ isActive }) => (<>
                 <ActiveMark on={isActive} />
                 <t.icon size={21} strokeWidth={isActive ? 2 : 1.6} aria-hidden />
-                <span className="max-w-full truncate px-1">{t.label}</span>
+                <span className="max-w-full truncate px-0.5">{t.label}</span>
               </>)}
             </NavLink>
           </li>
@@ -99,11 +101,12 @@ export function PortalBottomNav({ tabs: allTabs, button: ownButton, hideFrom, mo
             <button type="button" onClick={button.onClick} aria-expanded={button.expanded} className={itemClass(button.active)}>
               <ActiveMark on={button.active} />
               <button.icon size={21} strokeWidth={button.active ? 2 : 1.6} aria-hidden />
-              <span className="max-w-full truncate px-1">{button.label}</span>
+              <span className="max-w-full truncate px-0.5">{button.label}</span>
             </button>
           </li>
         )}
       </ul>
     </nav>
+    </div>
   </>);
 }

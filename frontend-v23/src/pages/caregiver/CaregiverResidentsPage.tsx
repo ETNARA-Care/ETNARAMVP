@@ -1,10 +1,11 @@
+import { PageBanner } from "@/components/PageBanner";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "@/auth/AuthProvider";
 import { getToken } from "@/auth/token";
 import { useOrgFeature } from "@/auth/orgFeatures";
-import { Button, Card, EmptyState, ErrorState, Input, Modal, PageHeader, Select, Skeleton, Textarea, useToast } from "@/components/ui";
+import { Button, Card, EmptyState, ErrorState, Input, Modal, Select, Skeleton, Textarea, useToast } from "@/components/ui";
 import type { CareEventTypeCode } from "@/api/careEvents";
 import { isConnectivityError, useCareEventQueue } from "@/features/caregiver/careEventQueue";
 import { getResidentPhotoEligibility, uploadActivityPhoto } from "@/api/activityPhotos";
@@ -64,7 +65,7 @@ export function CaregiverResidentsPage() {
   const residents = current?.data ?? null;
   return (
     <div className="flex flex-col gap-5" data-testid="caregiver-residents">
-      <PageHeader title={t("assignments.mine.title")} description={t("assignments.mine.description")} />
+      <PageBanner title={t("assignments.mine.title")} description={t("assignments.mine.description")} />
       <GuideLink to={CAREGIVER_GUIDE_PATH} />
       {current?.error ? <ErrorState kind="server" onRetry={() => { setState(null); void load(); }} /> : residents === null ? <Skeleton className="h-32" /> : residents.length === 0 ? (
         punches ? (

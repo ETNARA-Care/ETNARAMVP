@@ -80,7 +80,7 @@ export function AgencyResidentsPage() {
   if (error) return <ErrorState kind="server" onRetry={() => void reload()} />;
   return (
     <div>
-      <PageHeader title="Residentes" description="Vista real de residentes, turnos de hoy y equipo asignado." actions={<Button icon={<Plus size={18} />} onClick={() => setCreating(true)}>Añadir residente</Button>} />
+      <PageHeader tone="brand" title="Residentes" description="Residentes, turnos de hoy y equipo asignado." actions={<Button icon={<Plus size={18} />} onClick={() => setCreating(true)}>Añadir residente</Button>} />
       {recipients.length === 0 ? <EmptyState title="No hay residentes registrados" /> : (
         <div className="flex flex-col gap-2">
           {recipients.map((recipient) => (

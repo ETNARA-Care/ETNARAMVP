@@ -31,7 +31,7 @@ function DashboardAction({ label, Icon, to, primary = false, onNavigate }: { lab
 
 const QUICK_ACTIONS = [
  { label: "Crear turno", Icon: CalendarPlus, to: "/agency/shifts?create=1", primary: true },
- { label: "Revisar Compliance", Icon: ShieldCheck, to: "/agency/compliance" },
+ { label: "Revisar cumplimiento", Icon: ShieldCheck, to: "/agency/compliance" },
  { label: "Personal", Icon: UserPlus, to: "/agency/workers" },
  { label: "Residentes", Icon: Users, to: "/agency/residents" },
  { label: "Incidentes", Icon: AlertTriangle, to: "/agency/incidents" },
