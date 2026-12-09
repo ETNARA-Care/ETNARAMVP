@@ -49,7 +49,7 @@ function HistoryDayRow({ shift, timeline, onOpen, photosOn }: {
     <button type="button" onClick={() => onOpen(shift.id)} className="text-left w-full">
       <Card className="flex flex-col gap-1 hover:bg-[var(--color-ivory-100)] transition-colors">
         <div className="flex items-center justify-between gap-3">
-          <p className="font-medium text-[var(--color-text-primary)] capitalize">{formatDate(shift.scheduledStart)}</p>
+          <p className="font-medium text-[var(--color-text-primary)] first-letter:uppercase">{formatDate(shift.scheduledStart)}</p>
           <span className="text-[var(--text-caption)] text-[var(--color-text-muted)] shrink-0">
             {new Date(shift.scheduledStart).toLocaleTimeString("es-PR", { hour: "numeric", minute: "2-digit" })} – {new Date(shift.scheduledEnd).toLocaleTimeString("es-PR", { hour: "numeric", minute: "2-digit" })}
           </span>
@@ -87,7 +87,7 @@ function HistoryDayDetail({ shift, timeline, onBack, organizationId, photosOn }:
       <div className="flex items-center gap-2">
         <IconButton icon={<ArrowLeft size={18} />} label="Volver al historial" onClick={onBack} />
         <div>
-          <p className="font-display text-[var(--text-h3)] capitalize">{formatDate(shift.scheduledStart)}</p>
+          <p className="font-display text-[var(--text-h3)] first-letter:uppercase">{formatDate(shift.scheduledStart)}</p>
           <p className="text-[var(--text-small)] text-[var(--color-text-secondary)]">
             {new Date(shift.scheduledStart).toLocaleTimeString("es-PR", { hour: "numeric", minute: "2-digit" })} – {new Date(shift.scheduledEnd).toLocaleTimeString("es-PR", { hour: "numeric", minute: "2-digit" })} · {caregiverName(shift)}
           </p>
@@ -211,7 +211,7 @@ export function FamilyHistoryPage() {
               const state = statusFor(shift);
               return <article key={shift.id} className="rounded-[22px] border border-[#102b57]/10 bg-white p-4 shadow-[0_8px_28px_rgba(16,43,87,.05)]">
                 <div className="flex items-start justify-between gap-3">
-                  <div><p className="font-medium capitalize text-[#173154]">{formatDate(shift.scheduledStart)}</p><p className="mt-1 text-sm text-[#667085]">{new Date(shift.scheduledStart).toLocaleTimeString("es-PR", { hour: "numeric", minute: "2-digit" })} – {new Date(shift.scheduledEnd).toLocaleTimeString("es-PR", { hour: "numeric", minute: "2-digit" })}</p></div>
+                  <div><p className="font-medium first-letter:uppercase text-[#173154]">{formatDate(shift.scheduledStart)}</p><p className="mt-1 text-sm text-[#667085]">{new Date(shift.scheduledStart).toLocaleTimeString("es-PR", { hour: "numeric", minute: "2-digit" })} – {new Date(shift.scheduledEnd).toLocaleTimeString("es-PR", { hour: "numeric", minute: "2-digit" })}</p></div>
                   <Badge tone={state.tone}>{state.label}</Badge>
                 </div>
                 <div className="mt-4 flex items-center gap-3 rounded-2xl bg-[#f8f5ee] p-3">

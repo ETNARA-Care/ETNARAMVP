@@ -26,7 +26,7 @@
     },
     "server": {
       "title": "Server error",
-      "description": "Something went wrong on our side. We're aware of it -- please try again shortly."
+      "description": "Something went wrong on our side. We're aware of it; please try again shortly."
     },
     "permission": {
       "title": "Access not allowed",

@@ -1,3 +1,4 @@
+import { PageBanner } from "@/components/PageBanner";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { CalendarDays, ChevronRight, Clock3, FileText, ShieldCheck } from "lucide-react";
@@ -104,11 +105,7 @@ export function CaregiverShiftsPage() {
   );
 
   return <div className="flex flex-col gap-7">
-    <header>
-      <p className="text-sm font-semibold uppercase tracking-[0.12em] text-[var(--color-text-muted)]">Agenda</p>
-      <h1 className="mt-1 font-[var(--font-display)] text-3xl text-[var(--color-navy-900)]">Turnos</h1>
-      <p className="mt-1 text-sm text-[var(--color-text-secondary)]">Tus asignaciones y oportunidades de cobertura.</p>
-    </header>
+    <PageBanner eyebrow="Agenda" title="Turnos" description="Tus asignaciones y oportunidades de cobertura." />
 
     {shiftReports && <Link to="/caregiver/shift-reports" className="block" data-testid="my-reports-link">
       <Card className="flex min-h-11 items-center justify-between gap-3">

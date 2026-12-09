@@ -1,10 +1,11 @@
+import { PageBanner } from "@/components/PageBanner";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "@/auth/AuthProvider";
 import { getToken } from "@/auth/token";
 import { useOrgFeature } from "@/auth/orgFeatures";
-import { Badge, Button, Card, EmptyState, ErrorState, Input, PageHeader, Select, Skeleton, Textarea, useToast } from "@/components/ui";
+import { Badge, Button, Card, EmptyState, ErrorState, Input, Select, Skeleton, Textarea, useToast } from "@/components/ui";
 import { attendanceApi, attendanceErrorMessage, type MyAttendance, type Punch, type PunchInput, type PunchType } from "@/api/residentialAttendance";
 import { availablePunchTypes, qrFromLink } from "@/features/residential/attendance";
 import { addItem, classifyQueueError, mine, readAll, updateItem, withFlushLock, withQueueLock, MAX_PENDING, QUEUE_KEY_V2, type QueueItem, type QueueStorage } from "@/features/residential/attendanceQueue";
@@ -193,7 +194,7 @@ export function CaregiverPunchPage() {
   if (!residential || !enabled) return <Navigate to="/caregiver/today" replace />;
   return (
     <div className="flex flex-col gap-5" data-testid="caregiver-punch">
-      <PageHeader title={t("attendance.punch.title")} description={t("attendance.punch.description")} />
+      <PageBanner title={t("attendance.punch.title")} description={t("attendance.punch.description")} />
       {myQueue.length > 0 && <Card className="border-[var(--color-warning-700)]/40 bg-[var(--color-warning-100)] text-[var(--text-small)]" data-testid="punch-queue">
         <p className="font-medium">{t("attendance.punch.queueTitle", { count: myQueue.length })}</p>
         <p>{t("attendance.punch.queueDetail")}</p>
