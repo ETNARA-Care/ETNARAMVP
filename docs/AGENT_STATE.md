@@ -1,5 +1,9 @@
 # ETNARA Frontend Agent State
 
+## 2026-12-09 — PR 4 (#324, merge b23bb2e) y PR 5 Wallet (#329, merge 6d0538a) publicados en GitHub Pages; backend 196 y N0 197 desplegados
+- Ventana controlada autorizada por Rafa. Pages: CI y despliegue PASS en ambos. PR 4 integró main (solo RootRedirect: BrandSplash + espera del destino sin organización); #329 apuntado a main tras cerrar el espejo #335. 629 pruebas.
+- Backend: 196 (#320) y N0 197 (#332) en producción; /me devuelve `products`; organizaciones sin cambios (Care sí, Network no). Interruptores apagados; N1 no comenzado.
+
 ## 2026-12-08 — ETNARA Network · N0 (backend 197) listo para revisión
 - Fase 1 consolidada por Rafa (18:14). Solo N0 autorizado: independencia de permisos Care/Network, backend ETNARA-Backend #332 (borrador, migración 197; N1 usará la 198). Sin cambios de frontend en N0.
 - Para N3 (portal): GET /me devuelve `products` ("CARE"/"NETWORK") por organización; una organización sin Care responde 403 PRODUCT_NOT_AVAILABLE en rutas de Care. Personal y familia no ven organizaciones sin Care.
