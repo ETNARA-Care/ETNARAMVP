@@ -164,3 +164,45 @@
    se desplazan --demo-banner-offset, que es 0 si la franja no existe (sin cambios para nadie) y su altura si existe. */
 :root { --demo-banner-h: 2.25rem; --demo-banner-offset: 0px; }
 html:has([data-demo-banner]) { --demo-banner-offset: var(--demo-banner-h); }
+
+/* Apertura de marca, entrada del inicio de sesión y menú flotante (8-dic) */
+@keyframes etnara-mark-in{0%{opacity:0;transform:scale(.72)}60%{opacity:1;transform:scale(1.04)}100%{opacity:1;transform:scale(1)}}
+@keyframes etnara-fade-up{0%{opacity:0;transform:translateY(14px)}100%{opacity:1;transform:none}}
+@keyframes etnara-card-in{0%{opacity:0;transform:translateY(28px) scale(.985)}100%{opacity:1;transform:none}}
+@keyframes etnara-halo{0%,100%{box-shadow:0 0 0 0 rgba(156,192,162,.38),0 14px 40px rgba(0,0,0,.4)}50%{box-shadow:0 0 0 16px rgba(156,192,162,0),0 14px 40px rgba(0,0,0,.4)}}
+@keyframes etnara-orbit{to{transform:rotate(360deg)}}
+.etnara-splash{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background-color:#0E1730;background-image:radial-gradient(640px 420px at 50% 34%,rgba(156,192,162,.22),transparent 65%),linear-gradient(rgba(185,205,179,.08) 1px,transparent 1px),linear-gradient(90deg,rgba(185,205,179,.08) 1px,transparent 1px);background-size:auto,36px 36px,36px 36px;color:#F7F4EC}
+.etnara-splash-mark{position:relative;width:84px;height:84px;display:grid;place-items:center}
+.etnara-splash-mark img{width:72px;height:72px;border-radius:22px;animation:etnara-mark-in .7s cubic-bezier(.2,.8,.2,1) both,etnara-halo 2.2s ease-in-out .7s infinite}
+.etnara-splash-mark.is-busy::after{content:"";position:absolute;inset:-9px;border-radius:50%;border:2px solid rgba(185,205,179,.18);border-top-color:#B9CDB3;animation:etnara-orbit .9s linear infinite}
+.etnara-splash-name{font-family:var(--font-display,"Fraunces",serif);font-size:28px;letter-spacing:-.01em;animation:etnara-fade-up .6s ease-out .25s both}
+.etnara-splash-label{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:12px;letter-spacing:.08em;color:rgba(247,244,236,.7);animation:etnara-fade-up .6s ease-out .4s both}
+.etnara-card-in{animation:etnara-card-in .55s cubic-bezier(.2,.8,.2,1) both}
+@media (prefers-reduced-motion:reduce){.etnara-splash-mark img,.etnara-splash-mark.is-busy::after,.etnara-splash-name,.etnara-splash-label,.etnara-card-in{animation:none}}
+
+/* 8-dic: «Mi día» del cuidador — franja de saludo sobre el azul de la marca y entrada escalonada. */
+.etnara-home-hero{background-color:var(--color-navy-950);background-image:radial-gradient(440px 280px at 92% 62%,rgba(156,192,162,.24),transparent 70%),linear-gradient(rgba(185,205,179,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(185,205,179,.07) 1px,transparent 1px);background-size:auto,36px 36px,36px 36px;border-radius:0 0 32px 32px}
+header[data-home-dark] [aria-haspopup="menu"]>:first-child{box-shadow:0 0 0 1.5px rgba(255,255,255,.38)}
+@keyframes etnara-rise{0%{opacity:0;transform:translateY(34px)}100%{opacity:1;transform:none}}
+.etnara-stagger>*{animation:etnara-rise .7s cubic-bezier(.2,.8,.2,1) both}
+.etnara-stagger>:nth-child(1){animation-name:none}
+.etnara-stagger>:nth-child(2){animation-delay:.12s}
+.etnara-stagger>:nth-child(3){animation-delay:.26s}
+.etnara-stagger>:nth-child(4){animation-delay:.40s}
+.etnara-stagger>:nth-child(n+5){animation-delay:.52s}
+.etnara-home-hero>*{animation:etnara-fade-up .6s ease-out both}
+.etnara-home-hero>:nth-child(2){animation-delay:.08s}
+.etnara-home-hero>:nth-child(3){animation-delay:.18s}
+@media (prefers-reduced-motion:reduce){.etnara-stagger>*,.etnara-home-hero>*{animation:none}}
+/* Portal familiar: selector de familiar sobre la franja y saludo pegado a él cuando existe. */
+.etnara-dark-strip:not(:empty)~* .etnara-home-hero{margin-top:0}
+.etnara-dark-strip [aria-pressed="true"]{background:#B9CDB3;border-color:#B9CDB3;color:#0F1830}
+/* Portal administrativo: resumen del día como tarjeta sobre el azul de la marca. */
+.etnara-hero-card{background-color:var(--color-navy-950);background-image:radial-gradient(520px 300px at 92% 30%,rgba(156,192,162,.24),transparent 70%),linear-gradient(rgba(185,205,179,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(185,205,179,.07) 1px,transparent 1px);background-size:auto,36px 36px,36px 36px;border-radius:28px}
+header[data-home-dark] button:has(>svg.lucide-bell){color:#fff}
+.etnara-page-banner{border-radius:24px;animation:etnara-fade-up .45s ease-out both}
+@media (prefers-reduced-motion:reduce){.etnara-page-banner{animation:none}}
+/* Botón principal dentro del encabezado azul: claro, para que se distinga del fondo. */
+.etnara-banner-actions button{background:#F7F4EC;color:var(--color-navy-950);border-color:transparent}
+.etnara-banner-actions button:hover{background:#fff}
+.etnara-banner-actions button:disabled{opacity:.55}

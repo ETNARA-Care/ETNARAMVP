@@ -10,6 +10,9 @@ import { PhotoReceiptCard } from "@/features/activityPhotos/PhotoReceiptCard";
 import { usePhotoReceipt } from "@/features/activityPhotos/usePhotoReceipt";
 import { ChevronRight, Clock3, MessageCircle, ShieldCheck } from "lucide-react";
 import { Avatar, ErrorState, Skeleton } from "@/components/ui";
+import { HomeHero } from "@/components/HomeHero";
+
+const HERO_BLEED = "-mx-4 -mt-5 md:-mx-6 md:-mt-7 md:px-7";
 import { useAuth } from "@/auth/AuthProvider";
 import { isIndependentOrganization } from "@/features/practice/modality";
 import { familyPendingCaregiverText, familyWriteText } from "@/features/practice/practiceText";
@@ -97,20 +100,16 @@ export function FamilyTodayPage() {
   const caregiver = shift?.caregiver;
   const status = shiftStatus(shift);
 
-  if (shifts === null) return <div className="space-y-3"><Skeleton className="h-24" /><Skeleton className="h-40" /><Skeleton className="h-40" /></div>;
-  if (error) return <ErrorState kind="server" onRetry={() => void load()} />;
+  if (shifts === null) return <div className="flex flex-col gap-5"><HomeHero bleed={HERO_BLEED} eyebrow="Tu espacio de cuidado" title={<span className="block h-10 w-40 rounded-lg bg-white/10" />} /><Skeleton className="h-40 bg-white!" /><Skeleton className="h-40" /></div>;
+  if (error) return <div className="flex flex-col gap-5"><HomeHero bleed={HERO_BLEED} eyebrow="Tu espacio de cuidado" title="ETNARA Care" /><div className="rounded-[24px] bg-white p-4 shadow-sm"><ErrorState kind="server" onRetry={() => void load()} /></div></div>;
 
   return (
-    <div className="space-y-5">
-      <section>
-        <p className="text-sm font-medium text-[#66845f]">Tu espacio de cuidado</p>
-        <h1 className="mt-1 font-display text-[2rem] leading-tight text-[#102b57]">{caredFor}</h1>
-        <p className="mt-1 text-sm text-[#667085]">
-          {lastEntry ? `Última actualización: ${lastEntry.title.toLowerCase()} a las ${time(lastEntry.occurredAt)}` : "Te mantendremos al día con su cuidado."}
-        </p>
-      </section>
+    <div className="etnara-stagger flex flex-col gap-5">
+      <HomeHero bleed={HERO_BLEED} eyebrow="Tu espacio de cuidado" title={caredFor}>
+        {lastEntry ? `Última actualización: ${lastEntry.title.toLowerCase()} a las ${time(lastEntry.occurredAt)}` : "Te mantendremos al día con su cuidado."}
+      </HomeHero>
 
-      <section className="overflow-hidden rounded-[24px] bg-[#102b57] p-5 text-white shadow-sm">
+      <section className="overflow-hidden rounded-[24px] bg-[#102b57] p-5 text-white shadow-[0_18px_44px_rgba(15,24,48,.22)] ring-1 ring-white/20">
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[.16em] text-[#b8c9ad]">Hoy</p>
