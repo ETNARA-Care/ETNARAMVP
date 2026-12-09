@@ -1,5 +1,7 @@
 # ETNARA Frontend Agent State
 
+## 2026-12-08 — Seguridad · react-router 7.18.7 (rama claude/seguridad-dependencias-react-router, PR borrador)
+- npm audit (producción): react-router/react-router-dom <=7.18.4 con 6 avisos (alta). Subida dentro de v7 a 7.18.7: 0 vulnerabilidades. Suite 601/601, typecheck y build OK. NO autorizado: merge.
 ## 2026-12-08 — PR 5 consolidado (#329 principal; autorizado por Rafa)
 - Base cambiada al PR 4 (sin reescribir historia: commits encima). Pantallas de organización separadas a un PR 5b en borrador (sin autorización de implementación): AgencyWalletPages, /agency/credenciales, CARTERA_VERIFICACION, enlace en la ficha, avisos dirigidos a la organización.
 - Incorporado de #330: el consentimiento se desmarca al cambiar organización o alcance; mensajes para cierre pendiente y almacenamiento no disponible; prueba de que la parte de la cuidadora solo usa /me/wallet.
