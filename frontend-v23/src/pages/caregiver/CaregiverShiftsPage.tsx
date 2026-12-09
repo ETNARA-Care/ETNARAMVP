@@ -89,17 +89,17 @@ export function CaregiverShiftsPage() {
 
   const shiftCard = (shift: Shift) => (
     <Link key={shift.id} to={`/caregiver/shifts/${shift.id}`} className="block">
-      <Card className="flex items-center gap-4 border-[var(--color-border)] bg-white p-4 transition-shadow hover:shadow-[var(--shadow-card)]">
+      <Card className="flex items-center gap-3 border-[var(--color-border)] bg-white p-4! transition-shadow hover:shadow-[var(--shadow-card)]">
         <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[var(--color-ivory-100)] text-[var(--color-navy-900)]"><CalendarDays size={20}/></span>
         <div className="min-w-0 flex-1">
-          <p className="truncate font-semibold text-[var(--color-navy-900)]">{shiftRecipientName(shift, recipientById[shift.care_recipient_id ?? ""])}</p>
+          <p className="line-clamp-2 font-semibold leading-snug text-[var(--color-navy-900)]">{shiftRecipientName(shift, recipientById[shift.care_recipient_id ?? ""])}</p>
           <p className="mt-0.5 text-sm text-[var(--color-text-secondary)]">{formatWindow(shift)}</p>
-          <OfflineReadyMark shiftId={shift.id} compact />
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            {isOverdueUnstarted(shift) ? <Badge tone="neutral">Sin registro</Badge> : shift.assignment_response_status === "pending" ? <Badge tone="warning">Responder</Badge> : <StatusBadge status={shift.status}/>}
+            <OfflineReadyMark shiftId={shift.id} compact />
+          </div>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-          {isOverdueUnstarted(shift) ? <Badge tone="neutral">Sin registro</Badge> : shift.assignment_response_status === "pending" ? <Badge tone="warning">Responder</Badge> : <StatusBadge status={shift.status}/>}
-          <ChevronRight size={18} className="text-[var(--color-text-muted)]"/>
-        </div>
+        <ChevronRight size={18} className="shrink-0 text-[var(--color-text-muted)]"/>
       </Card>
     </Link>
   );
