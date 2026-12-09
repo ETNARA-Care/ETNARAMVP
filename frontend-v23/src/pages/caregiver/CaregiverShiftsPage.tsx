@@ -94,7 +94,7 @@ export function CaregiverShiftsPage() {
         <div className="min-w-0 flex-1">
           <p className="line-clamp-2 font-semibold leading-snug text-[var(--color-navy-900)]">{shiftRecipientName(shift, recipientById[shift.care_recipient_id ?? ""])}</p>
           <p className="mt-0.5 text-sm text-[var(--color-text-secondary)]">{formatWindow(shift)}</p>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
+          <div className="mt-2 flex flex-wrap items-center gap-2 [&_[data-ui=badge]]:px-2 [&_[data-ui=badge]]:py-0.5 [&_[data-ui=badge]]:text-[0.6875rem] [&_[data-ui=badge]]:tracking-[0.06em]">
             {isOverdueUnstarted(shift) ? <Badge tone="neutral">Sin registro</Badge> : shift.assignment_response_status === "pending" ? <Badge tone="warning">Responder</Badge> : <StatusBadge status={shift.status}/>}
             <OfflineReadyMark shiftId={shift.id} compact />
           </div>
