@@ -5,6 +5,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Button, Input, Card } from "@/components/ui";
 import { useAuth } from "@/auth/AuthProvider";
 import { resolveExperienceRoute } from "@/auth/roles";
+import { useZeroOrgDestination } from "@/features/professional/useZeroOrgDestination";
 import { loginErrorMessage } from "@/auth/errorMessages";
 import type { ApiError } from "@/api/client";
 import { LanguageSwitcher } from "@/features/i18n/LanguageSwitcher";
@@ -13,6 +14,7 @@ import { readPendingOpen } from "@/features/push/pendingOpen";
 
 export function LoginPage() {
   const { status, login, organizations, activeOrganization, roles, isPlatformAdmin } = useAuth();
+  const zeroOrg = useZeroOrgDestination();
   const navigate = useNavigate();
   const { t } = useTranslation("auth");
 
@@ -40,9 +42,11 @@ export function LoginPage() {
       navigate("/select-organization", { replace: true });
       return;
     }
+    // PR 4: cuenta sin organizaciones CON perfil profesional (o alta abierta) -> Perfil Profesional; si no, igual que antes.
+    if (zeroOrg && zeroOrg !== "pending") { navigate(zeroOrg, { replace: true }); return; }
     const route = resolveExperienceRoute(roles, isPlatformAdmin);
     if (route) navigate(route, { replace: true });
-  }, [status, organizations, activeOrganization, roles, isPlatformAdmin, navigate]);
+  }, [status, organizations, activeOrganization, roles, isPlatformAdmin, navigate, zeroOrg]);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();

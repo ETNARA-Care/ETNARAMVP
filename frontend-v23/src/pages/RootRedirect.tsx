@@ -2,6 +2,7 @@ import { BrandSplash } from "@/components/BrandSplash";
 import { Navigate } from "react-router-dom";
 import { useAuth } from "@/auth/AuthProvider";
 import { resolveExperienceRoute } from "@/auth/roles";
+import { useZeroOrgDestination } from "@/features/professional/useZeroOrgDestination";
 
 /**
  * "/" ya no es la landing de desarrollo -- con auth real, la raíz decide
@@ -14,8 +15,9 @@ import { resolveExperienceRoute } from "@/auth/roles";
  */
 export function RootRedirect() {
   const { status, organizations, activeOrganization, roles, isPlatformAdmin } = useAuth();
+  const zeroOrg = useZeroOrgDestination();
 
-  if (status === "loading") {
+  if (status === "loading" || zeroOrg === "pending") {
     return <BrandSplash label="Cargando sesión" />;
   }
 
@@ -26,6 +28,9 @@ export function RootRedirect() {
   if (!isPlatformAdmin && organizations.length > 1 && !activeOrganization) {
     return <Navigate to="/select-organization" replace />;
   }
+
+  // PR 4: cuenta sin organizaciones CON perfil profesional (o alta abierta) → Perfil Profesional. Si no, igual que antes.
+  if (zeroOrg) return <Navigate to={zeroOrg} replace />;
 
   const route = resolveExperienceRoute(roles, isPlatformAdmin);
   return <Navigate to={route ?? "/login"} replace />;
