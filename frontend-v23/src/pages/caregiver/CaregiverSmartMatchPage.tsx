@@ -1,3 +1,4 @@
+import { PageBanner } from "@/components/PageBanner";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BriefcaseBusiness, CalendarDays, MapPin, ShieldCheck } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
@@ -93,9 +94,8 @@ export function CaregiverSmartMatchPage() {
 
   return <div className="space-y-4">
     <div>
-      <h1 className="text-2xl font-semibold">Oportunidades</h1>
-      <p className="mt-1 text-sm text-[var(--color-text-secondary)]">Servicios de {activeOrganization?.name ?? "tu agencia"}.</p>
-      <p className="mt-1 flex items-center gap-1.5 text-xs text-[var(--color-text-muted)]"><ShieldCheck size={14} aria-hidden /> Sin datos de pacientes ni direcciones exactas.</p>
+      <PageBanner eyebrow="SmartMatch" title="Oportunidades" description={<>Servicios de {activeOrganization?.name ?? "tu agencia"}.</>} />
+      <p className="mt-3 flex items-center gap-1.5 text-xs text-[var(--color-text-muted)]"><ShieldCheck size={14} aria-hidden /> Sin datos de pacientes ni direcciones exactas.</p>
     </div>
 
     <Tabs items={[{ id: "available", label: "Disponibles" }, { id: "mine", label: `Mis solicitudes${mine.length ? ` (${mine.length})` : ""}` }]}

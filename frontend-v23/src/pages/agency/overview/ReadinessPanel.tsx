@@ -48,7 +48,7 @@ export function ReadinessPanel({ rows, places, error, credentialAlerts, resident
  {rows === null && !error ? <Skeleton className="h-40 w-40 rounded-full opacity-20" /> : (
  <ReadinessRing value={score} caption={total ? `${complete} de ${total} expedientes completos` : places.length === 0 ? "Sin establecimientos" : "Sin residentes en establecimientos"} size={118} />
  )}
- {error && <p className="text-center text-sm text-white/75">No se pudieron leer los expedientes. Ábrelos desde Compliance.</p>}
+ {error && <p className="text-center text-sm text-white/75">No se pudieron leer los expedientes. Ábrelos desde Cumplimiento.</p>}
  <span className="col-start-2 inline-flex w-fit items-center gap-1.5 rounded-full bg-white/[0.08] px-2.5 py-1 text-[11px] text-white/85 sm:text-xs">
  <Building2 size={14} aria-hidden />{places.length === 1 ? "1 establecimiento activo" : `${places.length} establecimientos activos`}
  </span>

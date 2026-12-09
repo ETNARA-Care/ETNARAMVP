@@ -58,6 +58,8 @@ jobs:
           VITE_MAP_TILE_ATTRIBUTION: ${{ vars.MAP_TILE_ATTRIBUTION }}
           VITE_MAP_TILE_SIZE: ${{ vars.MAP_TILE_SIZE }}
           VITE_MAP_LOGO_URL: ${{ vars.MAP_LOGO_URL }}
+          # Registro gratuito de cuidadores: clave pública de Turnstile (vacía = registro no disponible en la interfaz).
+          VITE_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
         run: npm run build
 
       - name: Add SPA fallback

@@ -19,6 +19,9 @@ import { familyRecipientName, pickRecipient, useFamilyRecipient } from "@/featur
 import { activityText, roleText } from "@/features/residential/familyActivity";
 import { FAMILY_GUIDE_PATH, isResidentialOrganization } from "@/features/residential/modality";
 import { GuideLink } from "@/features/residential/GuideLink";
+import { HomeHero } from "@/components/HomeHero";
+
+const HERO_BLEED = "-mx-4 -mt-5 md:-mx-6 md:-mt-7 md:px-7";
 
 /**
  * 177 (hogares F5, D5): portal familiar de un hogar. Transparencia solo sobre su familiar:
@@ -91,18 +94,15 @@ export function ResidentialFamilyHome() {
   const { activeOrganization } = useAuth();
   const photosOn = hasOrgFeature(activeOrganization?.features, "ACTIVITY_PHOTOS");
   const photoReceipt = usePhotoReceipt(state?.recipient?.organizationId, state?.recipient?.recipientId, photosOn);
-  if (error) return <ErrorState kind="server" onRetry={() => void load()} />;
-  if (!state) return <div className="space-y-3"><Skeleton className="h-24" /><Skeleton className="h-40" /></div>;
-  if (!state.recipient) return <EmptyState title={t("family.noRecipientTitle")} description={t("family.noRecipientDetail")} />;
+  if (error) return <div className="flex flex-col gap-5"><HomeHero bleed={HERO_BLEED} eyebrow={t("family.eyebrow")} title="ETNARA Care" /><div className="rounded-[22px] bg-white p-4 shadow-sm"><ErrorState kind="server" onRetry={() => void load()} /></div></div>;
+  if (!state) return <div className="flex flex-col gap-5"><HomeHero bleed={HERO_BLEED} eyebrow={t("family.eyebrow")} title={<span className="block h-10 w-40 rounded-lg bg-white/10" />} /><Skeleton className="h-28 bg-white!" /><Skeleton className="h-40" /></div>;
+  if (!state.recipient) return <div className="flex flex-col gap-5"><HomeHero bleed={HERO_BLEED} eyebrow={t("family.eyebrow")} title="ETNARA Care" /><div className="rounded-[22px] bg-white p-4 shadow-sm"><EmptyState title={t("family.noRecipientTitle")} description={t("family.noRecipientDetail")} /></div></div>;
   const r = state.recipient;
   const today = state.items.filter((i) => isToday(i.occurredAt));
   return (
-    <div className="space-y-5" data-testid="residential-family-home">
-      <section>
-        <p className="text-sm font-medium text-[#486d48]">{t("family.eyebrow")}</p>
-        <h1 className="mt-1 font-display text-[2rem] leading-tight text-[#102b57]">{familyRecipientName(r)}</h1>
-      </section>
-      <section className="rounded-[22px] bg-[#102b57] p-5 text-white shadow-sm" data-testid="residential-family-residence">
+    <div className="etnara-stagger flex flex-col gap-5" data-testid="residential-family-home">
+      <HomeHero bleed={HERO_BLEED} eyebrow={t("family.eyebrow")} title={familyRecipientName(r)} />
+      <section className="rounded-[22px] bg-[#102b57] p-5 text-white shadow-[0_18px_44px_rgba(15,24,48,.22)] ring-1 ring-white/20" data-testid="residential-family-residence">
         <div className="flex items-center gap-3">
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/12 text-[#b8c9ad]"><BedDouble size={20} aria-hidden /></span>
           <div className="min-w-0">

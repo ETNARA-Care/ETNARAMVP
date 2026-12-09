@@ -10,6 +10,18 @@
 - Decisión 8-dic (17:44): Network con o sin Care (care_enabled/network_enabled por organización, puerta de productos cerrada por defecto, modo solo Network). Nuevo N0 antes de N1; 5 PR; ~11 jornadas. Impacto presentado; pendiente de aprobación.
 - Fase 2 (solo documentada): ETNARA Plus, suscripciones integradas, pagos o nómina externos, prevención de impagos, evaluación legal y financiera. No implementar.
 - Bloqueantes de activación: consulta legal (Ley 417-1947), consentimiento para solicitudes, y textos de ETNARA Network publicados; registro de cuidadoras encendido; respaldo cifrado previo; pruebas de seguridad; al menos una organización verificada.
+### WALLET-PR5-FE — PR 5: Wallet de credenciales (cuidadora y organización)
+- Status: PR en borrador (8-dic-2026), todo apagado. Backend 191–193 en producción con CAREGIVER_WALLET, CAREGIVER_WALLET_JOB, CAREGIVER_WALLET_VERIFICATION y CARTERA_VERIFICACION apagados.
+- Para fusionar: PR 4 (#324) y backend #320 (consentUrl) fusionados antes.
+- Para activar: consentimiento de compartir aprobado y publicado, antivirus (sin contratar), respaldo cifrado previo, al menos una persona autorizada por organización.
+- Siguiente prioridad tras el PR 5: Turnos Disponibles.
+
+### PERFIL-PRO-FOTO-FE — Fotografía de perfil opcional (mejora futura, NO priorizada)
+- Documentada por pedido de Rafa (8-dic-2026); detalle de alcance y seguridad en ETNARA-Backend docs/ETNARA_BACKLOG.md (PERFIL-PRO-FOTO). No implementar hasta su aprobación.
+
+### PERFIL-PRO-194-FE — PR 4: registro público y portal del Perfil Profesional
+- Status: PR en borrador (7-dic-2026), todo apagado. Backend: ETNARA-Backend migración 194. Merge = despliegue a GitHub Pages: requiere autorización de Rafa.
+- Activación pendiente de: textos legales publicados, Turnstile (variable TURNSTILE_SITE_KEY), interruptores CAREGIVER_PROFILE_SIGNUP / CAREGIVER_PROFILE_EXISTING.
 
 ### PHOTO-V2-FE — Fotos v2: V3 familia, V4 agencia, V5 cuidadora
 - Branch claude/activity-photos-v2-frontend → draft PR #261. Needs backend 141–144 (#248, #249, #250 + local 144). Local commits for D1/D2 not yet pushed (needs Rafa's authorization). Not authorized: merge, deploy, turn on ACTIVITY_PHOTOS.

@@ -8,7 +8,7 @@ import { PortalBottomNav } from "@/layouts/PortalBottomNav";
 const isActivePath = (pathname: string, item: AdminNavItem) =>
  item.end ? pathname === item.to || pathname === `${item.to}/` : pathname === item.to || pathname.startsWith(`${item.to}/`);
 
-/** Barra inferior (Inicio, Compliance, Turnos, Residentes, Más) + hoja con todas las secciones. */
+/** Barra inferior (Inicio, Cumplimiento, Turnos, Residentes, Más) + hoja con todas las secciones. */
 export function AdminMobileNav({ tabs, groups, platformLink }: { tabs: AdminNavItem[]; groups: AdminNavGroup[]; platformLink: ReactNode }) {
  const [sheet, setSheet] = useState(false);
  const { pathname } = useLocation();

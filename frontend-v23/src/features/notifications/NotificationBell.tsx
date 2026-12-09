@@ -28,6 +28,16 @@ export function NotificationBell({ onDark = false }: { onDark?: boolean } = {}) 
     if (type === "PLATFORM_AGENCY_NO_ACTIVE_ADMIN") { navigate("/platform/organizations"); return; }
     if (type === "AGENCY_NO_ACTIVE_ADMIN") return;
 
+    // PR 5 · Wallet. La cuidadora abre su cartera (nunca un documento); la organización, su sección de credenciales.
+    if (type === "WALLET_CREDENTIAL_EXPIRING" || type === "WALLET_CREDENTIAL_EXPIRED") {
+      navigate(entityType === "caregiver_wallet_credential" && entityId ? `/profesional/cartera/credencial/${entityId}` : "/profesional/cartera");
+      return;
+    }
+    if (type === "WALLET_VERIFICATION_APPROVED" || type === "WALLET_VERIFICATION_REJECTED" || type === "WALLET_VERIFICATION_ANNULLED") {
+      navigate("/profesional/cartera/avisos");
+      return;
+    }
+
     // Backend 155: a newly published opportunity opens the caregiver's «Disponibles».
     if (type === "SMARTMATCH_OPPORTUNITY_PUBLISHED") { navigate("/caregiver/smartmatch"); return; }
     // SmartMatch: open the exact application (agency review) or the caregiver's own list.

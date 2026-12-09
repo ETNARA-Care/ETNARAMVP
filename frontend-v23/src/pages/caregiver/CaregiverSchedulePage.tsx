@@ -1,10 +1,11 @@
+import { PageBanner } from "@/components/PageBanner";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { useAuth } from "@/auth/AuthProvider";
 import { getToken } from "@/auth/token";
-import { Badge, Button, Card, ErrorState, PageHeader, Skeleton } from "@/components/ui";
+import { Badge, Button, Card, ErrorState, Skeleton } from "@/components/ui";
 import { scheduleApi, type MyScheduleWeek } from "@/api/residentialSchedule";
 import { createLatestRequest, scopedTo, type OrganizationScoped } from "@/features/residential/latestRequest";
 import { addDays, formatHours, mondayOf, puertoRicoDate, timeOf } from "@/features/residential/schedule";
@@ -66,11 +67,13 @@ export function CaregiverSchedulePage() {
   const week = current?.data ?? null;
   const thisWeek = mondayOf(puertoRicoDate());
   const shiftsById = new Map((week?.shifts ?? []).map((s) => [s.shiftId, s]));
-  const range = `${formatDay(weekStart, lang)} – ${formatDay(addDays(weekStart, 6), lang)}`;
+  // Solo la primera letra en mayúscula: «Lunes, 7 de diciembre» (no «7 De Diciembre»).
+  const cap = (text: string) => text.replace(/^./, (c) => c.toUpperCase());
+  const range = `${cap(formatDay(weekStart, lang))} – ${cap(formatDay(addDays(weekStart, 6), lang))}`;
 
   return (
     <div className="flex flex-col gap-4" data-testid="my-schedule">
-      <PageHeader title={t("mySchedule.title")} description={t("mySchedule.description")} />
+      <PageBanner title={t("mySchedule.title")} description={t("mySchedule.description")} />
       <div className="flex items-center justify-between gap-2" role="group" aria-label={t("mySchedule.weekNav")}>
         <Button variant="secondary" size="sm" icon={<ChevronLeft size={18} />} onClick={() => setWeekStart(addDays(weekStart, -7))} aria-label={t("mySchedule.prev")}>
           <span className="sr-only sm:not-sr-only">{t("mySchedule.prev")}</span>
@@ -80,7 +83,7 @@ export function CaregiverSchedulePage() {
           <span className="sr-only sm:not-sr-only">{t("mySchedule.next")}</span>
         </Button>
       </div>
-      <p className="text-center text-[var(--text-small)] capitalize text-[var(--color-text-secondary)]" data-testid="my-schedule-range">{range}</p>
+      <p className="text-center text-[var(--text-small)] text-[var(--color-text-secondary)]" data-testid="my-schedule-range">{range}</p>
 
       {current?.error ? <ErrorState kind="server" onRetry={() => { setState(null); void load(); }} />
         : !week ? <Skeleton className="h-64" /> : (
@@ -99,7 +102,7 @@ export function CaregiverSchedulePage() {
                 <li key={day.date}>
                   <Card className="flex flex-col gap-2" data-testid="my-schedule-day">
                     <div className="flex items-baseline justify-between gap-2">
-                      <p className="font-medium capitalize text-[var(--color-text-primary)]">{formatDay(day.date, lang)}{day.date === puertoRicoDate() && <span className="ml-2 align-middle"><Badge tone="accent">{t("mySchedule.today")}</Badge></span>}</p>
+                      <p className="font-medium text-[var(--color-text-primary)]">{cap(formatDay(day.date, lang))}{day.date === puertoRicoDate() && <span className="ml-2 align-middle"><Badge tone="accent">{t("mySchedule.today")}</Badge></span>}</p>
                       <p className="shrink-0 text-[var(--text-small)] text-[var(--color-text-secondary)]">{formatHours(day.minutes, lang)}</p>
                     </div>
                     {day.shiftIds.length === 0 ? <p className="text-[var(--text-small)] text-[var(--color-text-secondary)]">{t("mySchedule.noShifts")}</p> : (
