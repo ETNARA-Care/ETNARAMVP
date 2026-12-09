@@ -84,14 +84,14 @@ export function PortalBottomNav({ tabs: allTabs, button: ownButton, hideFrom, mo
       data-portal-nav
       className="pointer-events-auto mx-auto mb-2.5 w-full max-w-[32rem] rounded-[26px] border border-[var(--color-border)] bg-[var(--color-surface)]/92 p-1.5 shadow-[0_14px_38px_rgba(15,24,48,.20),0_2px_6px_rgba(15,24,48,.08)] backdrop-blur-xl"
     >
-      <ul className="grid w-full" style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}>
+      <ul className="grid w-full" style={{ gridTemplateColumns: `repeat(${count}, minmax(0, auto))` }}>
         {tabs.map((t) => (
           <li key={t.to} className="min-w-0">
             <NavLink to={t.to} end={t.end} className={({ isActive }) => itemClass(isActive)}>
               {({ isActive }) => (<>
                 <ActiveMark on={isActive} />
                 <t.icon size={21} strokeWidth={isActive ? 2 : 1.6} aria-hidden />
-                <span className="max-w-full truncate px-1">{t.label}</span>
+                <span className="max-w-full truncate px-0.5">{t.label}</span>
               </>)}
             </NavLink>
           </li>
@@ -101,7 +101,7 @@ export function PortalBottomNav({ tabs: allTabs, button: ownButton, hideFrom, mo
             <button type="button" onClick={button.onClick} aria-expanded={button.expanded} className={itemClass(button.active)}>
               <ActiveMark on={button.active} />
               <button.icon size={21} strokeWidth={button.active ? 2 : 1.6} aria-hidden />
-              <span className="max-w-full truncate px-1">{button.label}</span>
+              <span className="max-w-full truncate px-0.5">{button.label}</span>
             </button>
           </li>
         )}
