@@ -35,18 +35,18 @@ export function Briefing({ organizationName, center, centerLoading, centerError,
  ];
 
  return (
- <div className="admin-enter min-w-0">
- <p className="text-sm text-[var(--color-text-muted)]">{dateLabel} en {organizationName}</p>
+ <div data-home-hero className="etnara-hero-card admin-enter min-w-0 p-5 sm:p-8">
+ <p className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[#B9CDB3]">{dateLabel} en {organizationName}</p>
  {centerLoading && !center
- ? <Skeleton className="mt-3 h-20 max-w-[36rem]" />
- : <h1 className="mt-1.5 max-w-[28ch] font-display text-[1.65rem] font-normal leading-[1.08] tracking-[-0.02em] text-[var(--color-text-primary)] sm:mt-2 sm:text-[2.6rem]">{headline}</h1>}
- {centerError && <p className="mt-2 text-sm text-[var(--color-warning-700)]">El Centro operacional no respondió; el resumen usa solo la cobertura de turnos.</p>}
- <dl className="mt-4 grid grid-cols-2 gap-2 sm:mt-7 sm:gap-y-5 sm:border-y sm:border-[var(--color-border)] sm:py-5 md:grid-cols-4 md:divide-x md:divide-[var(--color-border)]">
+ ? <Skeleton className="mt-3 h-20 max-w-[36rem] opacity-20" />
+ : <h1 className="mt-1.5 max-w-[28ch] font-display text-[1.65rem] font-normal leading-[1.08] tracking-[-0.02em] text-white sm:mt-2 sm:text-[2.6rem]">{headline}</h1>}
+ {centerError && <p className="mt-2 text-sm text-amber-200">El Centro operacional no respondió; el resumen usa solo la cobertura de turnos.</p>}
+ <dl className="mt-4 grid grid-cols-2 gap-2 sm:mt-7 sm:gap-y-5 sm:border-t sm:border-white/15 sm:pt-5 md:grid-cols-4 md:divide-x md:divide-white/15">
  {stats.map((s, i) => (
- <div key={s.label} className={`min-w-0 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-3 shadow-[var(--shadow-card)] sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none ${i % 2 === 1 ? "md:pl-6" : "md:px-6 md:first:pl-0"}`}>
- <dt className="text-xs leading-tight text-[var(--color-text-secondary)] sm:text-sm">{s.label}</dt>
- <dd className="mt-1 font-display text-2xl leading-none tabular-nums text-[var(--color-text-primary)] sm:text-3xl">{s.value}</dd>
- <dd className={`mt-1 text-[11px] leading-tight sm:mt-1.5 sm:text-xs ${s.alert ? "font-medium text-[var(--color-danger-700)]" : "text-[var(--color-text-muted)]"}`}>{s.sub}</dd>
+ <div key={s.label} className={`min-w-0 rounded-xl border border-white/12 bg-white/[0.07] p-3 sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none ${i % 2 === 1 ? "md:pl-6" : "md:px-6 md:first:pl-0"}`}>
+ <dt className="text-xs leading-tight text-white/70 sm:text-sm">{s.label}</dt>
+ <dd className="mt-1 font-display text-2xl leading-none tabular-nums text-white sm:text-3xl">{s.value}</dd>
+ <dd className={`mt-1 text-[11px] leading-tight sm:mt-1.5 sm:text-xs ${s.alert ? "font-medium text-[#FFB4A8]" : "text-white/60"}`}>{s.sub}</dd>
  </div>
  ))}
  </dl>

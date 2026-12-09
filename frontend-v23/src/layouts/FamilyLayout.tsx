@@ -1,5 +1,5 @@
 import { isResidentialOrganization } from "@/features/residential/modality";
-import { Outlet } from "react-router-dom";
+import { Outlet, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Home, HeartPulse, CalendarDays, MessageCircle, MoreHorizontal } from "lucide-react";
 import { useAuth } from "@/auth/AuthProvider";
@@ -14,16 +14,18 @@ export function FamilyLayout() {
   const { user, organizations, logout, activeOrganization } = useAuth();
   const residential = isResidentialOrganization(activeOrganization);
   const { t } = useTranslation("shell");
+  // 8-dic: en el inicio, la barra superior va sobre el azul de la marca, unida al saludo.
+  const home = useLocation().pathname === "/family/today";
   return (
     <FamilyRecipientProvider>
     <div data-portal="family" className="min-h-dvh flex flex-col bg-[#f8f5ee] text-[#173154]"><DemoEnvironmentBanner />
-      <header className="sticky top-[var(--demo-banner-offset)] z-[var(--z-header)] border-b border-[#173154]/10 bg-[#f8f5ee]/95 backdrop-blur">
+      <header className="sticky top-[var(--demo-banner-offset)] z-[var(--z-header)] border-b border-[#173154]/10 bg-[#f8f5ee]/95 backdrop-blur data-[home-dark]:border-transparent data-[home-dark]:bg-[var(--color-navy-950)]" data-home-dark={home || undefined}>
         <div className="mx-auto flex h-16 w-full max-w-[760px] items-center justify-between px-4">
           <div className="flex items-center gap-2.5">
             <img src={`${import.meta.env.BASE_URL}etnara-mark.svg`} alt="" className="h-9 w-9 rounded-[10px]" />
             <span className="whitespace-nowrap leading-none">
-              <span className="font-display text-[1.2rem] font-semibold tracking-[0.04em] text-[#102b57]">ETNARA</span>
-              <span className="ml-1.5 font-display text-[1.2rem] italic text-[#66845f]">Care</span>
+              <span className={`font-display text-[1.2rem] font-semibold tracking-[0.04em] ${home ? "text-white" : "text-[#102b57]"}`}>ETNARA</span>
+              <span className={`ml-1.5 font-display text-[1.2rem] italic ${home ? "text-[#B9CDB3]" : "text-[#66845f]"}`}>Care</span>
             </span>
           </div>
           <div className="flex items-center gap-1">
@@ -34,7 +36,7 @@ export function FamilyLayout() {
         </div>
       </header>
       <main className="mx-auto w-full max-w-[760px] flex-1 px-4 py-5 pb-28 md:px-6 md:py-7">
-        <FamilyRecipientSwitcher />
+        <div className={home ? "etnara-dark-strip -mx-4 -mt-5 flow-root bg-[var(--color-navy-950)] px-4 pt-3 empty:hidden md:-mx-6 md:-mt-7 md:px-6" : "contents"}><FamilyRecipientSwitcher /></div>
         <RoleTermsGate organizationId={activeOrganization?.id} />
         <Outlet />
       </main>

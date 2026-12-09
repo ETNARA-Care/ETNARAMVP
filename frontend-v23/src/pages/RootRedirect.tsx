@@ -1,3 +1,4 @@
+import { BrandSplash } from "@/components/BrandSplash";
 import { Navigate } from "react-router-dom";
 import { useAuth } from "@/auth/AuthProvider";
 import { resolveExperienceRoute } from "@/auth/roles";
@@ -17,11 +18,7 @@ export function RootRedirect() {
   const zeroOrg = useZeroOrgDestination();
 
   if (status === "loading" || zeroOrg === "pending") {
-    return (
-      <div className="min-h-dvh flex items-center justify-center">
-        <div className="h-8 w-8 rounded-full border-2 border-[var(--color-navy-800)] border-t-transparent animate-spin" aria-label="Cargando sesión" />
-      </div>
-    );
+    return <BrandSplash label="Cargando sesión" />;
   }
 
   if (status !== "authenticated") {

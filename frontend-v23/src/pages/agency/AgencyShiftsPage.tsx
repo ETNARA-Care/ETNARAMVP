@@ -395,7 +395,7 @@ function AgencyShiftsContent() {
 
   return (
     <div className="flex flex-col gap-[var(--spacing-md)]">
-      <PageHeader title="Turnos" description="Asignaciones reales de la organización." actions={<Button icon={<Plus size={18} />} onClick={openCreate} disabled={eligibleWorkers.length === 0}>Crear turno</Button>} />
+      <PageHeader tone="brand" title="Turnos" description="Turnos programados de tu organización." actions={<Button icon={<Plus size={18} />} onClick={openCreate} disabled={eligibleWorkers.length === 0}>Crear turno</Button>} />
       {shiftReports && (
         <Link to="/agency/shift-reports" className="block" data-testid="shift-reports-link">
           <Card className="flex min-h-11 items-center justify-between gap-3">
