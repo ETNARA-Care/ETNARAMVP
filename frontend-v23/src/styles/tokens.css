@@ -194,3 +194,9 @@ header[data-home-dark] [aria-haspopup="menu"]>:first-child{box-shadow:0 0 0 1.5p
 .etnara-home-hero>:nth-child(2){animation-delay:.08s}
 .etnara-home-hero>:nth-child(3){animation-delay:.18s}
 @media (prefers-reduced-motion:reduce){.etnara-stagger>*,.etnara-home-hero>*{animation:none}}
+/* Portal familiar: selector de familiar sobre la franja y saludo pegado a él cuando existe. */
+.etnara-dark-strip:not(:empty)~* .etnara-home-hero{margin-top:0}
+.etnara-dark-strip [aria-pressed="true"]{background:#B9CDB3;border-color:#B9CDB3;color:#0F1830}
+/* Portal administrativo: resumen del día como tarjeta sobre el azul de la marca. */
+.etnara-hero-card{background-color:var(--color-navy-950);background-image:radial-gradient(520px 300px at 92% 30%,rgba(156,192,162,.24),transparent 70%),linear-gradient(rgba(185,205,179,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(185,205,179,.07) 1px,transparent 1px);background-size:auto,36px 36px,36px 36px;border-radius:28px}
+header[data-home-dark] button:has(>svg.lucide-bell){color:#fff}
