@@ -179,3 +179,24 @@ html:has([data-demo-banner]) { --demo-banner-offset: var(--demo-banner-h); }
 .etnara-splash-label{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:12px;letter-spacing:.08em;color:rgba(247,244,236,.7);animation:etnara-fade-up .6s ease-out .4s both}
 .etnara-card-in{animation:etnara-card-in .55s cubic-bezier(.2,.8,.2,1) both}
 @media (prefers-reduced-motion:reduce){.etnara-splash-mark img,.etnara-splash-mark.is-busy::after,.etnara-splash-name,.etnara-splash-label,.etnara-card-in{animation:none}}
+
+/* 8-dic: «Mi día» del cuidador — franja de saludo sobre el azul de la marca y entrada escalonada. */
+.etnara-home-hero{background-color:var(--color-navy-950);background-image:radial-gradient(440px 280px at 92% 62%,rgba(156,192,162,.24),transparent 70%),linear-gradient(rgba(185,205,179,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(185,205,179,.07) 1px,transparent 1px);background-size:auto,36px 36px,36px 36px;border-radius:0 0 32px 32px}
+header[data-home-dark] [aria-haspopup="menu"]>:first-child{box-shadow:0 0 0 1.5px rgba(255,255,255,.38)}
+@keyframes etnara-rise{0%{opacity:0;transform:translateY(34px)}100%{opacity:1;transform:none}}
+.etnara-stagger>*{animation:etnara-rise .7s cubic-bezier(.2,.8,.2,1) both}
+.etnara-stagger>:nth-child(1){animation-name:none}
+.etnara-stagger>:nth-child(2){animation-delay:.12s}
+.etnara-stagger>:nth-child(3){animation-delay:.26s}
+.etnara-stagger>:nth-child(4){animation-delay:.40s}
+.etnara-stagger>:nth-child(n+5){animation-delay:.52s}
+.etnara-home-hero>*{animation:etnara-fade-up .6s ease-out both}
+.etnara-home-hero>:nth-child(2){animation-delay:.08s}
+.etnara-home-hero>:nth-child(3){animation-delay:.18s}
+@media (prefers-reduced-motion:reduce){.etnara-stagger>*,.etnara-home-hero>*{animation:none}}
+/* Portal familiar: selector de familiar sobre la franja y saludo pegado a él cuando existe. */
+.etnara-dark-strip:not(:empty)~* .etnara-home-hero{margin-top:0}
+.etnara-dark-strip [aria-pressed="true"]{background:#B9CDB3;border-color:#B9CDB3;color:#0F1830}
+/* Portal administrativo: resumen del día como tarjeta sobre el azul de la marca. */
+.etnara-hero-card{background-color:var(--color-navy-950);background-image:radial-gradient(520px 300px at 92% 30%,rgba(156,192,162,.24),transparent 70%),linear-gradient(rgba(185,205,179,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(185,205,179,.07) 1px,transparent 1px);background-size:auto,36px 36px,36px 36px;border-radius:28px}
+header[data-home-dark] button:has(>svg.lucide-bell){color:#fff}
