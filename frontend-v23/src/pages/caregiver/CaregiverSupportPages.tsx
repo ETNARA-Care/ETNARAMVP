@@ -75,7 +75,9 @@ export function CaregiverMessagesPage() {
 export function CaregiverProfilePage() {
   const { user, activeOrganization, activeWorkerProfile: workerProfile, logout } = useAuth();
   const caregiverName = workerProfile?.displayName ?? user?.email ?? "Cuidador/a";
-  const caregiverRole = workerProfile?.internalRole ?? "Cuidador/a";
+  // Los códigos internos se muestran con la misma etiqueta que usa administración; las siglas (CNA, HHA, RN, LPN) van tal cual.
+  const roleLabels: Record<string, string> = { CAREGIVER: "Cuidador/a", SUPERVISOR: "Supervisor/a", OTRO: "Otro" };
+  const caregiverRole = workerProfile?.internalRole ? roleLabels[workerProfile.internalRole] ?? workerProfile.internalRole : "Cuidador/a";
   const navigate = useNavigate();
   const [credentials, setCredentials] = useState<CredentialSummary[] | null>(null);
   const [credentialError, setCredentialError] = useState(false);
@@ -216,7 +218,7 @@ export function CaregiverProfilePage() {
         </div>
       </Card>
       <NotificationSettingsCard />
-      <Card id="my-credentials" className="overflow-hidden p-0 scroll-mt-24">
+      <Card id="my-credentials" className="overflow-hidden p-0! scroll-mt-24">
         <div className="bg-[var(--color-navy-900)] p-5 text-white">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2"><ShieldCheck size={20} /><p className="font-semibold">Mis credenciales</p></div>
