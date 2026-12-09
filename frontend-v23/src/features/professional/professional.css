@@ -1,0 +1,8 @@
+/* PR 4 · solo el Perfil Profesional (portal /profesional y registro /cuidadores). Los textos de ayuda del kit usan
+   text-[var(--text-caption)], que Tailwind interpreta como color y no como tamaño; aquí se fija su tamaño sin tocar
+   el kit ni los demás portales. */
+[data-portal="profesional"] p.text-\[var\(--text-caption\)\],
+[data-portal="profesional"] span.text-\[var\(--text-caption\)\] {
+  font-size: var(--text-small);
+  line-height: 1.4;
+}

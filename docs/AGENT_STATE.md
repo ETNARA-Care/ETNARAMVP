@@ -1,5 +1,27 @@
 # ETNARA Frontend Agent State
 
+## 2026-12-08 — PR 4 · legales publicados (backend 196) y corrección del registro
+- Direcciones legales desde el servidor (196: aprobada ⇒ publicada en https); se quitaron las variables VITE_LEGAL_*. legalReady exige versiones Y direcciones: sin ellas el registro muestra «Muy pronto», la casilla está desactivada y el envío se bloquea (también en «Crea tu perfil»).
+- Corregido: el registro leía v.terms pero el servidor responde termsVersion/privacyVersion; con versiones aprobadas habría seguido «cerrado». Ahora se normaliza en getSignupLegalVersions. Las capturas usan las respuestas reales del servidor.
+- Orden de despliegue: backend #319 (195) → #320 (196) → este PR. Foto de perfil: backlog (PERFIL-PRO-FOTO), sin implementar.
+- Pruebas: 613/613, typecheck, build, lint (solo avisos previos de otros portales).
+
+## 2026-12-08 — PR 4 · ajustes pedidos por Rafa antes del merge (#324)
+- Únete: botón principal «Crear mi perfil gratis» en la cabecera (blanco sobre azul marino), visible sin desplazarse; se mantiene el de abajo.
+- Disponibilidad: máximo 21 franjas (mañana/tarde/noche × 7). Requiere el backend 195 (ETNARA-Backend #319) desplegado ANTES de este PR.
+- Barra inferior: espacio final de 104 px + área segura; comprobado en el navegador que el último contenido queda por encima de la barra en las 8 pantallas con barra.
+- Legales: enlaces «Términos y condiciones» y «Política de privacidad» en la casilla de aceptación (registro y alta desde cuenta). Abren un diálogo con la versión; si existen VITE_LEGAL_TERMS_URL / VITE_LEGAL_PRIVACY_URL (variables de GitHub LEGAL_TERMS_URL / LEGAL_PRIVACY_URL, solo https) enlazan al documento oficial; si no, dicen que se publicará cuando esté aprobado. No se publica ningún texto.
+- Textos de ayuda: tamaño --text-small solo bajo data-portal="profesional" (professional.css); el kit compartido y los otros portales no cambian.
+- Pruebas: 612/612, typecheck, build, lint.
+
+## 2026-12-07 — PR 4 · Registro y Perfil Profesional (rama claude/pr4-registro-perfil-profesional; backend ETNARA-Backend migración 194)
+- Público: /cuidadores («Únete», P2), /cuidadores/registro (respuesta uniforme, trampa `website`, Turnstile solo con VITE_TURNSTILE_SITE_KEY), /cuidadores/registro/verificar; /cuidadores/cartera → /profesional. Cerrado → «Muy pronto».
+- Portal /profesional (sesión): Inicio (avance), Perfil (datos + teléfono privado P4, experiencia, municipios ≤10, disponibilidad, preferencias P3), Privacidad (versiones, novedades, «Descargar mis datos» P5), /crear (P1, CAREGIVER_PROFILE_EXISTING). Barra inferior compartida PortalBottomNav (P6).
+- Cuentas autenticadas sin organizaciones y que no son administradoras → /profesional SOLO si ya tienen perfil o el alta está abierta (useZeroOrgDestination); en cualquier otro caso, igual que antes. Comparado con main en navegador: 24 casos (plataforma, agencia, supervisor, hogar, independiente, familiar, cuidadora con 1 y 2 organizaciones, sin organizaciones) idénticos salvo «sin organizaciones con perfil» → /profesional. Tarjeta en «Mi perfil» del cuidador oculta salvo perfil existente o alta abierta.
+- deploy.yml: VITE_TURNSTILE_SITE_KEY desde la variable de GitHub TURNSTILE_SITE_KEY (sin valor hasta autorización).
+- Pruebas: 611/611 (nuevo tests/pr4-perfil-profesional.test.mjs, 10), typecheck, build, lint sin errores. Capturas de las 12 pantallas reales (390 px) presentadas a Rafa.
+- Merge de este repo = despliegue a GitHub Pages: NO autorizado.
+
 ## 2026-11-25 — Fase 1 independientes, portal (rama claude/fase1-independientes, PR borrador; backend ETNARA-Backend #284, migración 164)
 - Textos según el tipo de organización (features/practice/practiceText.ts, arrivalText.proximityText): en una práctica no hay «agencia» en la familia (inicio y lugar del servicio), en «Mi día» («Ir a Mi práctica»), en el detalle del turno ni en la llegada («queda registrado»; «No requiere revisión de otra persona» en la administración). Agencias y hogares sin cambios.
 - Activación: «Tu nombre profesional» obligatorio solo al crear la cuenta de una práctica (invitation.independent).
