@@ -21,7 +21,7 @@ test("CI and Pages build against the active Railway backend", async () => {
 test("committed .env files do not define a backend URL of their own", async () => {
   for (const name of [".env.production", ".env.example"]) {
     const text = await readFile(new URL(`../${name}`, import.meta.url), "utf8");
-    const active = text.split("\n").filter((line) => /^\s*VITE_API_URL\s*=/.test(line));
+    const active = text.split("\n").filter((line) => /^\s*(export\s+)?VITE_API_URL\s*=/.test(line));
     assert.deepEqual(active, [], `${name} must not set VITE_API_URL`);
     assert.doesNotMatch(text, /production-(d460|b0b7)/, `${name} must not mention retired backends`);
   }
