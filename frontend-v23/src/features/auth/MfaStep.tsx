@@ -13,6 +13,8 @@ import type { ApiError } from "@/api/client";
  *   QR + clave, el código de 8 dígitos que llega al correo de la cuenta (prueba de que es la
  *   dueña, verificación A O-1), primer código de la app, y los 10 códigos de recuperación
  *   (se muestran UNA vez).
+ * - Teléfono perdido: en "verify", con un código de recuperación y la casilla "Perdí el teléfono",
+ *   se configura una app nueva (mismo QR + código del correo); los códigos viejos dejan de valer.
  * Nada de esto se guarda en el navegador: el secreto y los códigos viven solo en memoria.
  */
 export function MfaStep() {
@@ -21,6 +23,7 @@ export function MfaStep() {
   const [code, setCode] = useState("");
   const [emailCode, setEmailCode] = useState("");
   const [useRecovery, setUseRecovery] = useState(false);
+  const [lostPhone, setLostPhone] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [enrollment, setEnrollment] = useState<authApi.MfaEnrollment | null>(null);
@@ -29,6 +32,9 @@ export function MfaStep() {
 
   const challenge = pendingMfa;
   const purpose = challenge?.mfa;
+  // "replace": cambio de app tras un código de recuperación; se ve como la inscripción.
+  const replacing = purpose === "verify" && lostPhone && !!enrollment;
+  const enrollView = purpose === "enroll" || replacing;
 
   function explain(err: unknown) {
     const e = err as ApiError;
@@ -66,7 +72,15 @@ export function MfaStep() {
     setSubmitting(true);
     setError(null);
     try {
-      if (purpose === "verify") {
+      if (replacing) {
+        const result = await authApi.confirmMfaReplacement(challenge.challengeToken, code.replace(/\s/g, ""), emailCode.replace(/\s/g, ""));
+        setIssued({ session: result, recoveryCodes: result.recoveryCodes });
+      } else if (purpose === "verify" && useRecovery && lostPhone) {
+        const result = await authApi.startMfaReplacement(challenge.challengeToken, code.trim());
+        setEnrollment(result);
+        setCode("");
+        setQr(await QRCode.toDataURL(result.otpauthUri, { errorCorrectionLevel: "M", margin: 2, width: 240 }));
+      } else if (purpose === "verify") {
         const proof = useRecovery ? { recoveryCode: code.trim() } : { code: code.replace(/\s/g, "") };
         const session = await authApi.verifyMfa(challenge.challengeToken, proof);
         await completeMfaLogin(session);
@@ -107,11 +121,11 @@ export function MfaStep() {
   }
 
   return (
-    <form className="flex flex-col gap-4" onSubmit={onSubmit} data-ui={`mfa-${purpose}`}>
-      <h2 className="font-display text-lg text-[var(--color-text-primary)]">{purpose === "enroll" ? t("mfa.enroll.title") : t("mfa.verify.title")}</h2>
-      {purpose === "enroll" ? (
+    <form className="flex flex-col gap-4" onSubmit={onSubmit} data-ui={`mfa-${replacing ? "replace" : purpose}`}>
+      <h2 className="font-display text-lg text-[var(--color-text-primary)]">{replacing ? t("mfa.replace.title") : purpose === "enroll" ? t("mfa.enroll.title") : t("mfa.verify.title")}</h2>
+      {enrollView ? (
         <>
-          <p className="text-[var(--text-small)] text-[var(--color-text-secondary)]">{t("mfa.enroll.body")}</p>
+          <p className="text-[var(--text-small)] text-[var(--color-text-secondary)]">{replacing ? t("mfa.replace.body") : t("mfa.enroll.body")}</p>
           {qr && <img src={qr} alt={t("mfa.enroll.qrAlt")} width={200} height={200} className="mx-auto rounded-xl bg-white p-2" />}
           {enrollment && (
             <p className="text-center text-[var(--text-caption)] text-[var(--color-text-secondary)]">
@@ -139,22 +153,28 @@ export function MfaStep() {
         <p className="text-[var(--text-small)] text-[var(--color-text-secondary)]">{useRecovery ? t("mfa.verify.recoveryBody") : t("mfa.verify.body")}</p>
       )}
       <Input
-        label={useRecovery ? t("mfa.recoveryCode") : t("mfa.code")}
+        label={useRecovery && !replacing ? t("mfa.recoveryCode") : t("mfa.code")}
         name="one-time-code"
         autoComplete="one-time-code"
-        inputMode={useRecovery ? "text" : "numeric"}
-        pattern={useRecovery ? undefined : "\\d{6}"}
-        maxLength={useRecovery ? 20 : 6}
+        inputMode={useRecovery && !replacing ? "text" : "numeric"}
+        pattern={useRecovery && !replacing ? undefined : "\\d{6}"}
+        maxLength={useRecovery && !replacing ? 20 : 6}
         required
         value={code}
         onChange={(e) => setCode(e.target.value)}
       />
+      {purpose === "verify" && useRecovery && !replacing && (
+        <label className="flex min-h-11 items-center gap-2 text-[var(--text-small)] text-[var(--color-text-secondary)]">
+          <input type="checkbox" checked={lostPhone} onChange={(e) => setLostPhone(e.target.checked)} />
+          {t("mfa.replace.lostPhone")}
+        </label>
+      )}
       {error && <p role="alert" className="text-[var(--text-small)] text-[var(--color-danger-700)]">{error}</p>}
       <Button type="submit" size="lg" fullWidth loading={submitting} disabled={purpose === "enroll" && !enrollment}>
-        {purpose === "enroll" ? t("mfa.enroll.submit") : t("mfa.verify.submit")}
+        {enrollView ? t("mfa.enroll.submit") : useRecovery && lostPhone ? t("mfa.replace.start") : t("mfa.verify.submit")}
       </Button>
-      {purpose === "verify" && (
-        <button type="button" className="min-h-11 text-[var(--text-small)] font-medium text-[var(--color-navy-700)] underline-offset-4 hover:underline" onClick={() => { setUseRecovery(!useRecovery); setCode(""); setError(null); }}>
+      {purpose === "verify" && !replacing && (
+        <button type="button" className="min-h-11 text-[var(--text-small)] font-medium text-[var(--color-navy-700)] underline-offset-4 hover:underline" onClick={() => { setUseRecovery(!useRecovery); setLostPhone(false); setCode(""); setError(null); }}>
           {useRecovery ? t("mfa.verify.useApp") : t("mfa.verify.useRecovery")}
         </button>
       )}

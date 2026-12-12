@@ -62,6 +62,16 @@ export function confirmMfaEnrollment(challengeToken: string, code: string, email
   return apiClient.post("/auth/mfa/enroll/confirm", { challengeToken, code, emailCode });
 }
 
+/** Teléfono perdido: con la contraseña ya aceptada, un código de recuperación inicia el cambio de app (envía el código de correo). */
+export function startMfaReplacement(challengeToken: string, recoveryCode: string): Promise<MfaEnrollment> {
+  return apiClient.post("/auth/mfa/replace/start", { challengeToken, recoveryCode });
+}
+
+/** Confirma la app nueva con el código del correo y el primero de la app. Devuelve sesión y 10 códigos de recuperación nuevos. */
+export function confirmMfaReplacement(challengeToken: string, code: string, emailCode: string): Promise<LoginResult & { recoveryCodes: string[] }> {
+  return apiClient.post("/auth/mfa/replace/confirm", { challengeToken, code, emailCode });
+}
+
 export interface MyMfaStatus {
   enabled: boolean;
   required: boolean;

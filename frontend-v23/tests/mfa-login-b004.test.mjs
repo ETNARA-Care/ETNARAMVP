@@ -57,3 +57,18 @@ test("forced enrollment asks for the code emailed to the account and sends it wi
   const es = JSON.parse(read("src/i18n/locales/es/auth.json")).mfa;
   assert.ok(es.enroll.emailSent.includes("{{email}}") && es.emailCode && es.errors.wrongEmailCode);
 });
+
+test("lost phone: a recovery code starts replacing the app, and the new app needs the emailed code", () => {
+  const api = read("src/api/auth.ts");
+  const step = read("src/features/auth/MfaStep.tsx");
+  assert.match(api, /apiClient\.post\("\/auth\/mfa\/replace\/start", \{ challengeToken, recoveryCode \}\)/);
+  assert.match(api, /apiClient\.post\("\/auth\/mfa\/replace\/confirm", \{ challengeToken, code, emailCode \}\)/);
+  // Only offered with a recovery code, and the confirm sends both codes.
+  assert.match(step, /purpose === "verify" && useRecovery && !replacing && \(/);
+  assert.match(step, /authApi\.startMfaReplacement\(challenge\.challengeToken, code\.trim\(\)\)/);
+  assert.match(step, /authApi\.confirmMfaReplacement\(challenge\.challengeToken, code\.replace\(\/\\s\/g, ""\), emailCode\.replace\(\/\\s\/g, ""\)\)/);
+  for (const lang of ["es", "en"]) {
+    const replace = JSON.parse(read(`src/i18n/locales/${lang}/auth.json`)).mfa.replace;
+    for (const key of ["title", "body", "lostPhone", "start"]) assert.ok(replace?.[key], `${lang} mfa.replace.${key}`);
+  }
+});
