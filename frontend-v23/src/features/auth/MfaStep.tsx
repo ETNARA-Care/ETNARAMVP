@@ -10,13 +10,16 @@ import type { ApiError } from "@/api/client";
  * DUET-B-004: segundo paso del inicio de sesión.
  * - "verify": código de 6 dígitos de la app autenticadora, o un código de recuperación.
  * - "enroll": cuentas de plataforma o de administración de agencia que aún no tienen app:
- *   QR + clave, primer código, y los 10 códigos de recuperación (se muestran UNA vez).
+ *   QR + clave, el código de 8 dígitos que llega al correo de la cuenta (prueba de que es la
+ *   dueña, verificación A O-1), primer código de la app, y los 10 códigos de recuperación
+ *   (se muestran UNA vez).
  * Nada de esto se guarda en el navegador: el secreto y los códigos viven solo en memoria.
  */
 export function MfaStep() {
   const { pendingMfa, completeMfaLogin, cancelMfa } = useAuth();
   const { t } = useTranslation("auth");
   const [code, setCode] = useState("");
+  const [emailCode, setEmailCode] = useState("");
   const [useRecovery, setUseRecovery] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -31,6 +34,10 @@ export function MfaStep() {
     const e = err as ApiError;
     if (e.code === "MFA_CHALLENGE_INVALID") return t("mfa.errors.expired");
     if (e.code === "INVALID_MFA_CODE") return t("mfa.errors.wrongCode");
+    if (e.code === "INVALID_EMAIL_CODE") return t("mfa.errors.wrongEmailCode");
+    if (e.code === "MFA_EMAIL_CODE_EXPIRED" || e.code === "MFA_ENROLLMENT_NOT_STARTED") return t("mfa.errors.emailExpired");
+    if (e.code === "MFA_EMAIL_UNAVAILABLE") return t("mfa.errors.emailUnavailable");
+    if (e.code === "MFA_EMAIL_REQUIRED") return t("mfa.errors.emailRequired");
     if (e.status === 429) return t("mfa.errors.locked");
     if (e.status === 503) return t("mfa.errors.notConfigured");
     if (e.isNetworkError || e.status === 0) return t("errors.network");
@@ -64,7 +71,7 @@ export function MfaStep() {
         const session = await authApi.verifyMfa(challenge.challengeToken, proof);
         await completeMfaLogin(session);
       } else {
-        const result = await authApi.confirmMfaEnrollment(challenge.challengeToken, code.replace(/\s/g, ""));
+        const result = await authApi.confirmMfaEnrollment(challenge.challengeToken, code.replace(/\s/g, ""), emailCode.replace(/\s/g, ""));
         setIssued({ session: result, recoveryCodes: result.recoveryCodes });
       }
     } catch (err) {
@@ -110,6 +117,22 @@ export function MfaStep() {
             <p className="text-center text-[var(--text-caption)] text-[var(--color-text-secondary)]">
               {t("mfa.enroll.manual")} <span className="break-all font-mono text-[var(--color-text-primary)]">{enrollment.secret.replace(/(.{4})/g, "$1 ").trim()}</span>
             </p>
+          )}
+          {enrollment && (
+            <>
+              <p className="text-[var(--text-small)] text-[var(--color-text-secondary)]">{t("mfa.enroll.emailSent", { email: enrollment.emailCodeSentTo })}</p>
+              <Input
+                label={t("mfa.emailCode")}
+                name="email-code"
+                autoComplete="off"
+                inputMode="numeric"
+                pattern={"\\d{8}"}
+                maxLength={8}
+                required
+                value={emailCode}
+                onChange={(e) => setEmailCode(e.target.value)}
+              />
+            </>
           )}
         </>
       ) : (

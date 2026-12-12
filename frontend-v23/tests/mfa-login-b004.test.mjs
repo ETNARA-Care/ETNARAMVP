@@ -44,3 +44,16 @@ test("Spanish and English texts exist for every second-factor key", () => {
   const step = read("src/features/auth/MfaStep.tsx");
   for (const k of step.matchAll(/t\("mfa\.([a-zA-Z.]+)"\)/g)) assert.ok(keys(es).includes(k[1]), `missing mfa.${k[1]}`);
 });
+
+// Verificación A, O-1: con la contraseña sola ya no se puede inscribir una app; hace falta el código del correo de la cuenta.
+test("forced enrollment asks for the code emailed to the account and sends it with the app code", () => {
+  const api = read("src/api/auth.ts");
+  const step = read("src/features/auth/MfaStep.tsx");
+  assert.match(api, /"\/auth\/mfa\/enroll\/confirm", \{ challengeToken, code, emailCode \}/);
+  assert.match(api, /"\/me\/mfa\/enroll\/confirm", \{ code, emailCode \}, token/);
+  assert.match(step, /confirmMfaEnrollment\(challenge\.challengeToken, code\.replace\(\/\\s\/g, ""\), emailCode\.replace\(\/\\s\/g, ""\)\)/);
+  assert.match(step, /t\("mfa\.enroll\.emailSent", \{ email: enrollment\.emailCodeSentTo \}\)/);
+  assert.match(step, /e\.code === "INVALID_EMAIL_CODE"/);
+  const es = JSON.parse(read("src/i18n/locales/es/auth.json")).mfa;
+  assert.ok(es.enroll.emailSent.includes("{{email}}") && es.emailCode && es.errors.wrongEmailCode);
+});

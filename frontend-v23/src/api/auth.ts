@@ -50,14 +50,16 @@ export interface MfaEnrollment {
   /** Clave en base32 para escribirla a mano si no se puede leer el QR. Nunca se guarda en el navegador. */
   secret: string;
   otpauthUri: string;
+  /** Correo de la cuenta, enmascarado, al que se envió el código de 8 dígitos (verificación A, O-1). */
+  emailCodeSentTo: string;
 }
 
 export function startMfaEnrollment(challengeToken: string): Promise<MfaEnrollment> {
   return apiClient.post("/auth/mfa/enroll/start", { challengeToken });
 }
 
-export function confirmMfaEnrollment(challengeToken: string, code: string): Promise<LoginResult & { recoveryCodes: string[] }> {
-  return apiClient.post("/auth/mfa/enroll/confirm", { challengeToken, code });
+export function confirmMfaEnrollment(challengeToken: string, code: string, emailCode: string): Promise<LoginResult & { recoveryCodes: string[] }> {
+  return apiClient.post("/auth/mfa/enroll/confirm", { challengeToken, code, emailCode });
 }
 
 export interface MyMfaStatus {
@@ -74,8 +76,8 @@ export function startMyMfaEnrollment(password: string, token: string): Promise<M
   return apiClient.post("/me/mfa/enroll/start", { password }, token);
 }
 
-export function confirmMyMfaEnrollment(code: string, token: string): Promise<{ recoveryCodes: string[] }> {
-  return apiClient.post("/me/mfa/enroll/confirm", { code }, token);
+export function confirmMyMfaEnrollment(code: string, emailCode: string, token: string): Promise<{ recoveryCodes: string[] }> {
+  return apiClient.post("/me/mfa/enroll/confirm", { code, emailCode }, token);
 }
 
 export function regenerateMyRecoveryCodes(code: string, token: string): Promise<{ recoveryCodes: string[] }> {
