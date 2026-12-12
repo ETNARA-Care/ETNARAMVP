@@ -18,6 +18,20 @@ const SECURE_IDENTITY = "identity";
 
 export type AuthStatus = "loading" | "authenticated" | "unauthenticated" | "error";
 
+/**
+ * DUET-B-004: la contraseña fue correcta pero la cuenta necesita el código de su app
+ * autenticadora (o activarla ahora). El desafío queda en `pendingMfa`; LoginPage muestra el
+ * segundo paso. Ningún token de sesión existe todavía.
+ */
+export class MfaRequiredError extends Error {
+  readonly challenge: authApi.MfaChallenge;
+  constructor(challenge: authApi.MfaChallenge) {
+    super("MFA_REQUIRED");
+    this.name = "MfaRequiredError";
+    this.challenge = challenge;
+  }
+}
+
 interface AuthContextValue {
   status: AuthStatus;
   user: MeUser | null;
@@ -29,7 +43,13 @@ interface AuthContextValue {
   error: ApiError | null;
   /** Se abrió sin señal con la sesión guardada; los datos se actualizan al volver la señal. */
   offline: boolean;
+  /** Lanza MfaRequiredError si la cuenta necesita segundo factor (ver `pendingMfa`). */
   login: (identifier: string, password: string) => Promise<void>;
+  /** Desafío de segundo factor pendiente tras una contraseña correcta (solo en memoria). */
+  pendingMfa: authApi.MfaChallenge | null;
+  /** Abre la sesión con el resultado de /auth/mfa/verify o /auth/mfa/enroll/confirm. */
+  completeMfaLogin: (session: authApi.LoginResult) => Promise<void>;
+  cancelMfa: () => void;
   logout: () => Promise<void>;
   /**
    * C3: la sesión terminó en el servidor (401, vencida o revocada). Cierra la sesión local SIN
@@ -60,6 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [activeWorkerProfile, setActiveWorkerProfile] = useState<MyWorkerProfile | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [offline, setOffline] = useState(false);
+  const [pendingMfa, setPendingMfa] = useState<authApi.MfaChallenge | null>(null);
 
   const applyMeResult = useCallback((me: orgApi.MeResult) => {
     setUser(me.user);
@@ -167,10 +188,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("online", onOnline);
   }, [offline, bootstrap]);
 
-  const login = useCallback(async (identifier: string, password: string) => {
-    const isEmail = identifier.includes("@");
-    const payload = isEmail ? { email: identifier, password } : { phone: identifier, password };
-    const { token, keepSignedIn, expiresAt } = await authApi.login(payload); // si esto falla (401/500/red), nunca se llegó a guardar token -- nada que revertir
+  const establishSession = useCallback(async ({ token, keepSignedIn, expiresAt }: authApi.LoginResult) => {
     setToken(token, { keepSignedIn, expiresAt });
     try {
       const me = await orgApi.getMe(token);
@@ -197,6 +215,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       throw err;
     }
   }, [applyMeResult, autoSelectSingleOrganization, rememberIdentity]);
+
+  const login = useCallback(async (identifier: string, password: string) => {
+    const isEmail = identifier.includes("@");
+    const payload = isEmail ? { email: identifier, password } : { phone: identifier, password };
+    const result = await authApi.login(payload); // si esto falla (401/500/red), nunca se llegó a guardar token -- nada que revertir
+    if (authApi.isMfaChallenge(result)) {
+      setPendingMfa(result);
+      throw new MfaRequiredError(result);
+    }
+    setPendingMfa(null);
+    await establishSession(result);
+  }, [establishSession]);
+
+  const completeMfaLogin = useCallback(async (session: authApi.LoginResult) => {
+    setPendingMfa(null);
+    await establishSession(session);
+  }, [establishSession]);
+
+  const cancelMfa = useCallback(() => setPendingMfa(null), []);
 
   const logout = useCallback(async () => {
     const token = getToken();
@@ -255,9 +292,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value = useMemo<AuthContextValue>(
     () => ({
       status, user, organizations, activeOrganization, roles, isPlatformAdmin, activeWorkerProfile, error, offline,
-      login, logout, endSession, refreshSession, setActiveOrganization: setActiveOrganizationById,
+      login, pendingMfa, completeMfaLogin, cancelMfa, logout, endSession, refreshSession, setActiveOrganization: setActiveOrganizationById,
     }),
-    [status, user, organizations, activeOrganization, roles, isPlatformAdmin, activeWorkerProfile, error, offline, login, logout, endSession, refreshSession, setActiveOrganizationById]
+    [status, user, organizations, activeOrganization, roles, isPlatformAdmin, activeWorkerProfile, error, offline, login, pendingMfa, completeMfaLogin, cancelMfa, logout, endSession, refreshSession, setActiveOrganizationById]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

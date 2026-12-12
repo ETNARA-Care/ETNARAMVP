@@ -1,0 +1,143 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { useTranslation } from "react-i18next";
+import QRCode from "qrcode";
+import { Button, Input } from "@/components/ui";
+import { useAuth } from "@/auth/AuthProvider";
+import * as authApi from "@/api/auth";
+import type { ApiError } from "@/api/client";
+
+/**
+ * DUET-B-004: segundo paso del inicio de sesión.
+ * - "verify": código de 6 dígitos de la app autenticadora, o un código de recuperación.
+ * - "enroll": cuentas de plataforma o de administración de agencia que aún no tienen app:
+ *   QR + clave, primer código, y los 10 códigos de recuperación (se muestran UNA vez).
+ * Nada de esto se guarda en el navegador: el secreto y los códigos viven solo en memoria.
+ */
+export function MfaStep() {
+  const { pendingMfa, completeMfaLogin, cancelMfa } = useAuth();
+  const { t } = useTranslation("auth");
+  const [code, setCode] = useState("");
+  const [useRecovery, setUseRecovery] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [enrollment, setEnrollment] = useState<authApi.MfaEnrollment | null>(null);
+  const [qr, setQr] = useState<string | null>(null);
+  const [issued, setIssued] = useState<{ session: authApi.LoginResult; recoveryCodes: string[] } | null>(null);
+
+  const challenge = pendingMfa;
+  const purpose = challenge?.mfa;
+
+  function explain(err: unknown) {
+    const e = err as ApiError;
+    if (e.code === "MFA_CHALLENGE_INVALID") return t("mfa.errors.expired");
+    if (e.code === "INVALID_MFA_CODE") return t("mfa.errors.wrongCode");
+    if (e.status === 429) return t("mfa.errors.locked");
+    if (e.status === 503) return t("mfa.errors.notConfigured");
+    if (e.isNetworkError || e.status === 0) return t("errors.network");
+    return t("errors.unexpected");
+  }
+
+  useEffect(() => {
+    if (!challenge || purpose !== "enroll" || enrollment) return;
+    let cancelled = false;
+    authApi.startMfaEnrollment(challenge.challengeToken)
+      .then(async (result) => {
+        if (cancelled) return;
+        setEnrollment(result);
+        setQr(await QRCode.toDataURL(result.otpauthUri, { errorCorrectionLevel: "M", margin: 2, width: 240 }));
+      })
+      .catch((err) => { if (!cancelled) setError(explain(err)); });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [challenge, purpose]);
+
+  if (!challenge) return null;
+
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (!challenge) return;
+    setSubmitting(true);
+    setError(null);
+    try {
+      if (purpose === "verify") {
+        const proof = useRecovery ? { recoveryCode: code.trim() } : { code: code.replace(/\s/g, "") };
+        const session = await authApi.verifyMfa(challenge.challengeToken, proof);
+        await completeMfaLogin(session);
+      } else {
+        const result = await authApi.confirmMfaEnrollment(challenge.challengeToken, code.replace(/\s/g, ""));
+        setIssued({ session: result, recoveryCodes: result.recoveryCodes });
+      }
+    } catch (err) {
+      setError(explain(err));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function finishEnrollment() {
+    if (!issued) return;
+    setSubmitting(true);
+    try {
+      await completeMfaLogin(issued.session);
+    } catch (err) {
+      setError(explain(err));
+      setSubmitting(false);
+    }
+  }
+
+  if (issued) {
+    return (
+      <div className="flex flex-col gap-4" data-ui="mfa-recovery-codes">
+        <h2 className="font-display text-lg text-[var(--color-text-primary)]">{t("mfa.recovery.title")}</h2>
+        <p className="text-[var(--text-small)] text-[var(--color-text-secondary)]">{t("mfa.recovery.body")}</p>
+        <ul className="grid grid-cols-2 gap-2 rounded-xl border border-[var(--color-border)] p-3 font-mono text-sm">
+          {issued.recoveryCodes.map((c) => <li key={c}>{c}</li>)}
+        </ul>
+        {error && <p role="alert" className="text-[var(--text-small)] text-[var(--color-danger-700)]">{error}</p>}
+        <Button size="lg" fullWidth loading={submitting} onClick={() => void finishEnrollment()}>{t("mfa.recovery.saved")}</Button>
+      </div>
+    );
+  }
+
+  return (
+    <form className="flex flex-col gap-4" onSubmit={onSubmit} data-ui={`mfa-${purpose}`}>
+      <h2 className="font-display text-lg text-[var(--color-text-primary)]">{purpose === "enroll" ? t("mfa.enroll.title") : t("mfa.verify.title")}</h2>
+      {purpose === "enroll" ? (
+        <>
+          <p className="text-[var(--text-small)] text-[var(--color-text-secondary)]">{t("mfa.enroll.body")}</p>
+          {qr && <img src={qr} alt={t("mfa.enroll.qrAlt")} width={200} height={200} className="mx-auto rounded-xl bg-white p-2" />}
+          {enrollment && (
+            <p className="text-center text-[var(--text-caption)] text-[var(--color-text-secondary)]">
+              {t("mfa.enroll.manual")} <span className="break-all font-mono text-[var(--color-text-primary)]">{enrollment.secret.replace(/(.{4})/g, "$1 ").trim()}</span>
+            </p>
+          )}
+        </>
+      ) : (
+        <p className="text-[var(--text-small)] text-[var(--color-text-secondary)]">{useRecovery ? t("mfa.verify.recoveryBody") : t("mfa.verify.body")}</p>
+      )}
+      <Input
+        label={useRecovery ? t("mfa.recoveryCode") : t("mfa.code")}
+        name="one-time-code"
+        autoComplete="one-time-code"
+        inputMode={useRecovery ? "text" : "numeric"}
+        pattern={useRecovery ? undefined : "\\d{6}"}
+        maxLength={useRecovery ? 20 : 6}
+        required
+        value={code}
+        onChange={(e) => setCode(e.target.value)}
+      />
+      {error && <p role="alert" className="text-[var(--text-small)] text-[var(--color-danger-700)]">{error}</p>}
+      <Button type="submit" size="lg" fullWidth loading={submitting} disabled={purpose === "enroll" && !enrollment}>
+        {purpose === "enroll" ? t("mfa.enroll.submit") : t("mfa.verify.submit")}
+      </Button>
+      {purpose === "verify" && (
+        <button type="button" className="min-h-11 text-[var(--text-small)] font-medium text-[var(--color-navy-700)] underline-offset-4 hover:underline" onClick={() => { setUseRecovery(!useRecovery); setCode(""); setError(null); }}>
+          {useRecovery ? t("mfa.verify.useApp") : t("mfa.verify.useRecovery")}
+        </button>
+      )}
+      <button type="button" className="min-h-11 text-[var(--text-small)] text-[var(--color-text-secondary)] underline-offset-4 hover:underline" onClick={cancelMfa}>
+        {t("mfa.back")}
+      </button>
+    </form>
+  );
+}

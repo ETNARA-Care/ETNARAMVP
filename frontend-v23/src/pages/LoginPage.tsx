@@ -3,7 +3,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
 import { Button, Input, Card } from "@/components/ui";
-import { useAuth } from "@/auth/AuthProvider";
+import { MfaRequiredError, useAuth } from "@/auth/AuthProvider";
+import { MfaStep } from "@/features/auth/MfaStep";
 import { resolveExperienceRoute } from "@/auth/roles";
 import { useZeroOrgDestination } from "@/features/professional/useZeroOrgDestination";
 import { loginErrorMessage } from "@/auth/errorMessages";
@@ -13,7 +14,7 @@ import { pendingOnDevice } from "@/offline/pendingVault";
 import { readPendingOpen } from "@/features/push/pendingOpen";
 
 export function LoginPage() {
-  const { status, login, organizations, activeOrganization, roles, isPlatformAdmin } = useAuth();
+  const { status, login, pendingMfa, organizations, activeOrganization, roles, isPlatformAdmin } = useAuth();
   const zeroOrg = useZeroOrgDestination();
   const navigate = useNavigate();
   const { t } = useTranslation("auth");
@@ -57,6 +58,8 @@ export function LoginPage() {
       // La navegación ocurre en el useEffect de arriba una vez que
       // status/roles se actualicen -- login() ya esperó a /me internamente.
     } catch (err) {
+      // DUET-B-004: contraseña correcta, falta el código (o activar la app). Se muestra el segundo paso.
+      if (err instanceof MfaRequiredError) { setPassword(""); return; }
       setLoginError(err as ApiError);
     } finally {
       setSubmitting(false);
@@ -90,6 +93,7 @@ export function LoginPage() {
             {t("login.pendingRecords", { count: pendingTotal })}
           </p>
         )}
+        {pendingMfa ? <MfaStep /> : (
         <form className="flex flex-col gap-4" onSubmit={onSubmit}>
           <Input
             label={t("login.identifier")}
@@ -119,6 +123,7 @@ export function LoginPage() {
             {t("login.forgot")}
           </Link>
         </form>
+        )}
         <p className="flex items-center justify-center gap-2 border-t border-[var(--color-border,rgba(15,24,48,.1))] pt-4 font-mono text-[11px] tracking-wide text-[var(--color-text-secondary)]">
           <span aria-hidden="true" className="inline-block h-2 w-2 rounded-full bg-emerald-600 shadow-[0_0_0_3px_rgba(5,150,105,.18)]" />
           {t("login.secure")}
