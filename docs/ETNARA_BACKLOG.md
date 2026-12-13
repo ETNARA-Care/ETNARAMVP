@@ -2,6 +2,9 @@
 
 ## In Progress
 
+### CF-H15 — Una sola URL del backend en el frontend (Cloudflare Fase 0)
+- Status: PR en borrador (12-dic-2026). `.env.production` y `.env.example` sin VITE_API_URL; fuente única en deploy.yml. Pendiente: aprobación de Rafa para merge (el merge publica GitHub Pages, con el mismo backend 2a3a de hoy).
+
 ### WALLET-PR5-FE — PR 5: Wallet de credenciales (cuidadora y organización)
 - Status: PR en borrador (8-dic-2026), todo apagado. Backend 191–193 en producción con CAREGIVER_WALLET, CAREGIVER_WALLET_JOB, CAREGIVER_WALLET_VERIFICATION y CARTERA_VERIFICACION apagados.
 - Para fusionar: PR 4 (#324) y backend #320 (consentUrl) fusionados antes.
