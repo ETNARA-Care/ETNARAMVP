@@ -7,6 +7,10 @@
 - (1) NotificationBell: el botón «Marcar todas» mide 32 px de alto (`min-h-8`); el mínimo es 44 px.
 - (2) PortalBottomNav: las etiquetas inactivas usan `--color-text-muted` (slate-400) y no llegan al contraste 4.5:1 (axe color-contrast, grave).
 - Propuesta: un PR pequeño y separado con comparación visual de todos los portales. Bloquea la apertura comercial; no bloquea N1, N2 ni N3.
+- Encontrados además en la comprobación de N3 (14-dic), en componentes compartidos anteriores a N3, con el mismo resultado en main; se propone incluirlos en el mismo PR:
+  - (3) AccountMenu: los botones de idioma miden 36 px de alto y «Cerrar sesión» 40 px; el contenedor `role="menu"` no cumple aria-required-children (axe, crítico).
+  - (4) AdminLogo: «Care» en itálica `--color-success-700` no llega a 4.5:1.
+  - (5) Rótulos de grupo de la navegación administrativa (`text-xs`) por debajo de 4.5:1.
 
 ### NETWORK-N3-FE — N3: portal administrativo de ETNARA Network
 - Status: implementado en la rama `claude/n3-network-admin` (apilada sobre N2 89d7105), PR en borrador. Plan aprobado por Rafa el 14-dic a las 18:34. Solo frontend; sin cambios en N1 ni N2.

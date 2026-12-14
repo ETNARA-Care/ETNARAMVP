@@ -58,7 +58,7 @@ function useLoad<T>(fn: (token: string) => Promise<T>, key: string) {
 }
 
 function Spinner() {
-  return <div className="flex min-h-[30vh] items-center justify-center"><div className="h-8 w-8 animate-spin rounded-full border-2 border-[var(--color-navy-800)] border-t-transparent" aria-label="Cargando" /></div>;
+  return <div className="flex min-h-[30vh] items-center justify-center"><div role="status" className="h-8 w-8 animate-spin rounded-full border-2 border-[var(--color-navy-800)] border-t-transparent" aria-label="Cargando" /></div>;
 }
 
 function StateBox({ icon, title, text, action }: { icon: ReactNode; title: string; text?: ReactNode; action?: ReactNode }) {
@@ -109,10 +109,16 @@ function Confirm({ title, text, confirmLabel, danger = false, onConfirm, onClose
 }) {
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const scope = useContext(ScopeContext);
   async function go() {
     if (saving) return;
     setSaving(true); setProblem(null);
-    try { await onConfirm(); onClose(); } catch (e) { setProblem(networkAdminErrorMessage(e)); } finally { setSaving(false); }
+    try { await onConfirm(); onClose(); }
+    catch (e) {
+      setProblem(networkAdminErrorMessage(e));
+      // La identidad pudo vencer desde que se cargó la pantalla: se vuelve a preguntar al servidor.
+      if ((e as { code?: string })?.code === "NETWORK_IDENTITY_REQUIRED") scope?.reloadIdentity();
+    } finally { setSaving(false); }
   }
   return (
     <Modal open onClose={onClose} sheetOnMobile title={title}
@@ -164,7 +170,8 @@ export function NetworkAdminSection({ base }: { base: string }) {
   const { load, reload } = useLoad((t) => (eligible ? getOrgIdentity(t, orgId) : Promise.resolve({ identityVerified: false })), `${orgId}|${eligible}`);
   if (!activeOrganization) return organizations.length > 1 ? <Navigate to="/select-organization" replace /> : <AccessScreen problem="forbidden" />;
   if (products.status === "unknown") return <AccessScreen problem="unknown" />;
-  if (!products.network) return <AccessScreen problem="absent" />;
+  // Sin Care ni Network (`products: []`): la organización solo existía por Network, así que está desactivado.
+  if (!products.network) return <AccessScreen problem={products.care ? "absent" : "disabled"} />;
   if (activeOrganization.type === "INDEPENDENT_PROVIDER") return <AccessScreen problem="forbidden" />;
   if (!roles.includes("ORGANIZATION_ADMIN")) return <AccessScreen problem="role" />;
   if (load.state === "loading") return <Spinner />;
@@ -340,7 +347,7 @@ function OfferForm({ initial, mode, onSaved, sourceTitle }: { initial: OfferDraf
               <input type="checkbox" checked={f.requiredCredentialCodes.includes(code)} onChange={() => toggleCode(code)} className="h-5 w-5 accent-[var(--color-navy-800)]" data-testid="f-code" />{requirementLabel(code)}
             </label>
           ))}
-          <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">La Ley 300 y los antecedentes se pueden pedir, pero nunca se comparten por ETNARA Network: los revisas tú directamente.</p>
+          <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">La certificación de la Ley 300 y los antecedentes penales no se gestionan por ETNARA Network: si los necesitas, pídelos y revísalos tú directamente con la cuidadora que contrates.</p>
         </fieldset>
         <Textarea label="Descripción (opcional)" value={f.description} maxLength={1000} rows={4} onChange={(e) => set("description", e.target.value)} error={errors.description}
           hint="Sin teléfonos, correos, enlaces, redes, direcciones, diagnósticos ni nombres de las personas que atiendes." data-testid="f-description" />
@@ -402,6 +409,7 @@ export function NetworkAdminPublishPage() {
   const o = load.data;
   const actions = offerActions(o, identityVerified);
   const expiresAt = expiryDate && expiryTime ? prDateTimeToIso(expiryDate, expiryTime) : null;
+  const expiryIncomplete = Boolean(expiryDate) !== Boolean(expiryTime);
   return (
     <>
       <Back to={`${base}/ofertas/${o.id}`} label="Volver a la oferta" />
@@ -419,7 +427,8 @@ export function NetworkAdminPublishPage() {
                 <Input label="A las" type="time" value={expiryTime} onChange={(e) => setExpiryTime(e.target.value)} data-testid="p-expiry-time" />
               </div>
               <Link to={`${base}/ofertas/${o.id}/editar`} className="block"><Button fullWidth variant="secondary">Editar borrador</Button></Link>
-              <Button fullWidth icon={<Send size={18} />} disabled={!actions.publish} onClick={() => setConfirming(true)} data-testid="publish-button">Publicar</Button>
+              {expiryIncomplete && <p role="alert" className="text-[length:var(--text-small)] text-[var(--color-danger-700)]">Indica la fecha y la hora, o deja las dos vacías.</p>}
+              <Button fullWidth icon={<Send size={18} />} disabled={!actions.publish || expiryIncomplete} onClick={() => setConfirming(true)} data-testid="publish-button">Publicar</Button>
             </>
           )}
         </Card>
@@ -442,7 +451,7 @@ function OfferPreview({ o, orgName, identityVerified }: { o: OrgOffer; orgName: 
         <p className="flex items-center gap-1.5 text-[var(--color-text-secondary)]"><Building2 size={15} aria-hidden /> {orgName}</p>
       </div>
       <span className={`inline-flex w-fit items-center gap-1 rounded-[var(--radius-pill)] px-2.5 py-0.5 text-[length:var(--text-caption)] font-medium ${identityVerified ? "bg-[#EEF3FA] text-[var(--color-navy-800)]" : "bg-[var(--color-ivory-100)] text-[var(--color-text-secondary)]"}`}>
-        {identityVerified ? <BadgeCheck size={13} aria-hidden /> : <Info size={13} aria-hidden />}{identityVerified ? "Identidad verificada por ETNARA" : "Identidad sin verificar"}
+        {identityVerified ? <BadgeCheck size={13} aria-hidden /> : <Info size={13} aria-hidden />}{identityVerified ? "Identidad verificada por ETNARA" : "Sin identidad verificada: aún no se puede publicar"}
       </span>
       <div className="rounded-[var(--radius-md)] bg-[var(--color-surface)] p-3">
         <p className="font-display text-[1.5rem] leading-tight text-[var(--color-navy-900)]" data-testid="preview-pay">{payLabel(o)}</p>
@@ -523,7 +532,7 @@ export function NetworkAdminOfferPage() {
       </div>
       {dialog === "close" && (
         <Confirm title="Cerrar oferta" danger confirmLabel="Cerrar oferta" onClose={() => setDialog(null)}
-          text={o.status === "DRAFT" ? "El borrador dejará de estar disponible." : <>Dejará de recibir solicitudes y <strong>terminarán todas las solicitudes abiertas</strong>, también las que ya aceptaron. Cada cuidadora recibirá un aviso. Las contrataciones confirmadas no cambian.</>}
+          text={o.status === "DRAFT" ? "El borrador dejará de estar disponible." : <>Dejará de recibir solicitudes y <strong>terminarán todas las solicitudes abiertas</strong>, también las que ya aceptaron. Cada cuidadora recibirá un aviso. Las contrataciones confirmadas no cambian.{o.status === "PAUSED" && (o.pausedReason === "REPORTS" || o.pausedReason === "CENTRAL") && <> Como ETNARA la está revisando, quedará <strong>cerrada por ETNARA</strong>: ya no podrás ver el contacto de sus contrataciones.</>}</>}
           onConfirm={async () => { await closeOffer(tokenOrThrow(), orgId, o.id); show("Oferta cerrada", "success"); await reload(true); }} />
       )}
       {dialog === "resume" && (
@@ -593,7 +602,8 @@ export function NetworkAdminApplicationPage() {
 function ApplicationDetail({ offer, a, onChanged }: { offer: OrgOffer; a: OrgApplication; onChanged: () => Promise<void> }) {
   const { orgId, careKnownOff } = useScope();
   const { show } = useToast();
-  const act = applicationActions(a, offer);
+  const { identityVerified } = useScope();
+  const act = applicationActions(a, offer, identityVerified);
   const st = orgApplicationLabel(a.status);
   const mode = hireModeOf(a);
   const [dialog, setDialog] = useState<null | "select" | "reject" | "hire">(null);
@@ -651,6 +661,7 @@ function ApplicationDetail({ offer, a, onChanged }: { offer: OrgOffer; a: OrgApp
             : <Button fullWidth onClick={() => setDialog("hire")} data-testid="hire">Confirmar contratación</Button>)}
           {modeChanged && <ModeChangedPanel offer={offer} />}
           {a.status === "ACCEPTED" && offer.status === "PAUSED" && <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">La oferta está en pausa: la contratación se podrá confirmar cuando se reanude.</p>}
+          {act.blockedByIdentity && <p className="text-[length:var(--text-small)] text-[var(--color-text-primary)]" data-testid="identity-blocks">La identidad verificada de tu organización no está vigente: hasta que ETNARA la renueve no puedes seleccionar, ver contactos o credenciales ni confirmar contrataciones.</p>}
           {act.reject && <Button fullWidth variant="ghost" onClick={() => setDialog("reject")} data-testid="reject">{a.status === "SELECTED" ? "Retirar la selección" : "Rechazar"}</Button>}
           {!act.shortlist && !act.select && !act.reject && !act.hire && !modeChanged && <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">No hay decisiones pendientes en esta solicitud.</p>}
           <InlineError>{problem}</InlineError>
@@ -699,7 +710,8 @@ function ModeChangedPanel({ offer, likely = false }: { offer: OrgOffer; likely?:
       <p className="font-medium">Qué puedes hacer:</p>
       <ol className="ml-4 list-decimal space-y-1">
         <li>Pedir a ETNARA que revise los productos de tu organización. Si vuelve a tener Care, podrás confirmar aquí mismo.</li>
-        <li>Cerrar la oferta desde <Link to={`${base}/ofertas/${offer.id}`} className="font-medium text-[var(--color-navy-800)] underline underline-offset-2">la oferta</Link>: terminarán todas sus solicitudes abiertas y cada cuidadora recibirá aviso.</li>
+        {/* Cerrar solo se ofrece si el estado de la oferta lo permite (una vencida ya no se puede cerrar). */}
+        {offerActions(offer, true).close && <li>Cerrar la oferta desde <Link to={`${base}/ofertas/${offer.id}`} className="font-medium text-[var(--color-navy-800)] underline underline-offset-2">la oferta</Link>: terminarán todas sus solicitudes abiertas y cada cuidadora recibirá aviso.</li>}
         <li>No hacer nada: la solicitud se cerrará sola 7 días después del turno, y ella puede retirarla antes.</li>
       </ol>
     </div>
@@ -723,8 +735,8 @@ function CredentialsCard({ a, allowed }: { a: OrgApplication; allowed: boolean }
         : items === null ? <Button variant="secondary" fullWidth loading={loading} onClick={() => void open()} data-testid="show-credentials">Ver credenciales</Button>
         : items.length === 0 ? <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">Ya no hay credenciales disponibles: puede que las haya retirado.</p>
         : <ul className="flex flex-col divide-y divide-[var(--color-border)]">
-            {items.map((c) => (
-              <li key={c.credentialTypeCode + (c.issuedAt ?? "")} className="flex flex-col gap-0.5 py-2" data-code={c.credentialTypeCode}>
+            {items.map((c, i) => (
+              <li key={`${c.credentialTypeCode}-${i}`} className="flex flex-col gap-0.5 py-2" data-code={c.credentialTypeCode}>
                 <p className="font-medium text-[var(--color-text-primary)]">{requirementLabel(c.credentialTypeCode)}</p>
                 <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">{[c.issuingEntityName, c.expiresAt ? `vence el ${c.expiresAt.split("-").reverse().join("/")}` : "sin vencimiento", c.status === "expired" ? "vencida" : null].filter(Boolean).join(" · ")}</p>
                 {c.verifiedByOrganization ? <p className="text-[length:var(--text-small)] text-[var(--color-navy-800)]"><BadgeCheck size={14} aria-hidden className="mr-1 inline" />Verificada por tu organización</p>
@@ -749,7 +761,7 @@ function ContactCard({ a }: { a: OrgApplication }) {
   return (
     <Card className="flex flex-col gap-3" data-testid="contact-card">
       <h2 className="font-display text-[1.1rem] text-[var(--color-text-primary)]">Contacto que compartió</h2>
-      <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">Solo lo que ella decidió compartir al aceptar, para coordinar el turno. {a.status === "HIRED" ? "Disponible 30 días después de confirmar la contratación." : ""}</p>
+      <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">Solo lo que ella decidió compartir al aceptar, para coordinar el turno. {a.status === "HIRED" ? "Se puede ver durante los 30 días siguientes a la contratación." : ""}</p>
       {contact === null ? <Button variant="secondary" fullWidth loading={loading} onClick={() => void open()} icon={<Phone size={18} />} data-testid="show-contact">Ver contacto</Button>
         : <dl className="grid gap-1 text-[var(--color-text-primary)]" data-testid="contact">
             {contact.phone && <><dt className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">Teléfono</dt><dd>{contact.phone}</dd></>}
@@ -771,9 +783,13 @@ export function NetworkAdminApplicationFromNoticePage() {
   const { applicationId = "" } = useParams();
   const { load, reload } = useLoad(async (t) => {
     const offers = await listOrgOffers(t, orgId);
-    for (const o of offers.filter((x) => x.status !== "DRAFT")) {
-      const apps = await listOfferApplications(t, orgId, o.id);
-      if (apps.some((x) => x.id === applicationId)) return o.id;
+    // Primero las ofertas con solicitudes abiertas o contratadas; de 3 en 3; se para al encontrarla. Nada se guarda.
+    const queue = offers.filter((x) => x.status !== "DRAFT").sort((x, y) => (y.applicationsOpen + y.hired) - (x.applicationsOpen + x.hired));
+    for (let i = 0; i < queue.length; i += 3) {
+      const batch = queue.slice(i, i + 3);
+      const found = await Promise.all(batch.map(async (o) => ((await listOfferApplications(t, orgId, o.id)).some((x) => x.id === applicationId) ? o.id : null)));
+      const hit = found.find(Boolean);
+      if (hit) return hit;
     }
     return null;
   }, `${orgId}|${applicationId}`);
@@ -788,4 +804,3 @@ export function NetworkAdminApplicationFromNoticePage() {
     </>
   );
 }
-

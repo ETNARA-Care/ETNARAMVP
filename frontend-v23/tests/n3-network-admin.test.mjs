@@ -29,6 +29,8 @@ test("productos: ausentes (backend anterior) ≠ sin Network ≠ solo Network; u
   assert.equal(products.isNetworkOnly({ products: ["NETWORK"] }), true);
   assert.equal(products.isNetworkOnly({ products: ["CARE", "NETWORK"] }), false);
   assert.equal(products.isNetworkOnly({}), false, "sin el campo se queda en el portal de siempre (cerrado por defecto)");
+  assert.equal(products.isNetworkOnly({ products: [] }), true, "sin Care ni Network: portal propio con «desactivado», nunca el de Care");
+  assert.match(pages, /if \(!products\.network\) return <AccessScreen problem=\{products\.care \? "absent" : "disabled"\} \/>/);
   assert.equal(products.canAdministerNetwork({ products: ["CARE", "NETWORK"], type: "AGENCY" }, ["ORGANIZATION_ADMIN"]), true);
   assert.equal(products.canAdministerNetwork({ products: ["CARE", "NETWORK"], type: "AGENCY" }, ["SUPERVISOR"]), false, "el backend solo admite la administración");
   assert.equal(products.canAdministerNetwork({ products: ["CARE"], type: "AGENCY" }, ["ORGANIZATION_ADMIN"]), false);
@@ -45,7 +47,6 @@ test("problemas de acceso distintos: permisos sin cargar, sin conexión, desacti
   assert.equal(rules.accessProblemOf({ status: 500 }), "loading-error");
   for (const p of ["loading-error", "offline", "unknown", "absent", "disabled", "soon", "role", "forbidden"]) assert.match(pages, new RegExp(`"?${p}"?: \\{ title:`), p);
   assert.match(pages, /if \(products\.status === "unknown"\) return <AccessScreen problem="unknown" \/>/);
-  assert.match(pages, /if \(!products\.network\) return <AccessScreen problem="absent" \/>/);
   assert.match(pages, /return organizations\.length > 1 \? <Navigate to="\/select-organization" replace \/>/, "varias organizaciones: se elige una");
 });
 
@@ -80,7 +81,12 @@ test("acciones de una oferta según su estado en el servidor", () => {
   assert.match(pages, /\{a\.edit && <Link/);
   assert.match(pages, /\{a\.resume && <Button/);
   assert.match(pages, /\{a\.close && <Button/);
-  assert.match(pages, /disabled=\{!actions\.publish\}/);
+  assert.match(pages, /disabled=\{!actions\.publish \|\| expiryIncomplete\}/);
+});
+
+test("credenciales requeribles: solo las habilitadas en la Wallet (191 apaga Ley 300, antecedentes y formación interna)", () => {
+  assert.deepEqual([...rules.REQUIRABLE_CODES], ["CPR", "BLS", "IDENTITY", "PROFESSIONAL_LICENSE"]);
+  assert.doesNotMatch(pages, /Ley 300 y los antecedentes se pueden pedir/);
 });
 
 test("formulario: límites fijos de 198 sin depender del reloj; sin campo de dirección", () => {
@@ -146,6 +152,11 @@ test("acciones de una solicitud según su estado y el de la oferta", () => {
   assert.equal(A({ status: "SUBMITTED", credentialsIncluded: 0 }).credentials, false, "sin credenciales autorizadas no hay credenciales");
   assert.equal(A({ status: "HIRED", credentialsIncluded: 2 }).credentials, false, "al contratar se borran (198)");
   assert.equal(A({ status: "SUBMITTED", credentialsIncluded: 2 }, { status: "PAUSED" }).credentials, false);
+  // offer_block (198): sin identidad vigente no se selecciona, contrata ni se ve contacto o credenciales.
+  const noId = rules.applicationActions(appl({ status: "ACCEPTED", contactShared: true, credentialsIncluded: 1 }), offer(), false);
+  assert.deepEqual([noId.hire, noId.contact, noId.credentials, noId.blockedByIdentity], [false, false, false, true]);
+  assert.equal(rules.applicationActions(appl({ status: "SUBMITTED" }), offer(), false).select, false);
+  assert.equal(rules.applicationActions(appl({ status: "SUBMITTED" }), offer(), false).reject, true, "rechazar no depende de la identidad");
   assert.equal(rules.profileVisible("REJECTED"), false);
   assert.equal(rules.profileVisible("HIRED"), true);
 });
@@ -172,6 +183,7 @@ test("NETWORK_HIRE_MODE_CHANGED: salida clara sin tocar consentimientos ni incor
   assert.match(panel, /ETNARA no cambia su consentimiento ni la incorpora de otra forma/);
   for (const exit of ["Pedir a ETNARA que revise los productos", "Cerrar la oferta", "No hacer nada"]) assert.match(panel, new RegExp(exit));
   assert.doesNotMatch(panel, /confirmHire|decideApplication|getApplicationContact|closeOffer\(/, "el panel no ejecuta nada por su cuenta");
+  assert.match(panel, /\{offerActions\(offer, true\)\.close && <li>Cerrar la oferta/, "«Cerrar la oferta» solo si el estado lo permite (una vencida no)");
 });
 
 // ------------------------------------------------------------------------------------------- datos personales

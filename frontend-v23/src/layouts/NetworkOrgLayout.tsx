@@ -1,4 +1,5 @@
 import { Navigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { Briefcase, Plus } from "lucide-react";
 import { useAuth } from "@/auth/AuthProvider";
 import { resolveExperienceRoute } from "@/auth/roles";
@@ -15,19 +16,18 @@ import { NetworkAdminSection } from "@/pages/network/NetworkAdminPages";
  * que el portal de agencias, con los mismos componentes (barra lateral, cabecera, navegación móvil), pero sin ninguna
  * pantalla de Care: el servidor las negaría (403 PRODUCT_NOT_AVAILABLE). Una organización con Care no entra aquí.
  */
-const ITEMS: AdminNavItem[] = [
-  { to: NETWORK_ONLY_BASE, end: true, icon: Briefcase, label: "Ofertas de trabajo" },
-  { to: `${NETWORK_ONLY_BASE}/nueva`, icon: Plus, label: "Nueva oferta" },
-];
-
-/** En el teléfono, etiquetas cortas para que quepan en la barra inferior. */
-const MOBILE_TABS: AdminNavItem[] = [
-  { to: NETWORK_ONLY_BASE, end: true, icon: Briefcase, label: "Ofertas" },
-  { to: `${NETWORK_ONLY_BASE}/nueva`, icon: Plus, label: "Nueva" },
-];
-
 export function NetworkOrgLayout() {
   const { activeOrganization, organizations, roles, user, logout, isPlatformAdmin } = useAuth();
+  const { t } = useTranslation("shell");
+  const ITEMS: AdminNavItem[] = [
+    { to: NETWORK_ONLY_BASE, end: true, icon: Briefcase, label: t("agency.items.network") },
+    { to: `${NETWORK_ONLY_BASE}/nueva`, icon: Plus, label: t("agency.items.networkNew") },
+  ];
+  // En el teléfono, etiquetas cortas para que quepan en la barra inferior.
+  const MOBILE_TABS: AdminNavItem[] = [
+    { to: NETWORK_ONLY_BASE, end: true, icon: Briefcase, label: t("agency.items.networkShort") },
+    { to: `${NETWORK_ONLY_BASE}/nueva`, icon: Plus, label: t("agency.items.networkNewShort") },
+  ];
   if (!activeOrganization && organizations.length > 1) return <Navigate to="/select-organization" replace />;
   if (!isNetworkOnly(activeOrganization)) return <Navigate to={resolveExperienceRoute(roles, isPlatformAdmin) ?? "/login"} replace />;
   const groups: AdminNavGroup[] = [{ label: "ETNARA Network", items: ITEMS }];

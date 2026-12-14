@@ -8,6 +8,7 @@ No es el backend: el comportamiento autorizado de verdad lo decide N1. Cada peti
 import copy
 import json
 import re
+from datetime import datetime, timedelta, timezone
 
 API = "https://api.capturas.invalid"
 TOKEN = "token-ficticio-n3"
@@ -22,6 +23,34 @@ ORGS = {
     ORG_NO: {"id": ORG_NO, "name": "Hogar Ficticio Solo Network", "type": "AGENCY", "membershipStatus": "ACTIVE", "roles": ["ORGANIZATION_ADMIN"], "features": [], "products": ["NETWORK"]},
     ORG_C: {"id": ORG_C, "name": "Agencia Ficticia Solo Care", "type": "AGENCY", "membershipStatus": "ACTIVE", "roles": ["ORGANIZATION_ADMIN"], "features": [], "products": ["CARE"]},
 }
+# Reloj del servidor ficticio (fijo, para que las pruebas no dependan del día): las reglas de tiempo de 198 se aplican contra él.
+NOW = datetime(2026, 12, 14, 23, 0, tzinfo=timezone.utc)
+# credential_types con wallet_enabled tras la migración 191 (LEY_300, BACKGROUND_CHECK e INTERNAL_TRAINING apagados).
+WALLET_ENABLED = {"CPR", "BLS", "IDENTITY", "PROFESSIONAL_LICENSE"}
+ROLES = {"Cuidador/a", "Acompañante", "Asistente de cuidado personal", "Cuidado nocturno", "Relevo (respiro familiar)"}
+SETTINGS = {"DOMICILIO", "HOGAR_ENVEJECIENTES", "CENTRO_DIURNO"}
+
+
+def ts(v):
+    return datetime.fromisoformat(v.replace("Z", "+00:00")) if v else None
+
+
+def iso(d):
+    return d.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def text_problem(t):
+    """Versión reducida de app_network_text_problem (198): correo, usuario, enlace, teléfono, dirección, salud."""
+    t = (t or "").lower()
+    if re.search(r"[\w.%+-]+@[\w.-]+\.[a-z]{2,}", t): return "EMAIL"
+    if re.search(r"(^|[^\w])@[\w_.]{2,}", t): return "HANDLE"
+    if re.search(r"(https?://|www\.)", t): return "LINK"
+    if len(re.sub(r"[^0-9]", "", t)) >= 7: return "PHONE"
+    if re.search(r"\b(calle|ave|avenida|carr|urb|apt|edificio)\b\.?[^,;\n]{0,40}[0-9]", t): return "ADDRESS"
+    if re.search(r"\b(alzheimer|demencia|parkinson|diabet|c[aá]ncer|dialisis|diálisis)", t): return "HEALTH"
+    return None
+
+
 OFFER_KEYS = {"title", "description", "role", "careSetting", "municipality", "startsAt", "endsAt", "payType", "payAmountCents", "seats", "requiredCredentialCodes"}
 
 
@@ -34,7 +63,7 @@ def offer(n, **over):
             "role": "Cuidado nocturno", "careSetting": "DOMICILIO", "municipality": "Ponce", "startsAt": "2027-01-10T02:00:00Z", "endsAt": "2027-01-10T10:00:00Z",
             "payType": "HOURLY", "payAmountCents": 1800, "estimatedTotalCents": 14400, "seats": 5, "seatsTaken": 0, "hired": 0, "applicationsOpen": 0,
             "requiredCredentialCodes": ["CPR", "IDENTITY"], "publishedAt": "2026-12-12T12:00:00Z", "expiresAt": "2027-01-09T22:00:00Z", "pausedReason": None,
-            "closedAt": None, "createdAt": f"2026-12-{10 + n % 5:02d}T12:00:00Z"}
+            "closedAt": None, "closedReason": None, "createdAt": f"2026-12-{10 + n % 5:02d}T12:00:00Z"}
     base.update(over)
     return base
 
@@ -58,14 +87,14 @@ def seed():
     o4 = offer(4, status="PAUSED", pausedReason="IDENTITY", title="Asistente en centro diurno", careSetting="CENTRO_DIURNO", municipality="Mayagüez", seats=2)
     o5 = offer(5, status="FILLED", title="Turno de tarde", seats=1, payType="PER_SHIFT", payAmountCents=14000, estimatedTotalCents=14000)
     o6 = offer(6, status="CLOSED", title="Cuidado de día en Arecibo", municipality="Arecibo", closedAt="2026-12-11T12:00:00Z")
-    o7 = offer(7, status="EXPIRED", title="Turno nocturno en Yauco", municipality="Yauco", seats=2)
+    o7 = offer(7, status="EXPIRED", title="Turno nocturno en Yauco", municipality="Yauco", seats=2, startsAt="2026-12-14T02:00:00Z", endsAt="2026-12-14T10:00:00Z", expiresAt="2026-12-13T22:00:00Z")
     apps = {
         o1["id"]: [appl(1, "SUBMITTED", credentialsIncluded=2), appl(2, "SHORTLISTED"), appl(3, "SELECTED", selectedAt="2026-12-14T16:00:00Z", acceptanceDeadline="2026-12-16T16:00:00Z"),
                    appl(4, "ACCEPTED", joinConsent=True, acceptedAt="2026-12-14T18:00:00Z", credentialsIncluded=1),
                    appl(5, "ACCEPTED", joinConsent=False, contactShared=True, acceptedAt="2026-12-14T18:30:00Z"),
                    appl(6, "REJECTED"), appl(7, "HIRED", hireMode="IN_ETNARA", hiredAt="2026-12-12T12:00:00Z", joinConsent=True)],
         o3["id"]: [appl(8, "SUBMITTED")], o5["id"]: [appl(9, "HIRED", hireMode="EXTERNAL", hiredAt="2026-12-12T12:00:00Z", contactShared=True)],
-        o7["id"]: [appl(10, "ACCEPTED", joinConsent=False, acceptedAt="2026-12-13T12:00:00Z")],
+        o7["id"]: [appl(10, "ACCEPTED", joinConsent=True, acceptedAt="2026-12-13T12:00:00Z")],
     }
     n1 = offer(11, title="Acompañante nocturno (solo Network)", municipality="Guaynabo", seats=2)
     apps[n1["id"]] = [appl(11, "ACCEPTED", joinConsent=False, contactShared=True, acceptedAt="2026-12-14T18:00:00Z"),
@@ -85,7 +114,8 @@ class Backend:
     # ---------------------------------------------------------------- helpers
     def _recount(self, o):
         apps = self.apps.get(o["id"], [])
-        o["seatsTaken"] = sum(a["status"] in ("SELECTED", "ACCEPTED", "HIRED") for a in apps)
+        # app_network_seats_taken: una selección con el plazo vencido ya no ocupa plaza.
+        o["seatsTaken"] = sum(a["status"] in ("ACCEPTED", "HIRED") or (a["status"] == "SELECTED" and ts(a["acceptanceDeadline"]) > NOW) for a in apps)
         o["hired"] = sum(a["status"] == "HIRED" for a in apps)
         o["applicationsOpen"] = sum(a["status"] in ("SUBMITTED", "SHORTLISTED", "SELECTED", "ACCEPTED") for a in apps)
 
@@ -96,11 +126,54 @@ class Backend:
                     return o, a
         return None, None
 
+    def block(self, o, p_open):
+        """app_network_offer_block (198)."""
+        if self.s.get("orgSuspended"):
+            return "NETWORK_ORGANIZATION_UNAVAILABLE"
+        if o["status"] == "PAUSED":
+            return "NETWORK_OFFER_PAUSED"
+        if self.s.get("noIdentity"):
+            return "NETWORK_IDENTITY_REQUIRED"
+        if o["status"] == "CLOSED" and (p_open or o.get("closedReason") == "CENTRAL"):
+            return "NETWORK_OFFER_NOT_OPEN"
+        if p_open and (o["status"] != "PUBLISHED" or ts(o["expiresAt"]) <= NOW or ts(o["startsAt"]) <= NOW):
+            return "NETWORK_OFFER_NOT_OPEN"
+        return None
+
+    def save_problem(self, body):
+        """app_network_org_save_offer (198) + offerSchema estricto (rutas)."""
+        if not isinstance(body, dict) or set(body) - OFFER_KEYS or not {"title", "role", "careSetting", "municipality", "startsAt", "endsAt", "payType", "payAmountCents"} <= set(body):
+            return ("INVALID_PAYLOAD", 400)
+        if not (5 <= len(body["title"].strip()) <= 80) or len(body.get("description") or "") > 1000 or body["role"] not in ROLES or body["careSetting"] not in SETTINGS:
+            return ("INVALID_PAYLOAD", 400)
+        if not isinstance(body.get("seats", 1), int) or not 1 <= body.get("seats", 1) <= 20 or len(body.get("requiredCredentialCodes") or []) > 10:
+            return ("INVALID_PAYLOAD", 400)
+        if text_problem(body["title"]) or text_problem(body.get("description")):
+            return ("NETWORK_TEXT_NOT_ALLOWED", 422)
+        st, en = ts(body["startsAt"]), ts(body["endsAt"])
+        if st < NOW + timedelta(hours=1) or st > NOW + timedelta(days=180) or en <= st or en > st + timedelta(hours=24):
+            return ("NETWORK_OFFER_SCHEDULE_INVALID", 400)
+        if body["payType"] not in ("HOURLY", "PER_SHIFT") or not 100 <= body["payAmountCents"] <= 10_000_000:
+            return ("NETWORK_OFFER_PAY_REQUIRED", 400)
+        if any(c not in WALLET_ENABLED for c in body.get("requiredCredentialCodes") or []):
+            return ("NETWORK_OFFER_CREDENTIAL_INVALID", 400)
+        return None
+
+    @staticmethod
+    def computed(body):
+        st, en = ts(body["startsAt"]), ts(body["endsAt"])
+        total = body["payAmountCents"] if body["payType"] == "PER_SHIFT" else round(body["payAmountCents"] * (en - st).total_seconds() / 3600)
+        return {**body, "startsAt": iso(st), "endsAt": iso(en), "estimatedTotalCents": total, "seats": body.get("seats", 1),
+                "requiredCredentialCodes": sorted(set(body.get("requiredCredentialCodes") or [])), "description": (body.get("description") or "").strip() or None,
+                "title": body["title"].strip()}
+
     def me(self):
         orgs = [copy.deepcopy(ORGS[o]) for o in self.s.get("orgs", [ORG_CN])]
         for o in orgs:
             if self.s.get("noProducts"):
                 o.pop("products", None)
+            if self.s.get("emptyProducts"):
+                o["products"] = []
             if self.s.get("role"):
                 o["roles"] = [self.s["role"]]
         return {"user": {"id": uid(9), "email": "admin.ficticia@example.invalid", "phone": None}, "platformAdmin": False, "organizations": orgs}
@@ -157,15 +230,17 @@ class Backend:
         if rest == "/offers" and method == "GET":
             for o in offers:
                 self._recount(o)
-            return ok({"items": sorted(offers, key=lambda o: o["createdAt"], reverse=True)})
+            return ok({"items": [self._offer_view(o) for o in sorted(offers, key=lambda o: o["createdAt"], reverse=True)]})
         if rest == "/offers" and method == "POST":
-            if not isinstance(body, dict) or set(body) - OFFER_KEYS:
-                return err("INVALID_PAYLOAD", 400)
+            problem = self.save_problem(body)
+            if problem:
+                return err(*problem)
+            if sum(o["status"] == "DRAFT" for o in offers) >= 100:
+                return err("NETWORK_DRAFT_LIMIT", 409)
             self.next += 1
-            o = offer(0, **body)
+            o = offer(0, **self.computed(body))
             o.update({"id": uid(self.next), "status": "DRAFT", "publishedAt": None, "expiresAt": None, "pausedReason": None, "closedAt": None,
-                      "createdAt": "2026-12-14T23:59:00Z", "seatsTaken": 0, "hired": 0, "applicationsOpen": 0})
-            o["estimatedTotalCents"] = body["payAmountCents"] if body["payType"] == "PER_SHIFT" else None
+                      "closedReason": None, "createdAt": iso(NOW), "seatsTaken": 0, "hired": 0, "applicationsOpen": 0})
             offers.append(o)
             return ok({"id": o["id"]}, 201)
         m = re.match(r"^/offers/([^/]+)(/[a-z]+)?$", rest)
@@ -176,28 +251,43 @@ class Backend:
             sub = m.group(2) or ""
             self._recount(o)
             if sub == "" and method == "GET":
-                return ok({"offer": o})
+                return ok({"offer": self._offer_view(o)})
             if sub == "" and method == "PUT":
+                problem = self.save_problem(body)
+                if problem:
+                    return err(*problem)
                 if o["status"] != "DRAFT":
                     return err("NETWORK_OFFER_NOT_EDITABLE", 409)
-                o.update(body)
+                o.update(self.computed(body))
                 return ok({"id": o["id"]})
             if sub == "/publish":
+                if not isinstance(body or {}, dict) or set(body or {}) - {"expiresAt"}:
+                    return err("INVALID_PAYLOAD", 400)
                 if s.get("noIdentity"):
                     return err("NETWORK_IDENTITY_REQUIRED", 409)
                 if o["status"] != "DRAFT":
                     return err("NETWORK_OFFER_NOT_EDITABLE", 409)
-                o.update({"status": "PUBLISHED", "publishedAt": "2026-12-14T23:59:00Z", "expiresAt": (body or {}).get("expiresAt") or o["startsAt"]})
+                if ts(o["startsAt"]) < NOW + timedelta(hours=1):
+                    return err("NETWORK_OFFER_SCHEDULE_INVALID", 400)
+                wanted = ts((body or {}).get("expiresAt")) or ts(o["startsAt"])
+                exp = min(wanted, ts(o["startsAt"]), NOW + timedelta(days=30))
+                if exp <= NOW:
+                    return err("NETWORK_OFFER_SCHEDULE_INVALID", 400)
+                o.update({"status": "PUBLISHED", "publishedAt": iso(NOW), "expiresAt": iso(exp)})
                 return ok({"status": "PUBLISHED", "expiresAt": o["expiresAt"]})
             if sub == "/resume":
-                if o["status"] != "PAUSED" or o["pausedReason"] not in ("IDENTITY", "NETWORK_OFF", "SUSPENDED"):
+                if s.get("noIdentity"):
+                    return err("NETWORK_IDENTITY_REQUIRED", 409)
+                if (o["status"] != "PAUSED" or o["pausedReason"] not in ("IDENTITY", "NETWORK_OFF", "SUSPENDED") or ts(o["expiresAt"]) <= NOW
+                        or ts(o["startsAt"]) <= NOW or s.get("orgSuspended") or s.get("pendingReports")):
                     return err("NETWORK_OFFER_NOT_RESUMABLE", 409)
                 o.update({"status": "PUBLISHED", "pausedReason": None})
                 return ok({"status": "PUBLISHED"})
             if sub == "/close":
                 if o["status"] not in ("DRAFT", "PUBLISHED", "PAUSED", "FILLED"):
                     return err("NETWORK_OFFER_NOT_CLOSABLE", 409)
-                o.update({"status": "CLOSED", "pausedReason": None, "closedAt": "2026-12-14T23:59:00Z"})
+                reason = "CENTRAL" if o["status"] == "PAUSED" and o["pausedReason"] in ("CENTRAL", "REPORTS") else "ORGANIZATION"
+                o.update({"status": "CLOSED", "pausedReason": None, "closedAt": iso(NOW), "closedReason": reason})
                 for a in self.apps.get(o["id"], []):
                     if a["status"] in ("SUBMITTED", "SHORTLISTED", "SELECTED", "ACCEPTED"):
                         a["status"] = "CLOSED"
@@ -211,6 +301,8 @@ class Backend:
                 return err("NETWORK_APPLICATION_NOT_FOUND", 404)
             what = m.group(2)
             if what == "decision":
+                if not isinstance(body, dict) or set(body) != {"action"}:
+                    return err("INVALID_PAYLOAD", 400)
                 act = (body or {}).get("action")
                 if act == "SHORTLIST":
                     if a["status"] != "SUBMITTED":
@@ -219,14 +311,13 @@ class Backend:
                 elif act == "SELECT":
                     if a["status"] not in ("SUBMITTED", "SHORTLISTED"):
                         return err("NETWORK_APPLICATION_STATE", 409)
-                    if o["status"] == "PAUSED":
-                        return err("NETWORK_OFFER_PAUSED", 409)
-                    if o["status"] != "PUBLISHED":
-                        return err("NETWORK_OFFER_NOT_OPEN", 409)
+                    b = self.block(o, True)
+                    if b:
+                        return err(b, 409)
                     self._recount(o)
                     if o["seatsTaken"] >= o["seats"]:
                         return err("NETWORK_OFFER_FULL", 409)
-                    a.update({"status": "SELECTED", "selectedAt": "2026-12-14T23:59:00Z", "acceptanceDeadline": "2026-12-16T23:59:00Z"})
+                    a.update({"status": "SELECTED", "selectedAt": iso(NOW), "acceptanceDeadline": iso(min(NOW + timedelta(hours=48), ts(o["startsAt"])))})
                 elif act == "REJECT":
                     if a["status"] not in ("SUBMITTED", "SHORTLISTED", "SELECTED"):
                         return err("NETWORK_APPLICATION_STATE", 409)
@@ -237,21 +328,33 @@ class Backend:
             if what == "hire":
                 if a["status"] != "ACCEPTED":
                     return err("NETWORK_APPLICATION_STATE", 409)
-                if o["status"] == "PAUSED":
-                    return err("NETWORK_OFFER_PAUSED", 409)
+                b = self.block(o, False)
+                if b:
+                    return err(b, 409)
                 org_has_care = "CARE" in ORGS[org]["products"] and not s.get("careTurnedOff")
                 if a["joinConsent"] and not org_has_care:
                     return err("NETWORK_HIRE_MODE_CHANGED", 409)
-                a.update({"status": "HIRED", "hireMode": "IN_ETNARA" if a["joinConsent"] else "EXTERNAL", "hiredAt": "2026-12-14T23:59:00Z"})
+                # Al contratar se borran las credenciales incluidas (198).
+                a.update({"status": "HIRED", "hireMode": "IN_ETNARA" if a["joinConsent"] else "EXTERNAL", "hiredAt": iso(NOW), "credentialsIncluded": 0})
                 self._recount(o)
                 if o["hired"] >= o["seats"] and o["status"] in ("PUBLISHED", "PAUSED"):
-                    o["status"] = "FILLED"
+                    o.update({"status": "FILLED", "pausedReason": None})
+                    for r in self.apps.get(o["id"], []):
+                        if r["status"] in ("SUBMITTED", "SHORTLISTED"):
+                            r["status"] = "CLOSED"
                 return ok({"status": "HIRED", "hireMode": a["hireMode"]})
             if what == "contact":
-                if not a["contactShared"] or a["status"] not in ("ACCEPTED", "HIRED"):
+                b = self.block(o, False)
+                if b:
+                    return err(b, 409)
+                within = a["status"] == "ACCEPTED" or (a["status"] == "HIRED" and ts(a["hiredAt"]) > NOW - timedelta(days=30))
+                if not a["contactShared"] or not within:
                     return err("NETWORK_CONTACT_NOT_SHARED", 404)
                 return ok({"contact": {"phone": "787-555-0100", "email": "contacto.ficticio@example.invalid"}})
             if what == "credentials":
+                b = self.block(o, False)
+                if b:
+                    return err(b, 409)
                 if s.get("walletOff"):
                     return err("NETWORK_CREDENTIALS_UNAVAILABLE", 409)
                 if a["status"] not in ("SUBMITTED", "SHORTLISTED", "SELECTED", "ACCEPTED"):
@@ -262,6 +365,11 @@ class Backend:
                           "expiresAt": "2026-11-30", "status": "expired", "verifiedByOrganization": False}]
                 return ok({"items": items[: a["credentialsIncluded"]]})
         return err("NETWORK_OFFER_NOT_FOUND", 404)
+
+    @staticmethod
+    def _offer_view(o):
+        """app_network_org_offers no devuelve closed_reason."""
+        return {k: v for k, v in o.items() if k != "closedReason"}
 
     @staticmethod
     def _view(a):

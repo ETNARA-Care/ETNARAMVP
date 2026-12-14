@@ -18,6 +18,20 @@
   - `products` en MeOrganization y la clave i18n shell agency.items.network.
 - Pruebas de N2 ajustadas: 2 aserciones de tests/n2-network-cuidadora.test.mjs ahora admiten la sección Network de agencias y la línea de avisos ampliada.
 - Navegador: scripts/n3-capturas (backend ficticio con las reglas de estado de 198).
+- Revisión independiente R2 (sesión aparte): NO APROBADO por B1. La interfaz ofrecía pedir Ley 300 y antecedentes, y el servidor los rechaza (191: `wallet_enabled = false`). Correcciones:
+  - B1: solo CPR, BLS, identificación y licencia, y texto corregido.
+  - I1: con `products: []`, portal solo Network con «desactivado», nunca el de Care.
+  - I2: «Cerrar la oferta» en el panel de modo cambiado solo si el estado lo permite.
+  - I3: el backend ficticio aplica las reglas de 198 (offer_block, códigos habilitados, offerSchema estricto, horario respecto a la hora del servidor, LEAST de vencimiento y plazo, closed_reason, plazas en vivo, contacto 30 días, borrado de credenciales y cierre al cubrir).
+  - M1: la identidad vigente bloquea seleccionar, contratar, contacto y credenciales.
+  - M2: mensaje del contacto vencido.
+  - M3: sin la promesa «ETNARA te avisará».
+  - M4: cerrar una oferta en revisión la deja cerrada por ETNARA.
+  - M5: el aviso busca primero las ofertas con solicitudes, de 3 en 3.
+  - M6: la campana elige el portal según los productos.
+  - M7: la identidad se refresca tras NETWORK_IDENTITY_REQUIRED.
+  - M8 a M10: textos, vencimiento incompleto, `key` de la lista, `role="status"`, i18n del portal solo Network y línea en blanco final.
+- Interacción: 13 flujos OK, con 2 nuevos: validación del servidor; identidad vencida, oferta vencida y productos vacíos.
 
 ## 2026-12-14 (18:08) — N2 cerrado funcionalmente; plan de N3
 

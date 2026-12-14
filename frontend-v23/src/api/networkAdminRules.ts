@@ -38,15 +38,19 @@ export interface OfferInput {
 }
 
 export const OFFER_ROLES = ["Cuidador/a", "Acompañante", "Asistente de cuidado personal", "Cuidado nocturno", "Relevo (respiro familiar)"] as const;
-/** Códigos que el servidor acepta como requisito (credential_types con wallet_enabled; INTERNAL_TRAINING no). */
-export const REQUIRABLE_CODES = ["CPR", "BLS", "IDENTITY", "PROFESSIONAL_LICENSE", "LEY_300", "BACKGROUND_CHECK"] as const;
+/**
+ * Códigos que el servidor acepta como requisito: `credential_types` con `wallet_enabled` (198, save_offer). La migración
+ * 191 apaga LEY_300, BACKGROUND_CHECK e INTERNAL_TRAINING, así que no se ofrecen (el servidor respondería
+ * NETWORK_OFFER_CREDENTIAL_INVALID). Si ETNARA habilita otro tipo, hay que añadirlo aquí.
+ */
+export const REQUIRABLE_CODES = ["CPR", "BLS", "IDENTITY", "PROFESSIONAL_LICENSE"] as const;
 
 export const OFFER_STATUS_LABELS: Record<OfferStatus, string> = {
   DRAFT: "Borrador", PUBLISHED: "Publicada", PAUSED: "En pausa", FILLED: "Cubierta", CLOSED: "Cerrada", EXPIRED: "Vencida",
 };
 export const PAUSED_REASON_LABELS: Record<PausedReason, string> = {
-  REPORTS: "Recibió reportes y ETNARA la está revisando. No puedes reanudarla; ETNARA te avisará.",
-  CENTRAL: "ETNARA la pausó para revisarla. No puedes reanudarla; ETNARA te avisará.",
+  REPORTS: "Recibió reportes y ETNARA la está revisando. No puedes reanudarla tú: si ETNARA la reanuda, volverá a «Publicadas».",
+  CENTRAL: "ETNARA la pausó para revisarla. No puedes reanudarla tú: si ETNARA la reanuda, volverá a «Publicadas».",
   IDENTITY: "La identidad verificada de tu organización no está vigente. Cuando ETNARA la renueve, podrás reanudarla.",
   NETWORK_OFF: "ETNARA Network estuvo desactivado para tu organización. Si ya está activo, puedes reanudarla.",
   SUSPENDED: "Tu organización estuvo suspendida. Si ya está activa, puedes reanudarla.",
@@ -97,16 +101,18 @@ export const profileVisible = (s: string) => (LIVE as readonly string[]).include
  * - contacto: solo si ella lo compartió, ACCEPTED o HIRED, con la oferta no pausada (el servidor limita a 30 días tras contratar);
  * - credenciales: solo las incluidas, con la solicitud abierta y la oferta no pausada ni cerrada.
  */
-export function applicationActions(a: Pick<OrgApplication, "status" | "contactShared" | "credentialsIncluded">, o: Pick<OrgOffer, "status" | "seats" | "seatsTaken">) {
-  const offerUsable = o.status !== "PAUSED" && o.status !== "CLOSED";
+export function applicationActions(a: Pick<OrgApplication, "status" | "contactShared" | "credentialsIncluded">, o: Pick<OrgOffer, "status" | "seats" | "seatsTaken">, identityVerified = true) {
+  // offer_block (198): seleccionar, contratar, contacto y credenciales exigen además la identidad verificada vigente.
+  const offerUsable = o.status !== "PAUSED" && o.status !== "CLOSED" && identityVerified;
   return {
     shortlist: a.status === "SUBMITTED",
-    select: (a.status === "SUBMITTED" || a.status === "SHORTLISTED") && o.status === "PUBLISHED" && o.seatsTaken < o.seats,
+    select: (a.status === "SUBMITTED" || a.status === "SHORTLISTED") && o.status === "PUBLISHED" && o.seatsTaken < o.seats && identityVerified,
     selectBlockedFull: (a.status === "SUBMITTED" || a.status === "SHORTLISTED") && o.status === "PUBLISHED" && o.seatsTaken >= o.seats,
     reject: a.status === "SUBMITTED" || a.status === "SHORTLISTED" || a.status === "SELECTED",
     hire: a.status === "ACCEPTED" && offerUsable,
-    contact: a.contactShared && (a.status === "ACCEPTED" || a.status === "HIRED") && o.status !== "PAUSED",
+    contact: a.contactShared && (a.status === "ACCEPTED" || a.status === "HIRED") && o.status !== "PAUSED" && identityVerified,
     credentials: a.credentialsIncluded > 0 && (a.status === "SUBMITTED" || a.status === "SHORTLISTED" || a.status === "SELECTED" || a.status === "ACCEPTED") && offerUsable,
+    blockedByIdentity: !identityVerified && (a.status === "SUBMITTED" || a.status === "SHORTLISTED" || a.status === "ACCEPTED" || (a.contactShared && a.status === "HIRED")),
   };
 }
 
@@ -257,7 +263,7 @@ export const NETWORK_ADMIN_MESSAGES: Record<string, string> = {
   NETWORK_OFFER_NOT_EDITABLE: "Solo se pueden editar o publicar borradores. Para cambiar una oferta publicada, ciérrala y duplícala.",
   NETWORK_OFFER_LIMIT: "Llegaste al máximo de ofertas activas. Cierra alguna para publicar otra.",
   NETWORK_DRAFT_LIMIT: "Llegaste al máximo de 100 borradores.",
-  NETWORK_IDENTITY_REQUIRED: "Para publicar, la identidad de tu organización tiene que estar verificada por ETNARA.",
+  NETWORK_IDENTITY_REQUIRED: "La identidad de tu organización tiene que estar verificada y vigente por ETNARA para publicar, seleccionar, ver contactos o credenciales y confirmar contrataciones.",
   NETWORK_OFFER_NOT_RESUMABLE: "Esta oferta no se puede reanudar: ya venció, el turno empezó, la organización no está activa o tiene reportes pendientes.",
   NETWORK_OFFER_NOT_CLOSABLE: "Esta oferta ya no se puede cerrar.",
   NETWORK_APPLICATION_STATE: "La solicitud cambió de estado. Actualiza la página.",
@@ -267,7 +273,7 @@ export const NETWORK_ADMIN_MESSAGES: Record<string, string> = {
   NETWORK_ORGANIZATION_UNAVAILABLE: "Tu organización no está activa en ETNARA Network en este momento.",
   NETWORK_JOIN_CONSENT_REQUIRED: "La cuidadora no ha dado su consentimiento para unirse a tu equipo.",
   NETWORK_CREDENTIALS_UNAVAILABLE: "Las credenciales no están disponibles en este momento.",
-  NETWORK_CONTACT_NOT_SHARED: "La cuidadora no compartió contacto o ya no está disponible.",
+  NETWORK_CONTACT_NOT_SHARED: "El contacto ya no está disponible: solo se puede ver mientras la solicitud está aceptada y durante 30 días después de confirmar la contratación.",
   PRODUCT_NOT_AVAILABLE_FOR_MODALITY: "ETNARA Network no está disponible para proveedores independientes.",
 };
 export function networkAdminErrorMessage(error: unknown, fallback = "Algo no salió bien. Inténtalo de nuevo."): string {

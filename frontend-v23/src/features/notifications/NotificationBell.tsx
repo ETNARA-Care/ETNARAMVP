@@ -7,7 +7,8 @@ import { useNotifications } from "./useNotifications";
 import { notificationTime } from "./notificationTime";
 import { isNetworkCaregiverNotice } from "@/api/networkRules";
 import { isNetworkAdminNotice, networkAdminNoticeTarget } from "@/api/networkAdminRules";
-import { AGENCY_NETWORK_BASE, NETWORK_ONLY_BASE } from "@/auth/products";
+import { AGENCY_NETWORK_BASE, isNetworkOnly, NETWORK_ONLY_BASE } from "@/auth/products";
+import { useAuth } from "@/auth/AuthProvider";
 
 /** Campana conectada a la bandeja real del usuario autenticado. `onDark`: cabecera oscura (ETNARA central). */
 export function NotificationBell({ onDark = false }: { onDark?: boolean } = {}) {
@@ -15,6 +16,7 @@ export function NotificationBell({ onDark = false }: { onDark?: boolean } = {}) 
   const navigate = useNavigate();
   const location = useLocation();
   const { items, unread, error, reload, markRead, markAllRead } = useNotifications();
+  const { activeOrganization } = useAuth();
   const { t, i18n } = useTranslation("common");
   const language = i18n.resolvedLanguage === "en" ? "en" : "es";
 
@@ -45,7 +47,7 @@ export function NotificationBell({ onDark = false }: { onDark?: boolean } = {}) 
     // Solo los avisos de la cuidadora: los de administración de Network (N3) siguen su camino actual.
     // N3 · avisos de Network para la administración: abren la oferta o la solicitud en su portal (solo Network o agencias).
     if (isNetworkAdminNotice(type)) {
-      navigate(networkAdminNoticeTarget(location.pathname.startsWith(NETWORK_ONLY_BASE) ? NETWORK_ONLY_BASE : AGENCY_NETWORK_BASE, entityType, entityId));
+      navigate(networkAdminNoticeTarget(isNetworkOnly(activeOrganization) ? NETWORK_ONLY_BASE : AGENCY_NETWORK_BASE, entityType, entityId));
       return;
     }
     if (type === "NETWORK_OFFER_MATCH") {

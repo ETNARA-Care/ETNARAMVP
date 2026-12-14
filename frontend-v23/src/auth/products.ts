@@ -17,10 +17,14 @@ export function orgProducts(org: Pick<MeOrganization, "products"> | null | undef
   return { status: "known", care: p.includes("CARE"), network: p.includes("NETWORK") };
 }
 
-/** Organización solo Network: el portal de agencias (Care) no sirve; se abre /organizacion/network. */
+/**
+ * Organización sin Care: el portal de agencias no sirve (todas sus pantallas responden 403); se abre /organizacion/network.
+ * Incluye `products: []` (Network desactivado y sin Care): allí se explica que Network está desactivado, en vez de un
+ * portal de Care roto. Con el campo ausente (backend anterior) no se decide nada: se queda el portal de siempre.
+ */
 export function isNetworkOnly(org: Pick<MeOrganization, "products"> | null | undefined): boolean {
   const p = orgProducts(org);
-  return p.status === "known" && p.network && !p.care;
+  return p.status === "known" && !p.care;
 }
 
 /** La organización tiene Network y la persona es su administración (el único rol que admite el backend, 198). */

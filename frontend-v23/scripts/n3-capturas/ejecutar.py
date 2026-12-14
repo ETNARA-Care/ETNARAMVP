@@ -285,9 +285,50 @@ def interaccion():
         assert not errs, errs
         return ["menú «Más» en móvil", "sin desplazamiento horizontal"]
 
+    def f12(b):
+        """El servidor manda: rechaza texto con teléfono, horario en el pasado; nunca se ofrecen Ley 300 ni antecedentes."""
+        ctx, pg, be, errs = open_page(b, "/agency/network/nueva")
+        codes = pg.locator("[data-code]").evaluate_all("els => els.map(e => e.getAttribute('data-code'))")
+        assert codes == ["CPR", "BLS", "IDENTITY", "PROFESSIONAL_LICENSE"], codes
+        pg.get_by_test_id("f-title").fill("Turno con teléfono"); pg.get_by_test_id("f-role").select_option("Acompañante")
+        pg.get_by_test_id("f-setting").select_option("DOMICILIO"); pg.get_by_test_id("f-municipality").select_option("Ponce")
+        pg.get_by_test_id("f-start-date").fill("2027-01-20"); pg.get_by_test_id("f-start-time").fill("14:00")
+        pg.get_by_test_id("f-end-date").fill("2027-01-20"); pg.get_by_test_id("f-end-time").fill("20:00"); pg.get_by_test_id("f-pay").fill("17")
+        pg.get_by_test_id("f-description").fill("Llamar al 787 555 0100")
+        pg.get_by_test_id("f-save").click()
+        expect(pg.get_by_role("alert")).to_contain_text("teléfonos")
+        pg.get_by_test_id("f-description").fill("")
+        pg.get_by_test_id("f-start-date").fill("2026-12-14"); pg.get_by_test_id("f-start-time").fill("08:00")
+        pg.get_by_test_id("f-end-date").fill("2026-12-14"); pg.get_by_test_id("f-end-time").fill("12:00")
+        pg.get_by_test_id("f-save").click()
+        expect(pg.get_by_role("alert")).to_contain_text("al menos 1 hora")
+        shot(pg, "i12_validacion_servidor", full=False)
+        assert sum(r["method"] == "POST" and r["path"].endswith("/network/offers") for r in be.log) == 2
+        ctx.close()
+        assert not errs, errs
+        return ["solo credenciales habilitadas (CPR, BLS, identificación, licencia)", "422 texto con teléfono → mensaje", "horario pasado → mensaje del servidor"]
+
+    def f13(b):
+        """Identidad vencida: sin seleccionar, contratar, contacto ni credenciales; oferta vencida: sin «Cerrar» en el panel."""
+        ctx, pg, be, errs = open_page(b, f"/agency/network/ofertas/{O1}/solicitudes/{A[5]}", {"noIdentity": True})
+        expect(pg.get_by_test_id("identity-blocks")).to_be_visible()
+        for t in ("hire", "show-contact", "select"):
+            expect(pg.get_by_test_id(t)).to_have_count(0)
+        ctx2, pg2, be2, errs2 = open_page(b, f"/agency/network/ofertas/{O7}/solicitudes/{A[10]}", {"careTurnedOff": True})
+        pg2.get_by_test_id("hire").click(); pg2.get_by_test_id("confirm-action").click()
+        expect(pg2.get_by_test_id("mode-changed")).to_be_visible()
+        expect(pg2.get_by_test_id("mode-changed")).not_to_contain_text("Cerrar la oferta")
+        shot(pg2, "i13_modo_cambiado_vencida", full=False)
+        ctx3, pg3, be3, errs3 = open_page(b, "/agency", {"orgs": [ORG_NO], "emptyProducts": True})
+        expect(pg3).to_have_url(re.compile(r"/organizacion/network$"))
+        expect(pg3.get_by_test_id("access-disabled")).to_be_visible()
+        ctx.close(); ctx2.close(); ctx3.close()
+        assert not (errs or errs2 or errs3), errs + errs2 + errs3
+        return ["identidad vencida bloquea seleccionar/contratar/contacto", "vencida + modo cambiado: sin «Cerrar la oferta»", "products [] → portal solo Network con «desactivado», no Care"]
+
     for name, fn in [("F1 crear y publicar", f1), ("F2 seleccionar no es contratar", f2), ("F3 contratar con Care", f3), ("F4 solo Network", f4),
                      ("F5 NETWORK_HIRE_MODE_CHANGED", f5), ("F6 duplicar como borrador", f6), ("F7 cerrar y reanudar", f7), ("F8 varias organizaciones", f8),
-                     ("F9 estados de acceso", f9), ("F10 avisos", f10), ("F11 menú móvil", f11)]:
+                     ("F9 estados de acceso", f9), ("F10 avisos", f10), ("F11 menú móvil", f11), ("F12 validación del servidor", f12), ("F13 identidad, vencida y sin productos", f13)]:
         flow(name, fn)
     (OUT / "interaccion.json").write_text(json.dumps(results, ensure_ascii=False, indent=1))
     (OUT / "peticiones.json").write_text(json.dumps(requests, ensure_ascii=False, indent=1))
