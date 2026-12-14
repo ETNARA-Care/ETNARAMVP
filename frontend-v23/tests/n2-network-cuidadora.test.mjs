@@ -129,6 +129,7 @@ test("una respuesta tardía no pisa a la última petición; se puede reportar de
   assert.equal(rules.isGone({ status: 400, code: "INVALID_ID" }), true);
   assert.equal(rules.isGone({ status: 404, code: "NETWORK_OFFER_NOT_FOUND" }), true);
   assert.equal(rules.isGone({ status: 500 }), false);
+  assert.equal((pages.match(/load\.notFound/g) ?? []).length, 2, "detalle y solicitar: oferta inexistente → «ya no está disponible», sin reintento inútil");
 });
 
 // ------------------------------------------------------------------------------------------- Care o solo Network

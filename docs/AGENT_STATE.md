@@ -13,6 +13,7 @@
   - INVALID_ID ya no se traduce como «oferta no disponible» fuera de la pantalla de la oferta;
   - la prueba de 44 px recorre todas las etiquetas;
   - documento de investigación: E1 (el código es JOIN_REQUIRED) y E3 (el vencimiento no cierra ACCEPTED; reactivar Care lo arregla).
+  - Revisión independiente R2c de esas correcciones: APROBADO CON OBSERVACIONES, sin bloqueantes ni importantes. Corregidos O1 (ApplyPage con oferta inexistente), O2 (E3) y O3 (líneas de E1).
   - Pendiente: las pruebas de React son estáticas (expresiones regulares); el comportamiento se comprueba en navegador con scripts/n2-capturas.
 - (5) El primer commit (0e2bad4) lleva un trailer «Claude-Session» copiado de un commit anterior (#323); no corresponde a esta sesión. No se reescribe el historial.
 

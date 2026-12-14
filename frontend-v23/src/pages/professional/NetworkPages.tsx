@@ -77,6 +77,11 @@ function ErrorState({ offline, message, onRetry }: { offline: boolean; message: 
   );
 }
 
+function GoneState() {
+  return <StateCard kind="empty" title="Esta oferta ya no está disponible" text="La organización la cerró o ya no recibe solicitudes."
+    action={<Link to="/profesional/ofertas" className="block"><Button fullWidth variant="secondary">Ver otras ofertas</Button></Link>} />;
+}
+
 function Segmented({ active }: { active: "offers" | "mine" }) {
   const cls = (on: boolean) => `flex min-h-11 flex-1 items-center justify-center rounded-[var(--radius-md)] text-[length:var(--text-small)] font-medium ${on ? "bg-[var(--color-surface)] text-[var(--color-navy-900)] shadow-sm" : "text-[var(--color-text-secondary)]"}`;
   return (
@@ -217,7 +222,7 @@ export function NetworkOfferPage() {
       <BackLink to="/profesional/ofertas" label="Ofertas de trabajo" />
       {load.state === "loading" ? <Spinner /> : load.state === "off" ? <SoonState /> : load.state === "error" ? (
         load.notFound
-          ? <StateCard kind="empty" title="Esta oferta ya no está disponible" text="La organización la cerró o ya no recibe solicitudes." action={<Link to="/profesional/ofertas" className="block"><Button fullWidth variant="secondary">Ver otras ofertas</Button></Link>} />
+          ? <GoneState />
           : <ErrorState offline={load.offline} message={load.message} onRetry={() => void reload()} />
       ) : <OfferDetail offer={load.data} />}
     </RequireProfile>
@@ -297,7 +302,7 @@ export function NetworkApplyPage() {
     <RequireProfile>
       <BackLink to={`/profesional/ofertas/${offerId}`} label="Volver a la oferta" />
       {load.state === "loading" ? <Spinner /> : load.state === "off" ? <SoonState /> : load.state === "error"
-        ? <ErrorState offline={load.offline} message={load.message} onRetry={() => void reload()} />
+        ? (load.notFound ? <GoneState /> : <ErrorState offline={load.offline} message={load.message} onRetry={() => void reload()} />)
         : <ApplyForm offer={load.data.offer} creds={load.data.creds} consent={load.data.consent} />}
     </RequireProfile>
   );
