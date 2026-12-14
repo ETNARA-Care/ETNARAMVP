@@ -7,7 +7,7 @@ import { Button, Modal, Select, Textarea, useToast } from "@/components/ui";
 import { getToken } from "@/auth/token";
 import {
   REMUNERATION_NOTICE, REPORT_REASONS, CARE_SETTING_LABELS, acceptPayload, applicationActions, applyReady, applyToOffer, canSubmitAccept, estimateLabel,
-  formatMoment, formatShift, fixedMode, isGone, isModeChanged, MODE_CHANGED_MESSAGE, requirementLabel, getNetworkConsent, getOffer, getOfferLogo, identityLabel, isNetworkOff, isOffline, isOpen, listMyApplications, listOffers,
+  canReportOffer, formatMoment, formatShift, fixedMode, isGone, isModeChanged, MODE_CHANGED_MESSAGE, requirementLabel, getNetworkConsent, getOffer, getOfferLogo, identityLabel, isNetworkOff, isOffline, isOpen, listMyApplications, listOffers,
   networkErrorMessage, payLabel, reportOffer, respondToSelection, revokeApplicationConsent, shareableCredentials, statusLabel, withdrawApplication,
   type CareSetting, type NetworkApplication, type NetworkConsent, type NetworkOffer, type ReportReason,
 } from "@/api/network";
@@ -395,7 +395,7 @@ export function NetworkReportPage() {
       {fromApplications ? <BackLink to="/profesional/ofertas/solicitudes" label="Mis solicitudes" /> : <BackLink to={`/profesional/ofertas/${offerId}`} label="Volver a la oferta" />}
       {done ? (
         <StateCard kind="success" title="Gracias por avisar" text="ETNARA revisará la oferta. La organización no sabrá quién la reportó."
-          action={<Button fullWidth variant="secondary" onClick={() => navigate("/profesional/ofertas")}>Volver a las ofertas</Button>} />
+          action={<Button fullWidth variant="secondary" onClick={() => navigate(fromApplications ? "/profesional/ofertas/solicitudes" : "/profesional/ofertas")}>{fromApplications ? "Volver a mis solicitudes" : "Volver a las ofertas"}</Button>} />
       ) : (
         <form onSubmit={submit} className="flex flex-col gap-4">
           <PageTitle title="Reportar oferta" description="Tu reporte es confidencial: la organización no sabrá quién lo envió." />
@@ -456,13 +456,13 @@ export function NetworkApplicationsPage() {
             <>
               {groups.open.length > 0 && (
                 <section className="flex flex-col gap-3" aria-label="Solicitudes activas">
-                  {groups.open.map((a) => <ApplicationCard key={a.id} a={a} focused={focus === a.id} onChanged={() => void reload(true)} />)}
+                  {groups.open.map((a) => <ApplicationCard key={a.id} a={a} focused={focus === a.id} onChanged={() => reload(true)} />)}
                 </section>
               )}
               {groups.past.length > 0 && (
                 <section className="flex flex-col gap-3" aria-label="Solicitudes anteriores">
                   <h2 className="text-[length:var(--text-small)] font-medium text-[var(--color-text-secondary)]">Anteriores</h2>
-                  {groups.past.map((a) => <ApplicationCard key={a.id} a={a} focused={focus === a.id} onChanged={() => void reload(true)} />)}
+                  {groups.past.map((a) => <ApplicationCard key={a.id} a={a} focused={focus === a.id} onChanged={() => reload(true)} />)}
                 </section>
               )}
             </>
@@ -475,10 +475,18 @@ export function NetworkApplicationsPage() {
 
 type Dialog = null | "withdraw" | "accept" | "decline" | "revoke";
 
-function ApplicationCard({ a, focused, onChanged }: { a: NetworkApplication; focused: boolean; onChanged: () => void }) {
+function ApplicationCard({ a, focused, onChanged }: { a: NetworkApplication; focused: boolean; onChanged: () => Promise<void> }) {
   const actions = applicationActions(a);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [modeChanged, setModeChanged] = useState(false);
+  // Cambio de Care/Network: mientras llega la lista nueva no se puede volver a aceptar; al llegar, el diálogo se monta de
+  // cero (todo desmarcado), aunque el modo haya vuelto a ser el mismo.
+  const [refreshing, setRefreshing] = useState(false);
+  const [mount, setMount] = useState(0);
+  async function modeChangedByServer() {
+    setModeChanged(true); setRefreshing(true);
+    try { await onChanged(); } finally { setMount((n) => n + 1); setRefreshing(false); }
+  }
   const hint = a.status === "SELECTED" ? remainingHint(a.acceptanceDeadline) : null;
   return (
     <article id={`solicitud-${a.id}`} data-testid="application-card" data-status={a.status}
@@ -525,19 +533,20 @@ function ApplicationCard({ a, focused, onChanged }: { a: NetworkApplication; foc
           {actions.withdraw && <Button fullWidth variant="ghost" onClick={() => setDialog("withdraw")} data-testid="withdraw-button">Retirar solicitud</Button>}
         </div>
       )}
-      <Link to={`/profesional/ofertas/${a.offerId}/reportar?desde=solicitudes`} className="inline-flex min-h-11 items-center gap-1.5 self-start text-[length:var(--text-small)] text-[var(--color-text-secondary)]" data-testid="report-from-application">
+      {/* cg_report (198) solo acepta ofertas publicadas, en pausa o vencidas: en las demás no se ofrece. */}
+      {canReportOffer(a.offerStatus) && <Link to={`/profesional/ofertas/${a.offerId}/reportar?desde=solicitudes`} className="inline-flex min-h-11 items-center gap-1.5 self-start text-[length:var(--text-small)] text-[var(--color-text-secondary)]" data-testid="report-from-application">
         <Flag size={15} aria-hidden /> Reportar esta oferta
-      </Link>
+      </Link>}
       <p className="text-[length:var(--text-caption)] text-[var(--color-text-secondary)]">Enviada el {formatMoment(a.createdAt)}{a.credentialsIncluded > 0 ? ` · ${a.credentialsIncluded} ${a.credentialsIncluded === 1 ? "credencial incluida" : "credenciales incluidas"}` : ""}</p>
       {/* Si el servidor dice que cambió Care/Network, se recarga la lista y el diálogo se vuelve a montar con todo desmarcado. */}
-      {dialog === "accept" && actions.accept && <AcceptDialog key={String(a.careAndNetwork)} a={a} modeChanged={modeChanged} onModeChanged={() => { setModeChanged(true); onChanged(); }}
-        onClose={() => { setDialog(null); setModeChanged(false); }} onDone={onChanged} />}
-      {(dialog === "withdraw" || dialog === "decline" || dialog === "revoke") && <ConfirmDialog kind={dialog} a={a} onClose={() => setDialog(null)} onDone={onChanged} />}
+      {dialog === "accept" && actions.accept && <AcceptDialog key={`${a.careAndNetwork}-${mount}`} a={a} modeChanged={modeChanged} refreshing={refreshing}
+        onModeChanged={() => void modeChangedByServer()} onClose={() => { setDialog(null); setModeChanged(false); }} onDone={() => void onChanged()} />}
+      {(dialog === "withdraw" || dialog === "decline" || dialog === "revoke") && <ConfirmDialog kind={dialog} a={a} onClose={() => setDialog(null)} onDone={() => void onChanged()} />}
     </article>
   );
 }
 
-function AcceptDialog({ a, modeChanged, onModeChanged, onClose, onDone }: { a: NetworkApplication; modeChanged: boolean; onModeChanged: () => void; onClose: () => void; onDone: () => void }) {
+function AcceptDialog({ a, modeChanged, refreshing, onModeChanged, onClose, onDone }: { a: NetworkApplication; modeChanged: boolean; refreshing: boolean; onModeChanged: () => void; onClose: () => void; onDone: () => void }) {
   const { profile } = useProfessional();
   const { show } = useToast();
   const [join, setJoin] = useState(false);
@@ -548,7 +557,7 @@ function AcceptDialog({ a, modeChanged, onModeChanged, onClose, onDone }: { a: N
   const hasPhone = Boolean(profile?.contactPhone);
 
   async function confirm() {
-    if (saving || !canSubmitAccept(a, { join })) return;
+    if (saving || refreshing || !canSubmitAccept(a, { join })) return;
     setSaving(true); setProblem(null);
     try {
       await respondToSelection(tokenOrThrow(), a.id, acceptPayload(a, { join, phone, email }));
@@ -563,7 +572,7 @@ function AcceptDialog({ a, modeChanged, onModeChanged, onClose, onDone }: { a: N
 
   return (
     <Modal open onClose={onClose} sheetOnMobile title="Aceptar la selección"
-      footer={<Button fullWidth loading={saving} disabled={!canSubmitAccept(a, { join })} onClick={() => void confirm()} data-testid="accept-confirm">Aceptar</Button>}>
+      footer={<Button fullWidth loading={saving || refreshing} disabled={refreshing || !canSubmitAccept(a, { join })} onClick={() => void confirm()} data-testid="accept-confirm">Aceptar</Button>}>
       <div className="flex flex-col gap-3 text-[var(--color-text-primary)]">
         {modeChanged && <p role="status" className="rounded-[var(--radius-md)] bg-[var(--color-warning-100)] px-3 py-2.5 text-[length:var(--text-small)] text-[var(--color-text-primary)]" data-testid="mode-changed">{MODE_CHANGED_MESSAGE}</p>}
         <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">{a.title} · {a.organizationName} · {payLabel(a)}</p>

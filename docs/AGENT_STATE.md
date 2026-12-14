@@ -6,7 +6,14 @@
 - (1) Care/Network: investigación en solo lectura → docs/network/N2_INVESTIGACION_CARE_NETWORK.md. Las dos reglas leen la misma columna (`organizations.care_enabled`); solo difieren si ETNARA Central cambia productos entre la carga y «Aceptar». Corrección en el frontend: con NETWORK_JOIN_REQUIRED, JOIN_NOT_APPLICABLE o CONTACT_NOT_APPLICABLE se recarga la lista y el diálogo se vuelve a montar desmarcado. Lo ya aceptado o contratado usa el modo fijado por el servidor (`joinConsent` / `hireMode`).
 - (2) Barra inferior: las superposiciones de las capturas eran un efecto de `full_page`. Ahora cada pantalla se captura arriba y al final del desplazamiento. Nuevo scripts/n2-capturas/accesibilidad.py: 23 pantallas × 5 tamaños (320×568, 375×667, 390×844, 430×932, 667×375), con desplazamiento horizontal, último contenido sobre la barra, controles sin tapar, 44 px y axe-core 4.10.3. Arreglado: cabecera del Perfil Profesional sobre la barra (el panel de avisos quedaba debajo en horizontal); enlaces con botón del tamaño del botón; contraste (gris tenue → secundario; ámbar sobre ámbar → texto oscuro). Quedan dos avisos de componentes compartidos con agencias que N2 no cambia: «Marcar todas» de la campana (32 px) y el contraste de las etiquetas inactivas de la barra inferior.
 - (3) Credenciales requeridas con nombre (`requirementLabel`); los códigos se conservan (data-code, contratos sin cambios).
-- (4) Correcciones post-R2 enviadas a una revisión independiente nueva (R2b).
+- (4) Revisión independiente R2b de las correcciones post-R2: APROBADO CON OBSERVACIONES, sin bloqueantes; todas las correcciones de R2 son correctas. Corregido después:
+  - (importante) «Reportar» desde «Mis solicitudes» solo con la oferta PUBLISHED, PAUSED o EXPIRED, que son las que acepta cg_report;
+  - tras reportar desde «Mis solicitudes», se vuelve allí;
+  - cambio de modo: «Aceptar» bloqueado hasta que llega la lista y remontaje siempre;
+  - INVALID_ID ya no se traduce como «oferta no disponible» fuera de la pantalla de la oferta;
+  - la prueba de 44 px recorre todas las etiquetas;
+  - documento de investigación: E1 (el código es JOIN_REQUIRED) y E3 (el vencimiento no cierra ACCEPTED; reactivar Care lo arregla).
+  - Pendiente: las pruebas de React son estáticas (expresiones regulares); el comportamiento se comprueba en navegador con scripts/n2-capturas.
 - (5) El primer commit (0e2bad4) lleva un trailer «Claude-Session» copiado de un commit anterior (#323); no corresponde a esta sesión. No se reescribe el historial.
 
 ## 2026-12-14 — N2 · ETNARA Network: portal de la cuidadora (rama claude/n2-network-cuidadora, PR en borrador)

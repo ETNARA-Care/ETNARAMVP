@@ -25,9 +25,9 @@ Todos son **por tiempo**: la pantalla muestra lo que el servidor dijo al cargar 
 
 | # | Qué pasa | Qué responde el servidor | Antes de esta corrección | Ahora |
 |---|---|---|---|---|
-| E1 | Central **activa Care** en una organización solo Network mientras la cuidadora tiene abierta «Mis solicitudes» (selección viva) | Acepta sin compartir: `NETWORK_JOIN_REQUIRED`. Acepta compartiendo: `NETWORK_CONTACT_NOT_APPLICABLE` | Mensaje «marca que aceptas unirte», pero la casilla no aparecía: quedaba atascada | Se recarga la lista; el diálogo vuelve a montarse en modo Care, **todo desmarcado**, con el aviso de que cambiaron las condiciones |
+| E1 | Central **activa Care** en una organización solo Network mientras la cuidadora tiene abierta «Mis solicitudes» (selección viva) | `NETWORK_JOIN_REQUIRED`, comparta o no contacto: con Care, `cg_respond` comprueba primero la unión (198:941-942). `NETWORK_CONTACT_NOT_APPLICABLE` no puede salir desde esta interfaz, porque nunca envía unión y contacto a la vez; se trata igual por prudencia | Mensaje «marca que aceptas unirte», pero la casilla no aparecía: quedaba atascada | Se recarga la lista; el diálogo vuelve a montarse en modo Care, **todo desmarcado**, con el aviso de que cambiaron las condiciones |
 | E2 | Central **apaga Care** (solo posible sin operaciones Care activas, `CARE_HAS_ACTIVE_OPERATIONS`) mientras el diálogo pide unirse | `NETWORK_JOIN_NOT_APPLICABLE` | Mensaje sin salida | Igual que E1, en modo solo Network (teléfono y correo desmarcados) |
-| E3 | Aceptó **uniéndose** (IN_ETNARA) y después Central apaga Care | La organización no puede confirmar: `NETWORK_HIRE_MODE_CHANGED` (N3). La solicitud sigue ACCEPTED hasta que vence o se cierra | La tarjeta usaba `careAndNetwork` (ya falso): decía «La organización debe confirmar» sin mencionar la unión, y «Retirar mi consentimiento» describía el efecto de solo Network, aunque el servidor iba a **retirar la solicitud** | La tarjeta y el diálogo usan el modo fijado por el servidor: `joinConsent` (ACCEPTED) |
+| E3 | Aceptó **uniéndose** (IN_ETNARA) y después Central apaga Care | La organización no puede confirmar: `NETWORK_HIRE_MODE_CHANGED` (N3). Que la oferta venza **no** la cierra (`expire_offer_internal` solo cierra SUBMITTED, SHORTLISTED y SELECTED). Sigue ACCEPTED hasta que la organización o Central cierra la oferta, la cuidadora retira o revoca, o la tarea la cierra 7 días después del fin del turno. Si Central vuelve a activar Care, la contratación funciona de nuevo | La tarjeta usaba `careAndNetwork` (ya falso): decía «La organización debe confirmar» sin mencionar la unión, y «Retirar mi consentimiento» describía el efecto de solo Network, aunque el servidor iba a **retirar la solicitud** | La tarjeta y el diálogo usan el modo fijado por el servidor: `joinConsent` (ACCEPTED) |
 | E4 | Aceptó **compartiendo contacto** (EXTERNAL) y después Central activa Care | La contratación sigue siendo EXTERNAL; revocar solo quita el contacto (`CONSENT_REVOKED`) | Textos de Care («te unirás», «retirarás tu aceptación») que no se cumplían | Textos de solo Network, según `joinConsent=false` |
 | E5 | Contratada (HIRED) y Care cambia después | `hireMode` es el definitivo | Texto según `careAndNetwork` | Texto según `hireMode` |
 | E6 | Central apaga **Network** | `offerPaused=true` y `offerActionable=false`; aceptar → bloqueado por `app_network_offer_block` | Ya correcto: sin botón «Aceptar» y con el aviso de pausa | Sin cambios |
@@ -48,4 +48,12 @@ Lo que **no** puede pasar: que el servidor una a alguien sin su casilla marcada,
 
 - No hay discrepancia de datos que corregir: es la misma columna.
 - **Sugerencia para N3 o posterior:** exponer `acceptMode` en `app_network_cg_applications`. Hoy el frontend lo deduce de `joinConsent` (equivalente mientras ACCEPTED, porque `join_consent = v_care` al aceptar y revocar en IN_ETNARA termina la solicitud).
-- E3 deja a la cuidadora en ACCEPTED hasta que vence o se cierra la oferta. Conviene que N3 le dé a la organización una salida clara.
+- E3 deja a la cuidadora en ACCEPTED hasta que la oferta se cierra, ella retira o revoca, o pasan 7 días desde el fin del turno. Conviene que N3 le dé a la organización una salida clara.
+
+## 5. Revisión independiente R2b (14-dic)
+
+La revisión confirmó la tesis central y señaló dos inexactitudes, ya corregidas arriba: el código de E1 y el cierre en E3. También pidió añadir la reactivación de Care en E3.
+
+Cambios en el código por la misma revisión:
+- Mientras llega la lista recargada, «Aceptar» queda bloqueado.
+- El diálogo se vuelve a montar al llegar la lista, aunque el modo haya vuelto a ser el mismo.

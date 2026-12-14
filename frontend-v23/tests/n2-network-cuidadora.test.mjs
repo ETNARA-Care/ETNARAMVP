@@ -121,7 +121,11 @@ test("una respuesta tardía no pisa a la última petición; se puede reportar de
   assert.match(load, /const mine = \+\+seq\.current;/);
   assert.match(load, /if \(mine === seq\.current\) setLoad\(\{ state: "ready", data \}\)/);
   assert.match(load, /if \(mine !== seq\.current\) return;/);
-  assert.match(pages, /to=\{`\/profesional\/ofertas\/\$\{a\.offerId\}\/reportar\?desde=solicitudes`\}/);
+  assert.match(pages, /\{canReportOffer\(a\.offerStatus\) && <Link to=\{`\/profesional\/ofertas\/\$\{a\.offerId\}\/reportar\?desde=solicitudes`\}/);
+  for (const st of ["PUBLISHED", "PAUSED", "EXPIRED"]) assert.equal(rules.canReportOffer(st), true, st);
+  for (const st of ["FILLED", "CLOSED", "CANCELLED", "DRAFT"]) assert.equal(rules.canReportOffer(st), false, st);
+  assert.match(pages, /fromApplications \? "Volver a mis solicitudes" : "Volver a las ofertas"/);
+  assert.equal(rules.networkErrorMessage({ status: 400, code: "INVALID_ID" }), "Algo no salió bien. Inténtalo de nuevo.", "INVALID_ID solo es «no disponible» en la pantalla de la oferta");
   assert.equal(rules.isGone({ status: 400, code: "INVALID_ID" }), true);
   assert.equal(rules.isGone({ status: 404, code: "NETWORK_OFFER_NOT_FOUND" }), true);
   assert.equal(rules.isGone({ status: 500 }), false);
@@ -133,8 +137,10 @@ test("Care/Network: el servidor manda; si cambió entre la lista y «Aceptar», 
   assert.equal(rules.isModeChanged({ status: 409, code: "NETWORK_ACCEPTANCE_EXPIRED" }), false);
   assert.equal(rules.isModeChanged({ status: 0 }), false);
   assert.match(pages, /if \(isModeChanged\(err\)\) \{ setSaving\(false\); onModeChanged\(\); return; \}/);
-  assert.match(pages, /onModeChanged=\{\(\) => \{ setModeChanged\(true\); onChanged\(\); \}\}/, "recarga la lista del servidor");
-  assert.match(pages, /<AcceptDialog key=\{String\(a\.careAndNetwork\)\}/, "con el modo nuevo el diálogo se monta de cero: todo desmarcado");
+  assert.match(pages, /onModeChanged=\{\(\) => void modeChangedByServer\(\)\}/, "recarga la lista del servidor");
+  assert.match(pages, /<AcceptDialog key=\{`\$\{a\.careAndNetwork\}-\$\{mount\}`\}/, "al llegar la lista nueva el diálogo se monta de cero: todo desmarcado, aunque el modo vuelva a ser el mismo");
+  assert.match(pages, /try \{ await onChanged\(\); \} finally \{ setMount\(\(n\) => n \+ 1\); setRefreshing\(false\); \}/);
+  assert.match(pages, /disabled=\{refreshing \|\| !canSubmitAccept/, "mientras se recarga no se puede volver a aceptar");
   assert.match(pages, /dialog === "accept" && actions\.accept && <AcceptDialog/, "si la selección ya no está viva, el diálogo se cierra");
   assert.match(pages, /data-testid="mode-changed">\{MODE_CHANGED_MESSAGE\}/);
   // Tras aceptar, el modo lo fija el servidor (joinConsent / hireMode), no `careAndNetwork`, que puede cambiar después.
@@ -144,7 +150,7 @@ test("Care/Network: el servidor manda; si cambió entre la lista y «Aceptar», 
   assert.equal(rules.fixedMode({ status: "HIRED", joinConsent: true, hireMode: "EXTERNAL" }), "EXTERNAL");
   assert.equal(rules.fixedMode({ status: "SELECTED", joinConsent: false, hireMode: null }), null);
   const card = pages.slice(pages.indexOf("function ApplicationCard"), pages.indexOf("function AcceptDialog"));
-  assert.doesNotMatch(card.replace(/key=\{String\(a\.careAndNetwork\)\}/, ""), /a\.careAndNetwork/, "la tarjeta no usa careAndNetwork para lo ya aceptado");
+  assert.doesNotMatch(card.replace(/key=\{`\$\{a\.careAndNetwork\}-\$\{mount\}`\}/, ""), /a\.careAndNetwork/, "la tarjeta no usa careAndNetwork para lo ya aceptado");
   assert.match(pages, /revoke: \{ title: "Retirar mi consentimiento", text: \(a\) => fixedMode\(a\) === "IN_ETNARA"/);
 });
 
@@ -253,7 +259,9 @@ test("rutas dentro de /profesional con sesión; el portal de agencias no cambia"
 test("móvil: objetivos táctiles de 44 px y nada más pequeño", () => {
   assert.doesNotMatch(pages, /min-h-(8|9|10)\b|h-9 w-9|h-8 w-8 (?!animate)/);
   // Toda casilla o radio va dentro de una etiqueta de 44 px o más.
-  for (const m of pages.matchAll(/<label className=\{?[`"]([^`"]*)[`"]\}?>\s*\n?\s*<input type="(checkbox|radio)"/g)) assert.match(m[1], /min-h-11/, m[1]);
+  const labels = [...pages.matchAll(/<label\b[^>]*>/g)].map((m) => m[0]);
+  assert.ok(labels.length >= 7, `etiquetas encontradas: ${labels.length}`);
+  for (const l of labels) assert.match(l, /min-h-11/, l);
   assert.match(pages, /min-h-11 items-center text-\[length:var\(--text-small\)\] font-medium text-\[var\(--color-navy-800\)\] underline underline-offset-2">Ver mi solicitud/);
   assert.ok((pages.match(/min-h-11/g) ?? []).length >= 5);
 });

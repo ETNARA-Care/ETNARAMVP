@@ -236,7 +236,6 @@ export function networkErrorMessage(error: unknown, fallback = "Algo no salió b
   const e = error as { status?: number; code?: string } | undefined;
   if (e?.status === 0) return "No pudimos conectar con ETNARA. Revisa tu conexión e inténtalo de nuevo.";
   if (e?.code && NETWORK_MESSAGES[e.code]) return NETWORK_MESSAGES[e.code];
-  if (e?.code === "INVALID_ID") return NETWORK_MESSAGES.NETWORK_OFFER_NOT_FOUND;
   if (e?.status === 429) return "Demasiados intentos. Espera un momento.";
   if (e?.status === 401) return "Tu sesión terminó. Vuelve a iniciar sesión.";
   return fallback;
@@ -245,6 +244,9 @@ export const isNetworkOff = (e: unknown) => {
   const x = e as { status?: number; code?: string } | undefined;
   return x?.status === 404 && x.code === "NOT_AVAILABLE";
 };
+/** Estados en que el servidor acepta un reporte (cg_report, 198): publicada, en pausa o vencida. */
+export const canReportOffer = (offerStatus: string) => ["PUBLISHED", "PAUSED", "EXPIRED"].includes(offerStatus);
+
 /** Oferta inexistente o con un identificador inválido: «ya no está disponible», sin reintento. */
 export const isGone = (e: unknown) => {
   const x = e as { status?: number; code?: string } | undefined;
