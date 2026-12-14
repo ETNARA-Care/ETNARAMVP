@@ -41,6 +41,10 @@ export function NotificationBell({ onDark = false }: { onDark?: boolean } = {}) 
 
     // N2 · ETNARA Network (198): la cuidadora abre «Mis solicitudes», con la solicitud indicada si viene.
     // Solo los avisos de la cuidadora: los de administración de Network (N3) siguen su camino actual.
+    if (type === "NETWORK_OFFER_MATCH") {
+      navigate(entityType === "network_offer" && entityId ? `/profesional/ofertas/${encodeURIComponent(entityId)}` : "/profesional/ofertas");
+      return;
+    }
     if (isNetworkCaregiverNotice(type)) {
       navigate(entityType === "network_application" && entityId ? `/profesional/ofertas/solicitudes?solicitud=${encodeURIComponent(entityId)}` : "/profesional/ofertas/solicitudes");
       return;

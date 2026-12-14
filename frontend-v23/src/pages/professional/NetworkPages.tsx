@@ -7,7 +7,7 @@ import { Button, Modal, Select, Textarea, useToast } from "@/components/ui";
 import { getToken } from "@/auth/token";
 import {
   REMUNERATION_NOTICE, REPORT_REASONS, CARE_SETTING_LABELS, acceptPayload, applicationActions, applyReady, applyToOffer, canSubmitAccept, estimateLabel,
-  formatMoment, formatShift, getNetworkConsent, getOffer, getOfferLogo, identityLabel, isNetworkOff, isOffline, isOpen, listMyApplications, listOffers,
+  formatMoment, formatShift, isGone, getNetworkConsent, getOffer, getOfferLogo, identityLabel, isNetworkOff, isOffline, isOpen, listMyApplications, listOffers,
   networkErrorMessage, payLabel, reportOffer, respondToSelection, revokeApplicationConsent, shareableCredentials, statusLabel, withdrawApplication,
   type CareSetting, type NetworkApplication, type NetworkConsent, type NetworkOffer, type ReportReason,
 } from "@/api/network";
@@ -41,12 +41,16 @@ function useLoad<T>(fn: (token: string) => Promise<T>, key: string) {
   const [load, setLoad] = useState<Load<T>>({ state: "loading" });
   const fnRef = useRef(fn);
   useEffect(() => { fnRef.current = fn; });
+  // Solo cuenta la última petición: una respuesta tardía (otro filtro, una recarga anterior) se descarta.
+  const seq = useRef(0);
   const run = useCallback(async (quiet = false) => {
+    const mine = ++seq.current;
     if (!quiet) setLoad({ state: "loading" });
-    try { setLoad({ state: "ready", data: await fnRef.current(tokenOrThrow()) }); }
+    try { const data = await fnRef.current(tokenOrThrow()); if (mine === seq.current) setLoad({ state: "ready", data }); }
     catch (e) {
+      if (mine !== seq.current) return;
       if (isNetworkOff(e)) setLoad({ state: "off" });
-      else setLoad({ state: "error", offline: isOffline(e), message: networkErrorMessage(e, "No pudimos cargar la información."), notFound: (e as { code?: string })?.code === "NETWORK_OFFER_NOT_FOUND" });
+      else setLoad({ state: "error", offline: isOffline(e), message: networkErrorMessage(e, "No pudimos cargar la información."), notFound: isGone(e) });
     }
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps -- la clave resume los filtros
   useEffect(() => { void run(); }, [run]);
@@ -63,6 +67,9 @@ function SoonState() {
 }
 
 function ErrorState({ offline, message, onRetry }: { offline: boolean; message: string; onRetry: () => void }) {
+  if (message === networkErrorMessage({ status: 401 })) {
+    return <StateCard kind="error" title="Tu sesión terminó" text="Vuelve a iniciar sesión para ver las ofertas." action={<Link to="/login"><Button variant="secondary" fullWidth>Iniciar sesión</Button></Link>} />;
+  }
   return (
     <StateCard kind="error" title={offline ? "Sin conexión" : "No pudimos cargar la información"}
       text={offline ? "Revisa tu conexión a internet e inténtalo de nuevo. No se envió nada." : message}
@@ -116,9 +123,10 @@ function PayBlock({ offer, large = false }: { offer: Pick<NetworkOffer, "payType
 function OfferLogo({ offer, size = 44 }: { offer: Pick<NetworkOffer, "id" | "hasLogo" | "organizationName">; size?: number }) {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
-    if (!offer.hasLogo) return;
+    const token = getToken();
+    if (!offer.hasLogo || !token) return;
     let revoked = false; let made: string | null = null;
-    getOfferLogo(tokenOrThrow(), offer.id).then((blob) => { if (!revoked) { made = URL.createObjectURL(blob); setUrl(made); } }).catch(() => setUrl(null));
+    getOfferLogo(token, offer.id).then((blob) => { if (!revoked) { made = URL.createObjectURL(blob); setUrl(made); } }).catch(() => setUrl(null));
     return () => { revoked = true; if (made) URL.revokeObjectURL(made); };
   }, [offer.id, offer.hasLogo]);
   return (
@@ -158,7 +166,7 @@ export function NetworkOffersPage() {
             </Select>
             <label className="col-span-2 flex min-h-11 cursor-pointer items-center gap-3 text-[length:var(--text-small)] text-[var(--color-text-primary)]">
               <input type="checkbox" checked={compatibleOnly} onChange={(e) => setCompatibleOnly(e.target.checked)} className="h-5 w-5 accent-[var(--color-navy-800)]" data-testid="filter-compatible" />
-              Solo las que encajan con mis credenciales
+              Solo las de mis municipios y horario
             </label>
           </section>
           {load.state === "loading" ? <Spinner /> : load.state === "error" ? <ErrorState offline={load.offline} message={load.message} onRetry={() => void reload()} /> : load.data.length === 0 ? (
@@ -227,6 +235,7 @@ function OfferDetail({ offer: o }: { offer: NetworkOffer }) {
         </div>
       </section>
       <IdentityChip verified={o.identityVerified} withDetail />
+      {o.compatible && <p className="text-[length:var(--text-small)] text-[var(--color-success-700)]" data-testid="compatible-note">En uno de tus municipios y dentro de tu horario.</p>}
       <ProfessionalCard>
         <p className="mb-1 flex items-center gap-1.5 text-[length:var(--text-caption)] font-medium uppercase tracking-wide text-[var(--color-text-muted)]"><HandCoins size={14} aria-hidden /> Remuneración</p>
         <PayBlock offer={o} large />
@@ -242,16 +251,14 @@ function OfferDetail({ offer: o }: { offer: NetworkOffer }) {
         <p className="mt-3 text-[length:var(--text-caption)] text-[var(--color-text-muted)]" data-testid="address-notice">Solo se muestra el municipio. ETNARA no comparte direcciones en las ofertas.</p>
         {o.description && <p className="mt-3 whitespace-pre-line text-[var(--color-text-primary)]">{o.description}</p>}
         {o.requiredCredentialCodes.length > 0 && (
-          <p className="mt-3 text-[length:var(--text-small)] text-[var(--color-text-secondary)]">
-            Pide: {o.requiredCredentialCodes.join(", ")}. {o.compatible ? "Tu cartera lo cubre." : "Tu cartera aún no lo cubre; puedes solicitar igualmente."}
-          </p>
+          <p className="mt-3 text-[length:var(--text-small)] text-[var(--color-text-secondary)]">Pide: {o.requiredCredentialCodes.join(", ")}.</p>
         )}
       </ProfessionalCard>
       {o.myApplicationId ? (
         <ProfessionalCard title="Ya solicitaste esta oferta">
           <div className="flex items-center justify-between gap-3">
             {o.myApplicationStatus && <StatusChip status={o.myApplicationStatus} />}
-            <Link to={`/profesional/ofertas/solicitudes?solicitud=${o.myApplicationId}`} className="text-[length:var(--text-small)] font-medium text-[var(--color-navy-800)] underline underline-offset-2">Ver mi solicitud</Link>
+            <Link to={`/profesional/ofertas/solicitudes?solicitud=${o.myApplicationId}`} className="inline-flex min-h-11 items-center text-[length:var(--text-small)] font-medium text-[var(--color-navy-800)] underline underline-offset-2">Ver mi solicitud</Link>
           </div>
         </ProfessionalCard>
       ) : (
@@ -339,7 +346,7 @@ function ApplyForm({ offer, creds, consent }: { offer: NetworkOffer; creds: Wall
           </fieldset>
         )}
         {selected.length > 0 && consentReady && (
-          <label className="mt-3 flex cursor-pointer items-start gap-3 text-[var(--color-text-primary)]">
+          <label className="mt-3 flex min-h-11 cursor-pointer items-start gap-3 text-[var(--color-text-primary)]">
             <input type="checkbox" checked={consentChecked} onChange={(e) => setConsentChecked(e.target.checked)} className="mt-1 h-5 w-5 shrink-0 accent-[var(--color-navy-800)]" data-testid="apply-consent" />
             <span>Doy mi consentimiento para que {offer.organizationName} vea las credenciales marcadas según el <a href={consentUrl} target="_blank" rel="noopener noreferrer" className="font-medium text-[var(--color-navy-800)] underline underline-offset-2">Consentimiento de solicitudes de ETNARA Network</a> (versión {consent?.version}). Puedo retirarlo cuando quiera.</span>
           </label>
@@ -357,6 +364,8 @@ function ApplyForm({ offer, creds, consent }: { offer: NetworkOffer; creds: Wall
 export function NetworkReportPage() {
   const { offerId = "" } = useParams();
   const navigate = useNavigate();
+  // Desde «Mis solicitudes» se puede reportar también una oferta en pausa o vencida (el servidor lo permite).
+  const fromApplications = useSearchParams()[0].get("desde") === "solicitudes";
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
@@ -374,7 +383,7 @@ export function NetworkReportPage() {
 
   return (
     <RequireProfile>
-      <BackLink to={`/profesional/ofertas/${offerId}`} label="Volver a la oferta" />
+      {fromApplications ? <BackLink to="/profesional/ofertas/solicitudes" label="Mis solicitudes" /> : <BackLink to={`/profesional/ofertas/${offerId}`} label="Volver a la oferta" />}
       {done ? (
         <StateCard kind="success" title="Gracias por avisar" text="ETNARA revisará la oferta. La organización no sabrá quién la reportó."
           action={<Button fullWidth variant="secondary" onClick={() => navigate("/profesional/ofertas")}>Volver a las ofertas</Button>} />
@@ -478,7 +487,7 @@ function ApplicationCard({ a, focused, onChanged }: { a: NetworkApplication; foc
       </div>
       {a.offerPaused && isOpen(a.status) && (
         <p className="flex items-start gap-2 rounded-[var(--radius-md)] bg-[var(--color-warning-100)] px-3 py-2.5 text-[length:var(--text-small)] text-[var(--color-warning-700)]" data-testid="paused-notice">
-          <PauseCircle size={16} aria-hidden className="mt-0.5 shrink-0" /> La oferta está en pausa mientras ETNARA la revisa. No puedes aceptarla por ahora; sí puedes retirar tu solicitud o rechazar la selección.
+          <PauseCircle size={16} aria-hidden className="mt-0.5 shrink-0" /> {a.status === "SELECTED" ? "La oferta está en pausa. No puedes aceptarla por ahora; sí puedes rechazar la selección o retirar tu solicitud." : "La oferta está en pausa. Puedes retirar tu solicitud."}
         </p>
       )}
       {a.status === "SELECTED" && (
@@ -506,6 +515,9 @@ function ApplicationCard({ a, focused, onChanged }: { a: NetworkApplication; foc
           {actions.withdraw && <Button fullWidth variant="ghost" onClick={() => setDialog("withdraw")} data-testid="withdraw-button">Retirar solicitud</Button>}
         </div>
       )}
+      <Link to={`/profesional/ofertas/${a.offerId}/reportar?desde=solicitudes`} className="inline-flex min-h-11 items-center gap-1.5 self-start text-[length:var(--text-small)] text-[var(--color-text-secondary)]" data-testid="report-from-application">
+        <Flag size={15} aria-hidden /> Reportar esta oferta
+      </Link>
       <p className="text-[length:var(--text-caption)] text-[var(--color-text-muted)]">Enviada el {formatMoment(a.createdAt)}{a.credentialsIncluded > 0 ? ` · ${a.credentialsIncluded} ${a.credentialsIncluded === 1 ? "credencial incluida" : "credenciales incluidas"}` : ""}</p>
       {dialog === "accept" && <AcceptDialog a={a} onClose={() => setDialog(null)} onDone={onChanged} />}
       {(dialog === "withdraw" || dialog === "decline" || dialog === "revoke") && <ConfirmDialog kind={dialog} a={a} onClose={() => setDialog(null)} onDone={onChanged} />}
@@ -542,7 +554,7 @@ function AcceptDialog({ a, onClose, onDone }: { a: NetworkApplication; onClose: 
         {a.careAndNetwork ? (
           <>
             <p className="text-[length:var(--text-small)]">{a.organizationName} trabaja con ETNARA Care. Si te confirma, te unirás a su equipo y verás el turno en tu portal de cuidador.</p>
-            <label className="flex cursor-pointer items-start gap-3">
+            <label className="flex min-h-11 cursor-pointer items-start gap-3">
               <input type="checkbox" checked={join} onChange={(e) => setJoin(e.target.checked)} className="mt-1 h-5 w-5 shrink-0 accent-[var(--color-navy-800)]" data-testid="join-checkbox" />
               <span>Acepto unirme a {a.organizationName} en ETNARA Care cuando confirme la contratación.</span>
             </label>
@@ -550,11 +562,11 @@ function AcceptDialog({ a, onClose, onDone }: { a: NetworkApplication; onClose: 
         ) : (
           <>
             <p className="text-[length:var(--text-small)]">{a.organizationName} no usa ETNARA Care. Elige qué datos de contacto quieres compartir para coordinar (opcional).</p>
-            <label className={`flex items-start gap-3 ${hasPhone ? "cursor-pointer" : "opacity-60"}`}>
+            <label className={`flex min-h-11 items-start gap-3 ${hasPhone ? "cursor-pointer" : "opacity-60"}`}>
               <input type="checkbox" checked={phone} disabled={!hasPhone} onChange={(e) => setPhone(e.target.checked)} className="mt-1 h-5 w-5 shrink-0 accent-[var(--color-navy-800)]" data-testid="share-phone" />
               <span>Compartir mi teléfono de contacto{!hasPhone && <> — <Link to="/profesional/perfil/datos" className="font-medium text-[var(--color-navy-800)] underline underline-offset-2">añádelo en tu perfil</Link></>}</span>
             </label>
-            <label className="flex cursor-pointer items-start gap-3">
+            <label className="flex min-h-11 cursor-pointer items-start gap-3">
               <input type="checkbox" checked={email} onChange={(e) => setEmail(e.target.checked)} className="mt-1 h-5 w-5 shrink-0 accent-[var(--color-navy-800)]" data-testid="share-email" />
               <span>Compartir mi correo electrónico</span>
             </label>

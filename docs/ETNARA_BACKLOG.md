@@ -6,7 +6,7 @@
 - Status: PR en borrador (14-dic-2026), solo frontend. Depende de N1 (backend #339, migración 198) que sigue congelado y sin desplegar; su despliegue depende del Issue #349 (backend).
 - Para fusionar: N1 desplegado y aprobación de Rafa. Fusionar antes que N1 es inocuo (todas las rutas responden 404 y la pestaña muestra «Muy pronto»), pero no está autorizado.
 - Para activar (SHIFT_BOARD): consentimiento NETWORK_APPLICATIONS aprobado y publicado si se quieren incluir credenciales; N3 (portal de organizaciones) para que alguien revise las solicitudes.
-- Riesgos residuales: (1) la pista «quedan unas X h» usa la hora del teléfono (el plazo y el botón los decide el servidor); (2) el servidor aún no tiene texto propio para los avisos de Network (lo pone el frontend); (3) los códigos de credencial requeridos se muestran tal cual (p. ej. «CPR»); (4) sin caché sin conexión para las ofertas (a propósito: nada se envía sin señal).
+- Riesgos residuales: (1) la pista «quedan unas X h» usa la hora del teléfono (el plazo y el botón los decide el servidor); (2) el servidor aún no tiene texto propio para los avisos de Network (lo pone el frontend); (3) los códigos de credencial requeridos se muestran tal cual (p. ej. «CPR»); (4) sin caché sin conexión para las ofertas (a propósito: nada se envía sin señal); (5) backend: confirmar que careAndNetwork (org.care_enabled) coincide siempre con app_org_has_product(CARE) que usa cg_respond.
 
 ### CF-H15 — Una sola URL del backend en el frontend (Cloudflare Fase 0)
 - Status: PR en borrador (12-dic-2026). `.env.production` y `.env.example` sin VITE_API_URL; fuente única en deploy.yml. Pendiente: aprobación de Rafa para merge (el merge publica GitHub Pages, con el mismo backend 2a3a de hoy).

@@ -110,6 +110,23 @@ test("las acciones dependen solo de datos del servidor, nunca de la hora del tel
   assert.match(rules.networkErrorMessage({ status: 409, code: "NETWORK_ACCEPTANCE_EXPIRED" }), /El plazo para responder terminó/);
 });
 
+test("«compatible» es municipio preferido + horario (198), nunca una afirmación sobre la cartera", () => {
+  assert.match(pages, /Solo las de mis municipios y horario/);
+  assert.doesNotMatch(pages, /Tu cartera (lo|aún no lo) cubre|encajan con mis credenciales/);
+  assert.match(pages, /En uno de tus municipios y dentro de tu horario/);
+});
+
+test("una respuesta tardía no pisa a la última petición; se puede reportar desde «Mis solicitudes»", () => {
+  const load = pages.slice(pages.indexOf("function useLoad"), pages.indexOf("function SoonState"));
+  assert.match(load, /const mine = \+\+seq\.current;/);
+  assert.match(load, /if \(mine === seq\.current\) setLoad\(\{ state: "ready", data \}\)/);
+  assert.match(load, /if \(mine !== seq\.current\) return;/);
+  assert.match(pages, /to=\{`\/profesional\/ofertas\/\$\{a\.offerId\}\/reportar\?desde=solicitudes`\}/);
+  assert.equal(rules.isGone({ status: 400, code: "INVALID_ID" }), true);
+  assert.equal(rules.isGone({ status: 404, code: "NETWORK_OFFER_NOT_FOUND" }), true);
+  assert.equal(rules.isGone({ status: 500 }), false);
+});
+
 // ------------------------------------------------------------------------------------------- estados
 test("estados: cargando, «Muy pronto», error, sin conexión, sin ofertas y oferta pausada", () => {
   assert.equal(rules.isNetworkOff({ status: 404, code: "NOT_AVAILABLE" }), true);
@@ -153,12 +170,15 @@ test("ningún dato ficticio en la app: sin mocks, fixtures ni respaldos simulado
   const srcDir = new URL("../src", import.meta.url).pathname;
   for (const file of walk(srcDir)) assert.doesNotMatch(readFileSync(file, "utf8"), /n2-capturas|N2_FICTICIO/, file);
   const dist = new URL("../dist", import.meta.url).pathname;
+  // dist/ solo existe tras `npm run build` (en la CI, el build corre después de las pruebas): la marca tampoco puede
+  // llegar al bundle porque ningún archivo de src/ la contiene ni importa scripts/.
+  for (const file of walk(srcDir)) assert.doesNotMatch(readFileSync(file, "utf8"), /scripts\/n2-capturas|from "\.\.\/\.\.\/scripts/, file);
   if (existsSync(dist)) for (const file of walk(dist).filter((f) => /\.(js|html)$/.test(f))) assert.doesNotMatch(readFileSync(file, "utf8"), /N2_FICTICIO/, file);
 });
 
 // ------------------------------------------------------------------------------------------- avisos y regresiones
 test("avisos de Network para la cuidadora: texto propio y abren «Mis solicitudes»", () => {
-  for (const t of ["NETWORK_APPLICATION_SELECTED", "NETWORK_HIRE_CONFIRMED", "NETWORK_APPLICATION_REJECTED", "NETWORK_APPLICATION_EXPIRED", "NETWORK_APPLICATION_CLOSED"]) {
+  for (const t of ["NETWORK_OFFER_MATCH", "NETWORK_APPLICATION_SELECTED", "NETWORK_HIRE_CONFIRMED", "NETWORK_APPLICATION_REJECTED", "NETWORK_APPLICATION_EXPIRED", "NETWORK_APPLICATION_CLOSED"]) {
     assert.ok(rules.isNetworkCaregiverNotice(t), t);
   }
   // Los avisos de administración (N3) no se desvían al portal de la cuidadora.
@@ -166,6 +186,7 @@ test("avisos de Network para la cuidadora: texto propio y abren «Mis solicitude
     assert.equal(rules.isNetworkCaregiverNotice(t), false, t);
   }
   assert.match(bell, /if \(isNetworkCaregiverNotice\(type\)\) \{\n\s+navigate\(entityType === "network_application" && entityId \? `\/profesional\/ofertas\/solicitudes\?solicitud=/);
+  assert.match(bell, /if \(type === "NETWORK_OFFER_MATCH"\) \{\n\s+navigate\(entityType === "network_offer" && entityId \? `\/profesional\/ofertas\/\$\{encodeURIComponent\(entityId\)\}`/);
   assert.match(notifications, /const network = NETWORK_SUMMARIES\[type\];/);
   assert.match(notifications, /NETWORK_SUMMARIES\[n\.type\] \? \{ \.\.\.n, summary: notificationSummary\(n\.type\) \}/);
   for (const text of Object.values(rules.NETWORK_SUMMARIES)) assert.doesNotMatch(text, /\$\{|dirección|teléfono/);
@@ -188,5 +209,8 @@ test("rutas dentro de /profesional con sesión; el portal de agencias no cambia"
 
 test("móvil: objetivos táctiles de 44 px y nada más pequeño", () => {
   assert.doesNotMatch(pages, /min-h-(8|9|10)\b|h-9 w-9|h-8 w-8 (?!animate)/);
+  // Toda casilla o radio va dentro de una etiqueta de 44 px o más.
+  for (const m of pages.matchAll(/<label className=\{?[`"]([^`"]*)[`"]\}?>\s*\n?\s*<input type="(checkbox|radio)"/g)) assert.match(m[1], /min-h-11/, m[1]);
+  assert.match(pages, /min-h-11 items-center text-\[length:var\(--text-small\)\] font-medium text-\[var\(--color-navy-800\)\] underline underline-offset-2">Ver mi solicitud/);
   assert.ok((pages.match(/min-h-11/g) ?? []).length >= 5);
 });

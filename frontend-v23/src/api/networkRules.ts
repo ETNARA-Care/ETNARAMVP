@@ -179,7 +179,7 @@ export const NETWORK_MESSAGES: Record<string, string> = {
   NETWORK_PROFILE_REQUIRED: "Necesitas tu perfil profesional para usar las ofertas de trabajo.",
   NETWORK_OFFER_NOT_FOUND: "Esta oferta ya no está disponible.",
   NETWORK_OFFER_NOT_OPEN: "Esta oferta ya no recibe solicitudes.",
-  NETWORK_OFFER_PAUSED: "La oferta está en pausa mientras ETNARA la revisa. Puedes retirar tu solicitud o rechazar la selección.",
+  NETWORK_OFFER_PAUSED: "La oferta está en pausa. Puedes retirar tu solicitud o rechazar la selección.",
   NETWORK_ORGANIZATION_UNAVAILABLE: "La organización no está disponible en este momento.",
   NETWORK_IDENTITY_REQUIRED: "La identidad de la organización no está vigente. No se puede avanzar por ahora.",
   NETWORK_ALREADY_APPLIED: "Ya enviaste una solicitud para esta oferta.",
@@ -203,6 +203,7 @@ export function networkErrorMessage(error: unknown, fallback = "Algo no salió b
   const e = error as { status?: number; code?: string } | undefined;
   if (e?.status === 0) return "No pudimos conectar con ETNARA. Revisa tu conexión e inténtalo de nuevo.";
   if (e?.code && NETWORK_MESSAGES[e.code]) return NETWORK_MESSAGES[e.code];
+  if (e?.code === "INVALID_ID") return NETWORK_MESSAGES.NETWORK_OFFER_NOT_FOUND;
   if (e?.status === 429) return "Demasiados intentos. Espera un momento.";
   if (e?.status === 401) return "Tu sesión terminó. Vuelve a iniciar sesión.";
   return fallback;
@@ -211,10 +212,16 @@ export const isNetworkOff = (e: unknown) => {
   const x = e as { status?: number; code?: string } | undefined;
   return x?.status === 404 && x.code === "NOT_AVAILABLE";
 };
+/** Oferta inexistente o con un identificador inválido: «ya no está disponible», sin reintento. */
+export const isGone = (e: unknown) => {
+  const x = e as { status?: number; code?: string } | undefined;
+  return x?.code === "NETWORK_OFFER_NOT_FOUND" || (x?.status === 400 && x.code === "INVALID_ID");
+};
 export const isOffline = (e: unknown) => (e as { status?: number } | undefined)?.status === 0;
 
 /** Avisos de Network para la cuidadora (198): texto general, sin datos de la organización ni de la oferta. */
 export const NETWORK_SUMMARIES: Record<string, string> = {
+  NETWORK_OFFER_MATCH: "Hay una oferta de trabajo nueva en uno de tus municipios",
   NETWORK_APPLICATION_SELECTED: "Te seleccionaron para una oferta de trabajo. Responde a tiempo.",
   NETWORK_HIRE_CONFIRMED: "La organización confirmó tu contratación",
   NETWORK_APPLICATION_REJECTED: "Una solicitud tuya no fue seleccionada",
