@@ -1,5 +1,6 @@
 import { apiClient } from "./client";
 import { NETWORK_SUMMARIES } from "./networkRules";
+import { NETWORK_ADMIN_SUMMARIES } from "./networkAdminRules";
 
 export interface NotificationItem {
   id: string;
@@ -83,6 +84,9 @@ function notificationSummary(type: string): string {
   // N2 · ETNARA Network (198): el servidor aún responde «Notificación» para estos tipos.
   const network = NETWORK_SUMMARIES[type];
   if (network) return network;
+  // N3 · avisos de Network para la administración (el servidor también responde «Notificación»).
+  const networkAdmin = NETWORK_ADMIN_SUMMARIES[type];
+  if (networkAdmin) return networkAdmin;
   return "Notificación";
 }
 
@@ -128,7 +132,7 @@ export async function listMyNotifications(token: string): Promise<NotificationPa
   const page = await apiClient.get<NotificationPage>("/me/notifications", token);
   // El servidor aún no tiene texto propio para los vencimientos de la cartera (191): se pone aquí.
   // N2: los avisos de Network de la cuidadora también llevan texto propio (nunca datos de la oferta ni de la organización).
-  return { ...page, items: page.items.map((n) => (n.type.startsWith("WALLET_CREDENTIAL_") || NETWORK_SUMMARIES[n.type] ? { ...n, summary: notificationSummary(n.type) } : n)) };
+  return { ...page, items: page.items.map((n) => (n.type.startsWith("WALLET_CREDENTIAL_") || NETWORK_SUMMARIES[n.type] || NETWORK_ADMIN_SUMMARIES[n.type] ? { ...n, summary: notificationSummary(n.type) } : n)) };
 }
 
 export async function markNotificationRead(notificationId: string, token: string): Promise<NotificationItem> {

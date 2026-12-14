@@ -2,6 +2,46 @@
 
 ## In Progress
 
+### A11Y-COMPARTIDO — Pendientes OBLIGATORIOS antes de la apertura comercial (registrado por Rafa, 14-dic-2026)
+- Issue #347. Origen: comprobación de accesibilidad de N2 (axe-core 4.10.3, 5 tamaños). Afecta a componentes compartidos por todos los portales (también agencias).
+- (1) NotificationBell: el botón «Marcar todas» mide 32 px de alto (`min-h-8`); el mínimo es 44 px.
+- (2) PortalBottomNav: las etiquetas inactivas usan `--color-text-muted` (slate-400) y no llegan al contraste 4.5:1 (axe color-contrast, grave).
+- Propuesta: un PR pequeño y separado con comparación visual de todos los portales. Bloquea la apertura comercial; no bloquea N1, N2 ni N3.
+- Encontrados además en la comprobación de N3 (14-dic), en componentes compartidos anteriores a N3, con el mismo resultado en main; se propone incluirlos en el mismo PR:
+  - (3) AccountMenu: los botones de idioma miden 36 px de alto y «Cerrar sesión» 40 px; el contenedor `role="menu"` no cumple aria-required-children (axe, crítico).
+  - (4) AdminLogo: «Care» en itálica `--color-success-700` no llega a 4.5:1.
+  - (5) Rótulos de grupo de la navegación administrativa (`text-xs`) por debajo de 4.5:1.
+
+### NETWORK-ANTES-DE-FUSIONAR-Y-ACTIVAR — Requisitos obligatorios antes de fusionar N1/N2/N3 y encender Network (Rafa, 14-dic, 19:40)
+- **CI oficial de GitHub en verde.** Hoy la CI (`etnara-frontend-ci.yml`) solo se ejecuta en PR hacia main. #346 apunta a main y está en verde; #348 apunta a la rama de N2, así que no tiene CI oficial: solo se repitieron en local los mismos pasos en un clon limpio (Node 22, npm ci). Antes de fusionar, #348 tiene que pasar la CI oficial, ya sea cambiando su base a main después de fusionar N2 o con una autorización expresa para ampliar la CI.
+- **Pruebas de integración con el backend real (N1 · 198).** Las pruebas de navegador de N2 y N3 usan un backend ficticio, que no reproduce: el límite de ofertas activas, la modalidad, todos los formatos, end_application, el filtro de texto completo, los permisos reales (RLS y roles) ni los tiempos reales de la tarea periódica. Hay que hacerlas en staging, después de desplegar N1 allí con autorización, con datos ficticios, cubriendo los 14 flujos de N3 y los de N2. Son requisito para fusionar y, sobre todo, para encender SHIFT_BOARD.
+
+### NETWORK-N3-FE — N3: portal administrativo de ETNARA Network
+- Status: implementado en la rama `claude/n3-network-admin` (apilada sobre N2 89d7105), PR en borrador. Plan aprobado por Rafa el 14-dic a las 18:34. Solo frontend; sin cambios en N1 ni N2.
+- Para usarlo de verdad: N1 desplegado (depende del Issue #349 del backend), N2 fusionado antes y SHIFT_BOARD encendido. Para ver credenciales hace falta además CAREGIVER_WALLET; para publicar, la identidad verificada por ETNARA.
+- Status (14-dic, 19:40): cierre funcional provisional aprobado en 3cdf301; las observaciones de R2c se cierran antes de congelar.
+- Detalles de texto de R2c:
+  (a) La prueba del mensaje «No hay decisiones pendientes» comprueba el código fuente, no la pantalla. Queda documentado y lo cubre el flujo F13 en navegador.
+  (b) El texto de una solicitud aceptada con la oferta en pausa estaba incompleto. Corregido.
+  (c) El texto de las credenciales no disponibles no mencionaba la organización inactiva. Corregido; la Wallet apagada se explica al pulsar, con el error del servidor.
+- Avisos con varias organizaciones: nunca se abre nada bajo otra organización (flujo F14).
+- Riesgos residuales:
+  (1) Abrir un aviso de solicitud busca la solicitud recorriendo las ofertas, porque N1 no tiene una ruta por id de solicitud.
+  (2) Los avisos no indican la organización: con varias organizaciones, un aviso de otra lleva a «cambiar de organización».
+  (3) Al recargar con varias organizaciones se vuelve a elegir (comportamiento existente).
+  (4) La lista de la organización no distingue «cerrada por ETNARA».
+
+### NETWORK-N1-SIGUIENTE — Mejoras de backend para después de desplegar N1 (cada una requiere autorización; NO modificar N1 ahora)
+- **PRIORIDAD ALTA antes de la apertura comercial** (Rafa, 14-dic, 18:34):
+  - Liberar individualmente una solicitud aceptada desde la organización. Hoy solo se puede cerrar toda la oferta, y es la salida directa a NETWORK_HIRE_MODE_CHANGED.
+  - Permitir que una organización pause voluntariamente sus ofertas. Hoy solo pausan ETNARA Central o los reportes.
+- Para evaluar más adelante:
+  - Exponer `closed_reason` en app_network_org_offers y `acceptMode` en app_network_cg_applications.
+  - Textos propios de los avisos de Network en summarizeType (hoy «Notificación»; los pone el frontend).
+  - Añadir `organizationId` a /me/notifications.
+  - Ruta para leer una solicitud por id.
+  - Borrar borradores.
+
 ### NETWORK-N2-FE — N2: portal de la cuidadora de ETNARA Network
 - Status: PR en borrador (14-dic-2026), solo frontend. Depende de N1 (backend #339, migración 198) que sigue congelado y sin desplegar; su despliegue depende del Issue #349 (backend).
 - Para fusionar: N1 desplegado y aprobación de Rafa. Fusionar antes que N1 es inocuo (todas las rutas responden 404 y la pestaña muestra «Muy pronto»), pero no está autorizado.

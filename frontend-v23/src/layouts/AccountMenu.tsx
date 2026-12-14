@@ -33,7 +33,8 @@ function useDismiss(open: boolean, close: () => void) {
 export function AccountMenu({ userLabel, roleLabel, settingsTo, onLogout, canSwitchOrganization = false, logoutWarning, onDiscardAndLogout, showDetailsFrom = "xl" }: {
   userLabel: string;
   roleLabel: string;
-  settingsTo: string;
+  /** N3: sin `settingsTo` no se muestra «Configuración» (portal solo Network, que no tiene esa pantalla). */
+  settingsTo?: string;
   onLogout: () => Promise<void>;
   canSwitchOrganization?: boolean;
   logoutWarning?: string | null;
@@ -82,9 +83,11 @@ export function AccountMenu({ userLabel, roleLabel, settingsTo, onLogout, canSwi
               <ArrowLeftRight size={16} aria-hidden />{t("account.switchOrganization")}
             </button>
           )}
+          {settingsTo && (
           <button role="menuitem" type="button" onClick={() => { close(); navigate(settingsTo); }} className={`${item} hover:bg-[var(--color-ivory-100)]`}>
             <Settings size={16} aria-hidden />{t("account.settings")}
           </button>
+          )}
           {/* Language: changes at once, stays chosen on this device (also after signing out). */}
           <div className="flex min-h-11 items-center justify-between gap-3 px-3 text-sm text-[var(--color-text-secondary)]" data-testid="account-language">
             <span className="flex items-center gap-3"><Languages size={16} aria-hidden />{t("account.language")}</span>

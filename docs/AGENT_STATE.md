@@ -1,5 +1,65 @@
 # ETNARA Frontend Agent State
 
+## 2026-12-14 (19:40) — N3 · cierre de observaciones antes de congelar
+
+- Cierre funcional provisional de N3 aprobado en 3cdf301. Sin revisión general nueva.
+- R2c: (a) documentado; (b) y (c) corregidos (textos de la oferta en pausa y de las credenciales no disponibles).
+- Avisos con varias organizaciones:
+  - Toda lectura va a la organización activa, y el servidor solo devuelve lo suyo.
+  - Una oferta o solicitud que no es de la organización activa muestra «Esta … no está en <organización>» y ofrece cambiar de organización (componente NotInThisOrganization).
+  - Un aviso de identidad de otra organización, o una organización activa sin Network, lleva a elegir organización.
+  - Flujo F14 en navegador: OK, sin ninguna petición a la otra organización.
+- Registrados como obligatorios antes de fusionar y activar: CI oficial de GitHub e integración con el backend real (backlog NETWORK-ANTES-DE-FUSIONAR-Y-ACTIVAR).
+- Revisión independiente de 70fd825: APROBADO CON OBSERVACIONES. El aislamiento entre organizaciones es correcto. Corregido después:
+  - Título honesto: «No encontramos esta … en <organización>», con un texto veraz y la nota de las 200 ofertas más recientes.
+  - El texto de credenciales ya no nombra una causa que la pantalla no detecta.
+  - Sin «No hay decisiones pendientes» junto al aviso de oferta en pausa.
+  - Pruebas de aviso sin id y de aviso de identidad sin organización activa; la nota de las 200 ofertas solo sale al venir de un aviso.
+- Capturas actualizadas (54) e interacción repetida: 14/14 OK.
+
+## 2026-12-14 (18:34 →) — N3 · portal administrativo de ETNARA Network (rama claude/n3-network-admin, apilada sobre N2 89d7105)
+
+- Autorizado por Rafa: desarrollo, pruebas y revisiones independientes en esta rama con datos ficticios. Sin merge ni despliegue; sin tocar N1, N2, producción, staging, respaldos ni interruptores; sin N4.
+- Decisiones aprobadas:
+  - N3 apilado sobre N2.
+  - Portal propio para organizaciones solo Network (/organizacion/network).
+  - «Duplicar como borrador» sin copiar solicitudes, contrataciones, consentimientos, estado ni historial, y con revisión obligatoria de fechas y paga.
+  - Accesibilidad compartida en un PR aparte (#347).
+  - Cambios mínimos en los avisos compartidos.
+- Código nuevo: src/auth/products.ts; src/api/networkAdminRules.ts y networkAdmin.ts; src/pages/network/NetworkAdminPages.tsx; src/layouts/NetworkOrgLayout.tsx.
+- Cambios en código existente, sin alterar Care:
+  - Entrada «Ofertas de trabajo» en AgencyLayout, solo para administración con Network.
+  - RoleGuard: una organización solo Network va a su portal.
+  - Props opcionales en AdminTopbar, AdminSidebar y AccountMenu, con los valores por defecto de siempre.
+  - Avisos de administración en notifications.ts y NotificationBell.
+  - `products` en MeOrganization y la clave i18n shell agency.items.network.
+- Pruebas de N2 ajustadas: 2 aserciones de tests/n2-network-cuidadora.test.mjs ahora admiten la sección Network de agencias y la línea de avisos ampliada.
+- Navegador: scripts/n3-capturas (backend ficticio con las reglas de estado de 198).
+- Revisión independiente R2 (sesión aparte): NO APROBADO por B1. La interfaz ofrecía pedir Ley 300 y antecedentes, y el servidor los rechaza (191: `wallet_enabled = false`). Correcciones:
+  - B1: solo CPR, BLS, identificación y licencia, y texto corregido.
+  - I1: con `products: []`, portal solo Network con «desactivado», nunca el de Care.
+  - I2: «Cerrar la oferta» en el panel de modo cambiado solo si el estado lo permite.
+  - I3: el backend ficticio aplica las reglas de 198 (offer_block, códigos habilitados, offerSchema estricto, horario respecto a la hora del servidor, LEAST de vencimiento y plazo, closed_reason, plazas en vivo, contacto 30 días, borrado de credenciales y cierre al cubrir).
+  - M1: la identidad vigente bloquea seleccionar, contratar, contacto y credenciales.
+  - M2: mensaje del contacto vencido.
+  - M3: sin la promesa «ETNARA te avisará».
+  - M4: cerrar una oferta en revisión la deja cerrada por ETNARA.
+  - M5: el aviso busca primero las ofertas con solicitudes, de 3 en 3.
+  - M6: la campana elige el portal según los productos.
+  - M7: la identidad se refresca tras NETWORK_IDENTITY_REQUIRED.
+  - M8 a M10: textos, vencimiento incompleto, `key` de la lista, `role="status"`, i18n del portal solo Network y línea en blanco final.
+- Interacción: 13 flujos OK, con 2 nuevos: validación del servidor; identidad vencida, oferta vencida y productos vacíos.
+- Revisión independiente R2b de esas correcciones: APROBADO CON OBSERVACIONES, sin bloqueantes. Corregidos sus menores 1 y 2 (mensajes contradictorios con la identidad vencida; SELECTED también explica el bloqueo). Documentados:
+  - (3) «Seleccionar» en una oferta PUBLISHED ya vencida antes de que pase la tarea: lo rechaza el servidor (NETWORK_OFFER_NOT_OPEN). La pantalla no usa el reloj del dispositivo para anticiparlo.
+  - (4) Diferencias restantes del backend ficticio: límite de ofertas activas, modalidad, validación de formatos, `end_application`, versión reducida de `text_problem`.
+
+## 2026-12-14 (18:08) — N2 cerrado funcionalmente; plan de N3
+
+- Rafa aprobó el cierre funcional de N2 sobre 89d7105 (PR #346, congelado y en borrador).
+- N3: plan para aprobación en docs/network/N3_PLAN_PORTAL_ADMINISTRATIVO.md (rama claude/n3-network-admin, apilada sobre N2 sin modificarla). Sin código.
+- Pendientes de accesibilidad compartidos registrados como obligatorios antes de la apertura comercial (backlog A11Y-COMPARTIDO + Issue #347).
+- Nada tocado en N1, N2, producción, staging, respaldos ni interruptores.
+
 ## 2026-12-14 (17:32) — N2 · observaciones de la aprobación provisional
 
 - Rafa aprobó N2 provisionalmente con 5 observaciones; PR #346 sigue en borrador. N1 y todo lo demás sin tocar.
