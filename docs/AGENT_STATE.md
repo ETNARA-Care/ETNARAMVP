@@ -1,5 +1,10 @@
 # ETNARA Frontend Agent State
 
+## 2026-12-14 — N3 congelado en b1c8c1a; plan de N4 (ETNARA Central)
+
+- N3: observaciones cerradas; CI equivalente OK en b1c8c1a (671/671); PR #348 en borrador y congelado. Sin fusionar ni desplegar.
+- N4: plan para aprobación en docs/network/N4_PLAN_ETNARA_CENTRAL.md (rama claude/n4-network-central-plan). Sin código.
+
 ## 2026-12-14 (19:40) — N3 · cierre de observaciones antes de congelar
 
 - Cierre funcional provisional de N3 aprobado en 3cdf301. Sin revisión general nueva.

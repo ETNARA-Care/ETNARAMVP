@@ -16,6 +16,10 @@
 - **CI oficial de GitHub en verde.** Hoy la CI (`etnara-frontend-ci.yml`) solo se ejecuta en PR hacia main. #346 apunta a main y está en verde; #348 apunta a la rama de N2, así que no tiene CI oficial: solo se repitieron en local los mismos pasos en un clon limpio (Node 22, npm ci). Antes de fusionar, #348 tiene que pasar la CI oficial, ya sea cambiando su base a main después de fusionar N2 o con una autorización expresa para ampliar la CI.
 - **Pruebas de integración con el backend real (N1 · 198).** Las pruebas de navegador de N2 y N3 usan un backend ficticio, que no reproduce: el límite de ofertas activas, la modalidad, todos los formatos, end_application, el filtro de texto completo, los permisos reales (RLS y roles) ni los tiempos reales de la tarea periódica. Hay que hacerlas en staging, después de desplegar N1 allí con autorización, con datos ficticios, cubriendo los 14 flujos de N3 y los de N2. Son requisito para fusionar y, sobre todo, para encender SHIFT_BOARD.
 
+### NETWORK-N4-FE — N4: ETNARA Network en ETNARA Central
+- Status: plan presentado para aprobación (14-dic-2026) en docs/network/N4_PLAN_ETNARA_CENTRAL.md. Rama `claude/n4-network-central-plan`, apilada sobre N3 (b1c8c1a); solo el plan, sin código.
+- Ampliaciones de backend propuestas (sin aprobar), A1–A8. Destacan A1, guardar el motivo de las acciones de Central sobre ofertas (hoy se exige y no se guarda), y A3, leer la auditoría network_events.
+
 ### NETWORK-N3-FE — N3: portal administrativo de ETNARA Network
 - Status: implementado en la rama `claude/n3-network-admin` (apilada sobre N2 89d7105), PR en borrador. Plan aprobado por Rafa el 14-dic a las 18:34. Solo frontend; sin cambios en N1 ni N2.
 - Para usarlo de verdad: N1 desplegado (depende del Issue #349 del backend), N2 fusionado antes y SHIFT_BOARD encendido. Para ver credenciales hace falta además CAREGIVER_WALLET; para publicar, la identidad verificada por ETNARA.
