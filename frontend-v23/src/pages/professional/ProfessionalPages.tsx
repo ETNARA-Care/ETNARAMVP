@@ -42,7 +42,7 @@ interface ProfessionalData {
   setExperience: (e: ExperienceEntry[]) => void;
 }
 const ProfessionalContext = createContext<ProfessionalData | null>(null);
-function useProfessional() {
+export function useProfessional() {
   const ctx = useContext(ProfessionalContext);
   if (!ctx) throw new Error("useProfessional fuera de ProfessionalLayout");
   return ctx;
@@ -55,6 +55,8 @@ function Spinner() {
 
 const TABS = [
   { to: "/profesional", end: true, label: "Inicio", icon: Home },
+  // N2 · ETNARA Network (backend 198): «Ofertas de trabajo». Con SHIFT_BOARD apagado muestra «Muy pronto».
+  { to: "/profesional/ofertas", label: "Ofertas", icon: Briefcase },
   { to: "/profesional/perfil", label: "Perfil", icon: UserRound },
   // PR 5: cartera de credenciales (backend 191–193). Con CAREGIVER_WALLET apagado la pestaña muestra «Muy pronto».
   { to: "/profesional/cartera", label: "Cartera", icon: Wallet },
@@ -173,10 +175,12 @@ export function ProfessionalHomePage() {
           <div className="flex-1"><p className="font-medium text-[var(--color-text-primary)]">Cartera de credenciales</p><p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">Tus certificaciones, privadas y al día</p></div>
           <ChevronRight size={18} aria-hidden className="text-[var(--color-text-muted)]" />
         </Link>
-        <div className="flex items-center gap-3 rounded-[var(--radius-lg)] border border-dashed border-[var(--color-border)] bg-[var(--color-surface)] p-4">
-          <Sparkles size={22} aria-hidden className="text-[var(--color-navy-700)]" />
-          <div><p className="font-medium text-[var(--color-text-primary)]">ETNARA Turnos Disponibles</p><p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">Próximamente</p></div>
-        </div>
+        {/* N2 · ETNARA Network: entrada a «Ofertas de trabajo» (sin pedir nada al servidor; la pestaña decide «Muy pronto»). */}
+        <Link to="/profesional/ofertas" className="flex min-h-[64px] items-center gap-3 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] p-4" data-testid="home-offers-link">
+          <Briefcase size={22} aria-hidden className="text-[var(--color-navy-700)]" />
+          <div className="flex-1"><p className="font-medium text-[var(--color-text-primary)]">Ofertas de trabajo</p><p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">Turnos de organizaciones de cuidado</p></div>
+          <ChevronRight size={18} aria-hidden className="text-[var(--color-text-muted)]" />
+        </Link>
       </div>
       <PrivacyNote />
     </RequireProfile>

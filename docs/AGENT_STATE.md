@@ -1,5 +1,17 @@
 # ETNARA Frontend Agent State
 
+## 2026-12-14 — N2 · ETNARA Network: portal de la cuidadora (rama claude/n2-network-cuidadora, PR en borrador)
+
+- Autorizado por Rafa (14-dic, 16:43): desarrollo en esta rama y PR en borrador. Solo frontend. N1 congelado (backend 84aeac1, PR #339 sin fusionar; Issue #349 es dependencia de su despliegue). Sin cambios en backend, producción, staging, respaldos ni interruptores. Sin merge ni despliegue; N3/N4 sin empezar.
+- Pestaña «Ofertas» en /profesional (5 pestañas: Inicio, Ofertas, Perfil, Cartera, Privacidad) con título principal «Ofertas de trabajo». Pantallas: lista con filtros (municipio, lugar, compatibles), detalle, solicitar, reportar, «Mis solicitudes» (retirar, aceptar/rechazar la selección, retirar consentimiento). Tarjeta de Inicio «Ofertas de trabajo» sustituye a «ETNARA Turnos Disponibles · Próximamente».
+- Contratos: las 10 rutas /me/network/* de 198 (commit 84aeac1), cliente compartido; con SHIFT_BOARD apagado el servidor responde 404 NOT_AVAILABLE → «Muy pronto».
+- Reglas: solo municipio (nunca dirección); paga «por hora»/«por turno» con total estimado y aviso de que ETNARA no es empleador; «Identidad verificada por ETNARA» siempre con la aclaración de que no es garantía; todas las casillas desmarcadas (credenciales, consentimiento, unirse, teléfono, correo, compatibles) y el consentimiento se desmarca al cambiar credenciales; Ley 300 y antecedentes nunca se ofrecen; acciones solo con datos del servidor (estado, offerActionable); la hora del teléfono solo se usa para una pista «quedan unas X h», nunca para habilitar o bloquear.
+- Avisos: textos propios para NETWORK_APPLICATION_SELECTED/REJECTED/EXPIRED/CLOSED y NETWORK_HIRE_CONFIRMED (el servidor responde «Notificación»); abren «Mis solicitudes». Los avisos de administración de Network no cambian.
+- Corrección en NotificationBell: el panel fija su color de texto. Bajo la cabecera oscura del Perfil Profesional heredaba blanco (también afectaba a los avisos de la Cartera). Portal de agencias idéntico píxel a píxel.
+- Archivos: src/api/networkRules.ts (reglas puras), src/api/network.ts, src/pages/professional/NetworkPages.tsx; cambios en App.tsx, ProfessionalPages.tsx (pestaña, tarjeta de Inicio, export de useProfessional), notifications.ts, NotificationBell.tsx, tests/pr5-wallet.test.mjs (lista de pestañas). Nuevo tests/n2-network-cuidadora.test.mjs (14). Capturas: scripts/n2-capturas/ (datos ficticios marcados N2_FICTICIO, fuera de src/; la prueba comprueba que no llegan a src/ ni a dist/).
+- Pruebas: 651/651, typecheck, lint (2 avisos nuevos del mismo tipo que el resto), build, git diff --check. Navegador 390 px: 27 capturas sin errores de consola; regresión de agencias (4 pantallas) idéntica a main.
+- No autorizado: merge, despliegue, encender SHIFT_BOARD, N3/N4.
+
 ## 2026-12-12 — Cloudflare Fase 0 · H15: una sola URL del backend (rama claude/cf-fase0-endpoint-unico, PR en revisión)
 
 - Autorizado por Rafa (12 dic): desarrollo y pruebas de la Fase 0. Sin merge ni despliegue.
