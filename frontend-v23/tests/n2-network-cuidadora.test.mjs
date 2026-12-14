@@ -238,7 +238,8 @@ test("avisos de Network para la cuidadora: texto propio y abren «Mis solicitude
   assert.match(bell, /if \(isNetworkCaregiverNotice\(type\)\) \{\n\s+navigate\(entityType === "network_application" && entityId \? `\/profesional\/ofertas\/solicitudes\?solicitud=/);
   assert.match(bell, /if \(type === "NETWORK_OFFER_MATCH"\) \{\n\s+navigate\(entityType === "network_offer" && entityId \? `\/profesional\/ofertas\/\$\{encodeURIComponent\(entityId\)\}`/);
   assert.match(notifications, /const network = NETWORK_SUMMARIES\[type\];/);
-  assert.match(notifications, /NETWORK_SUMMARIES\[n\.type\] \? \{ \.\.\.n, summary: notificationSummary\(n\.type\) \}/);
+  // N3 añadió los avisos de administración a la misma línea (cambio aprobado el 14-dic, 18:34).
+  assert.match(notifications, /NETWORK_SUMMARIES\[n\.type\] (\|\| NETWORK_ADMIN_SUMMARIES\[n\.type\] )?\? \{ \.\.\.n, summary: notificationSummary\(n\.type\) \}/);
   for (const text of Object.values(rules.NETWORK_SUMMARIES)) assert.doesNotMatch(text, /\$\{|dirección|teléfono/);
 });
 
@@ -250,7 +251,8 @@ test("rutas dentro de /profesional con sesión; el portal de agencias no cambia"
   assert.ok(app.indexOf('path="ofertas"') > app.indexOf("<Route element={<ProtectedRoute/>}>"));
   assert.ok(prof.indexOf('path="ofertas/solicitudes"') < prof.indexOf('path="ofertas/:offerId"'), "«solicitudes» antes que :offerId");
   const agency = app.slice(app.indexOf('<Route path="/agency"'));
-  assert.doesNotMatch(agency, /Network|ofertas/);
+  // N3 añade al portal de agencias SU sección Network (/agency/network); las pantallas de la cuidadora siguen fuera.
+  assert.doesNotMatch(agency, /NetworkOffersPage|NetworkApplyPage|NetworkReportPage|NetworkApplicationsPage|NetworkOfferPage\b|\/profesional\/ofertas/);
   assert.match(agency, /<Route path="smartmatch" element=\{<FeatureRoute feature="SMARTMATCH" fallback="\/agency"><AgencySmartMatchPage\/><\/FeatureRoute>\}\/>/);
   assert.match(bell, /if \(type === "SMARTMATCH_APPLICATION_SUBMITTED"\) navigate\(`\/agency\/smartmatch\?application=\$\{entityId\}`\);/);
   // Todas las pantallas exigen perfil profesional.

@@ -36,6 +36,7 @@
       "workers": "Staff",
       "shifts": "Shifts",
       "smartmatch": "SmartMatch",
+      "network": "Job offers",
       "planning": "Planning",
       "timesheets": "Hours & billing",
       "staffHours": "Staff hours",

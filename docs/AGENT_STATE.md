@@ -1,5 +1,24 @@
 # ETNARA Frontend Agent State
 
+## 2026-12-14 (18:34 →) — N3 · portal administrativo de ETNARA Network (rama claude/n3-network-admin, apilada sobre N2 89d7105)
+
+- Autorizado por Rafa: desarrollo, pruebas y revisiones independientes en esta rama con datos ficticios. Sin merge ni despliegue; sin tocar N1, N2, producción, staging, respaldos ni interruptores; sin N4.
+- Decisiones aprobadas:
+  - N3 apilado sobre N2.
+  - Portal propio para organizaciones solo Network (/organizacion/network).
+  - «Duplicar como borrador» sin copiar solicitudes, contrataciones, consentimientos, estado ni historial, y con revisión obligatoria de fechas y paga.
+  - Accesibilidad compartida en un PR aparte (#347).
+  - Cambios mínimos en los avisos compartidos.
+- Código nuevo: src/auth/products.ts; src/api/networkAdminRules.ts y networkAdmin.ts; src/pages/network/NetworkAdminPages.tsx; src/layouts/NetworkOrgLayout.tsx.
+- Cambios en código existente, sin alterar Care:
+  - Entrada «Ofertas de trabajo» en AgencyLayout, solo para administración con Network.
+  - RoleGuard: una organización solo Network va a su portal.
+  - Props opcionales en AdminTopbar, AdminSidebar y AccountMenu, con los valores por defecto de siempre.
+  - Avisos de administración en notifications.ts y NotificationBell.
+  - `products` en MeOrganization y la clave i18n shell agency.items.network.
+- Pruebas de N2 ajustadas: 2 aserciones de tests/n2-network-cuidadora.test.mjs ahora admiten la sección Network de agencias y la línea de avisos ampliada.
+- Navegador: scripts/n3-capturas (backend ficticio con las reglas de estado de 198).
+
 ## 2026-12-14 (18:08) — N2 cerrado funcionalmente; plan de N3
 
 - Rafa aprobó el cierre funcional de N2 sobre 89d7105 (PR #346, congelado y en borrador).

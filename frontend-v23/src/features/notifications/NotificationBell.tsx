@@ -6,6 +6,8 @@ import { IconButton, Badge } from "@/components/ui";
 import { useNotifications } from "./useNotifications";
 import { notificationTime } from "./notificationTime";
 import { isNetworkCaregiverNotice } from "@/api/networkRules";
+import { isNetworkAdminNotice, networkAdminNoticeTarget } from "@/api/networkAdminRules";
+import { AGENCY_NETWORK_BASE, NETWORK_ONLY_BASE } from "@/auth/products";
 
 /** Campana conectada a la bandeja real del usuario autenticado. `onDark`: cabecera oscura (ETNARA central). */
 export function NotificationBell({ onDark = false }: { onDark?: boolean } = {}) {
@@ -41,6 +43,11 @@ export function NotificationBell({ onDark = false }: { onDark?: boolean } = {}) 
 
     // N2 · ETNARA Network (198): la cuidadora abre «Mis solicitudes», con la solicitud indicada si viene.
     // Solo los avisos de la cuidadora: los de administración de Network (N3) siguen su camino actual.
+    // N3 · avisos de Network para la administración: abren la oferta o la solicitud en su portal (solo Network o agencias).
+    if (isNetworkAdminNotice(type)) {
+      navigate(networkAdminNoticeTarget(location.pathname.startsWith(NETWORK_ONLY_BASE) ? NETWORK_ONLY_BASE : AGENCY_NETWORK_BASE, entityType, entityId));
+      return;
+    }
     if (type === "NETWORK_OFFER_MATCH") {
       navigate(entityType === "network_offer" && entityId ? `/profesional/ofertas/${encodeURIComponent(entityId)}` : "/profesional/ofertas");
       return;

@@ -9,13 +9,24 @@
 - Propuesta: un PR pequeño y separado con comparación visual de todos los portales. Bloquea la apertura comercial; no bloquea N1, N2 ni N3.
 
 ### NETWORK-N3-FE — N3: portal administrativo de ETNARA Network
-- Status: plan presentado para aprobación (14-dic-2026), docs/network/N3_PLAN_PORTAL_ADMINISTRATIVO.md. Sin implementación.
-- Rama `claude/n3-network-admin`, apilada sobre N2 (89d7105), solo el plan.
+- Status: implementado en la rama `claude/n3-network-admin` (apilada sobre N2 89d7105), PR en borrador. Plan aprobado por Rafa el 14-dic a las 18:34. Solo frontend; sin cambios en N1 ni N2.
+- Para usarlo de verdad: N1 desplegado (depende del Issue #349 del backend), N2 fusionado antes y SHIFT_BOARD encendido. Para ver credenciales hace falta además CAREGIVER_WALLET; para publicar, la identidad verificada por ETNARA.
+- Riesgos residuales:
+  (1) Abrir un aviso de solicitud busca la solicitud recorriendo las ofertas, porque N1 no tiene una ruta por id de solicitud.
+  (2) Los avisos no indican la organización: con varias organizaciones, un aviso de otra lleva a «cambiar de organización».
+  (3) Al recargar con varias organizaciones se vuelve a elegir (comportamiento existente).
+  (4) La lista de la organización no distingue «cerrada por ETNARA».
 
-### NETWORK-N1-SIGUIENTE — Mejoras de backend para después de desplegar N1 (cada una requiere autorización)
-- Liberar UNA solicitud aceptada desde la organización (hoy solo se puede cerrar toda la oferta); salida directa para NETWORK_HIRE_MODE_CHANGED.
-- Exponer `closed_reason` en app_network_org_offers y `acceptMode` en app_network_cg_applications.
-- Textos propios de los avisos de Network en summarizeType (hoy «Notificación»; los pone el frontend).
+### NETWORK-N1-SIGUIENTE — Mejoras de backend para después de desplegar N1 (cada una requiere autorización; NO modificar N1 ahora)
+- **PRIORIDAD ALTA antes de la apertura comercial** (Rafa, 14-dic, 18:34):
+  - Liberar individualmente una solicitud aceptada desde la organización. Hoy solo se puede cerrar toda la oferta, y es la salida directa a NETWORK_HIRE_MODE_CHANGED.
+  - Permitir que una organización pause voluntariamente sus ofertas. Hoy solo pausan ETNARA Central o los reportes.
+- Para evaluar más adelante:
+  - Exponer `closed_reason` en app_network_org_offers y `acceptMode` en app_network_cg_applications.
+  - Textos propios de los avisos de Network en summarizeType (hoy «Notificación»; los pone el frontend).
+  - Añadir `organizationId` a /me/notifications.
+  - Ruta para leer una solicitud por id.
+  - Borrar borradores.
 
 ### NETWORK-N2-FE — N2: portal de la cuidadora de ETNARA Network
 - Status: PR en borrador (14-dic-2026), solo frontend. Depende de N1 (backend #339, migración 198) que sigue congelado y sin desplegar; su despliegue depende del Issue #349 (backend).
