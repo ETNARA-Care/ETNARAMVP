@@ -15,7 +15,7 @@ import re
 import sys
 from pathlib import Path
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright  # noqa: F401  (también la usa accesibilidad.py)
 
 OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "/tmp/n2-capturas")
 OUT.mkdir(parents=True, exist_ok=True)
@@ -37,7 +37,7 @@ def offer(i, **over):
             "title": "Cuidado nocturno a señora de 82 años", "description": "Acompañamiento durante la noche, ayuda para ir al baño y cambios de posición.",
             "role": "Cuidado nocturno", "careSetting": "DOMICILIO", "municipality": "Ponce", "startsAt": "2026-12-20T02:00:00Z", "endsAt": "2026-12-20T10:00:00Z",
             "payType": "HOURLY", "payAmountCents": 1800, "estimatedTotalCents": 14400, "seatsLeft": 1, "expiresAt": "2026-12-18T22:00:00Z",
-            "requiredCredentialCodes": ["CPR"], "compatible": True, "myApplicationId": None, "myApplicationStatus": None}
+            "requiredCredentialCodes": ["CPR", "IDENTITY", "LEY_300"], "compatible": True, "myApplicationId": None, "myApplicationStatus": None}
     base.update(over)
     return base
 
@@ -130,7 +130,10 @@ def install(page, scenario):
             if scenario.get("slow"): return None  # se queda colgada: estado «cargando»
         if path == "/me/network/offers" and method == "GET": return ok({"items": scenario.get("offers", OFFERS)})
         if path == "/me/network/consent": return ok(CONSENT)
-        if path == "/me/network/applications" and method == "GET": return ok({"items": scenario.get("apps", APPS)})
+        if path == "/me/network/applications" and method == "GET":
+            items = scenario.get("apps", APPS)
+            if scenario.get("modeFlip"): items = [{**x, "careAndNetwork": True} for x in items]
+            return ok({"items": items})
         m = re.match(r"^/me/network/offers/([^/]+)(/.*)?$", path)
         if m:
             oid, rest = m.group(1), m.group(2) or ""
@@ -143,6 +146,9 @@ def install(page, scenario):
                 if scenario.get("reportError"): return err(scenario["reportError"], 403)
                 return ok({"ok": True}, 201)
             return ok({"offer": o}) if o else err("NETWORK_OFFER_NOT_FOUND", 404)
+        if re.match(r"^/me/network/applications/[^/]+/respond$", path) and scenario.get("modeFlip") is not None and not scenario["modeFlip"]:
+            scenario["modeFlip"] = True  # ETNARA Central activó Care entre la lista y «Aceptar»
+            return err("NETWORK_JOIN_REQUIRED", 409)
         if re.match(r"^/me/network/applications/[^/]+/(withdraw|respond|revoke-consent)$", path):
             return ok({"status": "WITHDRAWN"})
         if path == "/me/wallet": return ok(WALLET)
@@ -154,74 +160,94 @@ def install(page, scenario):
     page.route(API + "/**", handle)
     return seen
 
-def shot(browser, name, url, scenario=None, before=None, wait_text=None, full=True):
-    scenario = scenario or {}
-    ctx = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, service_workers="block", locale="es-PR", timezone_id="America/Puerto_Rico")
+
+def open_page(browser, url, scenario, wait_text, before, viewport=(390, 844), scale=2):
+    ctx = browser.new_context(viewport={"width": viewport[0], "height": viewport[1]}, device_scale_factor=scale, service_workers="block",
+                              locale="es-PR", timezone_id="America/Puerto_Rico", is_mobile=True, has_touch=True)
     ctx.add_init_script(f"sessionStorage.setItem('etnara.session.token', '{TOKEN}');")
     page = ctx.new_page()
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("console", lambda m: errors.append(m.text) if m.type == "error" and "capturas.invalid" not in m.text and "Failed to load resource" not in m.text else None)
-    install(page, scenario)
+    install(page, dict(scenario or {}))
     page.goto(BASE + url)
     if wait_text: page.get_by_text(wait_text, exact=False).first.wait_for(timeout=10000)
     else: page.wait_for_timeout(1200)
     if before: before(page)
-    page.wait_for_timeout(400)
-    page.screenshot(path=str(OUT / f"{name}.png"), full_page=full)
+    page.wait_for_timeout(500)
+    return ctx, page, errors
+
+def shot(browser, name, url, scenario=None, before=None, wait_text=None, full=True):
+    """Pantalla tal como la ve la cuidadora: arriba y, si la página es más alta, al final del desplazamiento (sin full_page:
+    full_page pinta la barra fija a media página y parece que tapa contenido que en el teléfono no tapa)."""
+    ctx, page, errors = open_page(browser, url, scenario, wait_text, before)
+    page.screenshot(path=str(OUT / f"{name}.png"))
+    if full and page.evaluate("document.documentElement.scrollHeight > innerHeight + 4"):
+        page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)"); page.wait_for_timeout(300)
+        page.screenshot(path=str(OUT / f"{name}_final.png"))
     ctx.close()
     return errors
 
 O1, O2 = OFFERS[0]["id"], OFFERS[1]["id"]
-results = {}
-with sync_playwright() as p:
-    b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
-    if MODE != "agencia":
-        results["01_inicio"] = shot(b, "01_inicio", "/profesional", wait_text="Ofertas de trabajo")
-        results["02_ofertas_lista"] = shot(b, "02_ofertas_lista", "/profesional/ofertas", wait_text="Cuidado nocturno")
-        results["03_ofertas_vacia"] = shot(b, "03_ofertas_vacia", "/profesional/ofertas", {"offers": []}, wait_text="No hay ofertas por ahora")
-        results["04_muy_pronto"] = shot(b, "04_muy_pronto", "/profesional/ofertas", {"off": True}, wait_text="Muy pronto")
-        results["05_sin_conexion"] = shot(b, "05_sin_conexion", "/profesional/ofertas", {"offline": True}, wait_text="Sin conexión")
-        results["06_cargando"] = shot(b, "06_cargando", "/profesional/ofertas", {"slow": True}, full=False)
-        results["07_detalle_por_hora_verificada"] = shot(b, "07_detalle_por_hora_verificada", f"/profesional/ofertas/{O1}", wait_text="Remuneración")
-        results["08_detalle_por_turno_sin_verificar"] = shot(b, "08_detalle_por_turno_sin_verificar", f"/profesional/ofertas/{O2}", wait_text="Remuneración")
-        results["09_oferta_no_disponible"] = shot(b, "09_oferta_no_disponible", "/profesional/ofertas/00000000-0000-4000-8000-000000000999", wait_text="ya no está disponible")
-        results["10_solicitar_nada_marcado"] = shot(b, "10_solicitar_nada_marcado", f"/profesional/ofertas/{O1}/solicitar", wait_text="Enviar solicitud")
-        results["11_solicitar_credencial_marcada"] = shot(b, "11_solicitar_credencial_marcada", f"/profesional/ofertas/{O1}/solicitar", wait_text="Enviar solicitud",
-            before=lambda pg: pg.get_by_test_id("credential-checkbox").first.check())
-        results["12_solicitud_enviada"] = shot(b, "12_solicitud_enviada", f"/profesional/ofertas/{O1}/solicitar", wait_text="Enviar solicitud",
-            before=lambda pg: (pg.get_by_test_id("apply-submit").click(), pg.get_by_text("Solicitud enviada").wait_for()))
-        results["13_solicitar_limite"] = shot(b, "13_solicitar_limite", f"/profesional/ofertas/{O1}/solicitar", {"applyError": "NETWORK_APPLICATION_LIMIT"}, wait_text="Enviar solicitud",
-            before=lambda pg: (pg.get_by_test_id("apply-submit").click(), pg.get_by_role("alert").wait_for()))
-        results["14_reportar"] = shot(b, "14_reportar", f"/profesional/ofertas/{O1}/reportar", wait_text="Reportar oferta")
-        results["15_reporte_enviado"] = shot(b, "15_reporte_enviado", f"/profesional/ofertas/{O1}/reportar", wait_text="Reportar oferta",
-            before=lambda pg: (pg.get_by_test_id("report-reason").nth(2).check(), pg.get_by_test_id("report-submit").click(), pg.get_by_text("Gracias por avisar").wait_for()))
-        results["16_reporte_correo_sin_verificar"] = shot(b, "16_reporte_correo_sin_verificar", f"/profesional/ofertas/{O1}/reportar", {"reportError": "NETWORK_EMAIL_NOT_VERIFIED"}, wait_text="Reportar oferta",
-            before=lambda pg: (pg.get_by_test_id("report-reason").first.check(), pg.get_by_test_id("report-submit").click(), pg.get_by_role("alert").wait_for()))
-        results["17_mis_solicitudes"] = shot(b, "17_mis_solicitudes", "/profesional/ofertas/solicitudes", wait_text="Te seleccionaron")
-        results["18_mis_solicitudes_vacia"] = shot(b, "18_mis_solicitudes_vacia", "/profesional/ofertas/solicitudes", {"apps": []}, wait_text="Aún no has enviado")
-        results["19_aceptar_care_union_desmarcada"] = shot(b, "19_aceptar_care_union_desmarcada", "/profesional/ofertas/solicitudes", wait_text="Te seleccionaron", full=False,
-            before=lambda pg: (pg.get_by_test_id("accept-button").first.click(), pg.get_by_test_id("join-checkbox").wait_for()))
-        def network_only(pg):
-            pg.get_by_test_id("accept-button").first.click(); pg.get_by_test_id("share-email").wait_for()
-        results["20_aceptar_network_sin_telefono"] = shot(b, "20_aceptar_network_sin_telefono", "/profesional/ofertas/solicitudes",
-            {"noPhone": True, "apps": [application(9, status="SELECTED", careAndNetwork=False, organizationName="Familia Ficticia Ortiz", title="Acompañante en Guaynabo", municipality="Guaynabo",
-                                                   selectedAt="2026-12-14T16:00:00Z", acceptanceDeadline="2026-12-16T16:00:00Z", credentialsIncluded=0)]},
-            wait_text="Te seleccionaron", full=False, before=network_only)
-        results["21_retirar_confirmar"] = shot(b, "21_retirar_confirmar", "/profesional/ofertas/solicitudes", wait_text="Te seleccionaron", full=False,
-            before=lambda pg: (pg.get_by_test_id("withdraw-button").nth(2).click(), pg.get_by_test_id("confirm-action").wait_for()))
-        results["22_mis_solicitudes_sin_conexion"] = shot(b, "22_mis_solicitudes_sin_conexion", "/profesional/ofertas/solicitudes", {"offline": True}, wait_text="Sin conexión")
-        results["23_avisos_campana"] = shot(b, "23_avisos_campana", "/profesional/ofertas", wait_text="Cuidado nocturno", full=False,
-            before=lambda pg: (pg.get_by_role("button", name=re.compile("otificaci", re.I)).first.click(), pg.get_by_text("Te seleccionaron para una oferta").wait_for(), pg.wait_for_timeout(1200)))
-    # Regresión: portal de agencias con una administradora ficticia (todas las lecturas vacías). Las mismas capturas se
-    # toman con la build de main y con la de N2 y se comparan píxel a píxel (scripts/n2-capturas/comparar.py).
-    agency_me = {"user": {"id": "00000000-0000-4000-8000-000000000009", "email": "admin.ficticia@example.invalid", "phone": None}, "platformAdmin": False,
-                 "organizations": [{"id": "00000000-0000-4000-8000-000000000010", "name": "Agencia Ficticia Regresión", "type": "AGENCY", "membershipStatus": "ACTIVE", "roles": ["ORGANIZATION_ADMIN"], "features": ["SMARTMATCH"]}]}
-    for name, url, before in [("24_regresion_agencia_inicio", "/agency", None), ("25_regresion_agencia_smartmatch", "/agency/smartmatch", None),
-                              ("26_regresion_agencia_cuidadores", "/agency/workers", None),
-                              ("27_regresion_agencia_avisos", "/agency", lambda pg: (pg.get_by_role("button", name=re.compile("otificaci", re.I)).first.click(), pg.wait_for_timeout(1200)))]:
-        results[name] = shot(b, name, url, {"me": agency_me, "notifs": AGENCY_NOTIFS}, before=before, full=False)
-    b.close()
+NO_PHONE_APP = {"noPhone": True, "apps": [application(9, status="SELECTED", careAndNetwork=False, organizationName="Familia Ficticia Ortiz", title="Acompañante en Guaynabo",
+                municipality="Guaynabo", selectedAt="2026-12-14T16:00:00Z", acceptanceDeadline="2026-12-16T16:00:00Z", credentialsIncluded=0)]}
+def click_open(testid, wait, n=0):
+    return lambda pg: (pg.get_by_test_id(testid).nth(n).click(), pg.get_by_test_id(wait).wait_for())
+def mode_flip(pg):
+    pg.get_by_test_id("accept-button").first.click(); pg.get_by_test_id("share-email").wait_for()
+    pg.get_by_test_id("accept-confirm").click(); pg.get_by_test_id("mode-changed").wait_for(); pg.get_by_test_id("join-checkbox").wait_for()
 
-(OUT / "errores_consola.json").write_text(json.dumps(results, ensure_ascii=False, indent=2))
-print(json.dumps({k: len(v) for k, v in results.items()}, indent=1))
+# (nombre, ruta, escenario, espera, acción previa, desplazamiento)
+SCENES = [
+    ("01_inicio", "/profesional", None, "Ofertas de trabajo", None, True),
+    ("02_ofertas_lista", "/profesional/ofertas", None, "Cuidado nocturno", None, True),
+    ("03_ofertas_vacia", "/profesional/ofertas", {"offers": []}, "No hay ofertas por ahora", None, True),
+    ("04_muy_pronto", "/profesional/ofertas", {"off": True}, "Muy pronto", None, True),
+    ("05_sin_conexion", "/profesional/ofertas", {"offline": True}, "Sin conexión", None, True),
+    ("06_cargando", "/profesional/ofertas", {"slow": True}, None, None, False),
+    ("07_detalle_por_hora_verificada", f"/profesional/ofertas/{O1}", None, "Remuneración", None, True),
+    ("08_detalle_por_turno_sin_verificar", f"/profesional/ofertas/{O2}", None, "Remuneración", None, True),
+    ("09_oferta_no_disponible", "/profesional/ofertas/00000000-0000-4000-8000-000000000999", None, "ya no está disponible", None, True),
+    ("10_solicitar_nada_marcado", f"/profesional/ofertas/{O1}/solicitar", None, "Enviar solicitud", None, True),
+    ("11_solicitar_credencial_marcada", f"/profesional/ofertas/{O1}/solicitar", None, "Enviar solicitud", lambda pg: pg.get_by_test_id("credential-checkbox").first.check(), True),
+    ("12_solicitud_enviada", f"/profesional/ofertas/{O1}/solicitar", None, "Enviar solicitud", lambda pg: (pg.get_by_test_id("apply-submit").click(), pg.get_by_text("Solicitud enviada").wait_for()), True),
+    ("13_solicitar_limite", f"/profesional/ofertas/{O1}/solicitar", {"applyError": "NETWORK_APPLICATION_LIMIT"}, "Enviar solicitud",
+     lambda pg: (pg.get_by_test_id("apply-submit").click(), pg.get_by_role("alert").wait_for()), True),
+    ("14_reportar", f"/profesional/ofertas/{O1}/reportar", None, "Reportar oferta", None, True),
+    ("15_reporte_enviado", f"/profesional/ofertas/{O1}/reportar", None, "Reportar oferta",
+     lambda pg: (pg.get_by_test_id("report-reason").nth(2).check(), pg.get_by_test_id("report-submit").click(), pg.get_by_text("Gracias por avisar").wait_for()), True),
+    ("16_reporte_correo_sin_verificar", f"/profesional/ofertas/{O1}/reportar", {"reportError": "NETWORK_EMAIL_NOT_VERIFIED"}, "Reportar oferta",
+     lambda pg: (pg.get_by_test_id("report-reason").first.check(), pg.get_by_test_id("report-submit").click(), pg.get_by_role("alert").wait_for()), True),
+    ("17_mis_solicitudes", "/profesional/ofertas/solicitudes", None, "Te seleccionaron", None, True),
+    ("18_mis_solicitudes_vacia", "/profesional/ofertas/solicitudes", {"apps": []}, "Aún no has enviado", None, True),
+    ("19_aceptar_care_union_desmarcada", "/profesional/ofertas/solicitudes", None, "Te seleccionaron", click_open("accept-button", "join-checkbox"), False),
+    ("20_aceptar_network_sin_telefono", "/profesional/ofertas/solicitudes", NO_PHONE_APP, "Te seleccionaron", click_open("accept-button", "share-email"), False),
+    ("21_retirar_confirmar", "/profesional/ofertas/solicitudes", None, "Te seleccionaron", click_open("withdraw-button", "confirm-action", 2), False),
+    ("22_mis_solicitudes_sin_conexion", "/profesional/ofertas/solicitudes", {"offline": True}, "Sin conexión", None, True),
+    ("23_avisos_campana", "/profesional/ofertas", None, "Cuidado nocturno",
+     lambda pg: (pg.get_by_role("button", name=re.compile("otificaci", re.I)).first.click(), pg.get_by_text("Te seleccionaron para una oferta").wait_for(), pg.wait_for_timeout(1200)), False),
+    ("28_aceptar_condiciones_cambiaron", "/profesional/ofertas/solicitudes", {**NO_PHONE_APP, "noPhone": False, "modeFlip": False}, "Te seleccionaron", mode_flip, False),
+]
+
+AGENCY_ME = {"user": {"id": "00000000-0000-4000-8000-000000000009", "email": "admin.ficticia@example.invalid", "phone": None}, "platformAdmin": False,
+             "organizations": [{"id": "00000000-0000-4000-8000-000000000010", "name": "Agencia Ficticia Regresión", "type": "AGENCY", "membershipStatus": "ACTIVE", "roles": ["ORGANIZATION_ADMIN"], "features": ["SMARTMATCH"]}]}
+# Regresión: las mismas capturas con la build de main y con la de N2 se comparan píxel a píxel (comparar.py).
+AGENCY_SCENES = [
+    ("24_regresion_agencia_inicio", "/agency", None),
+    ("25_regresion_agencia_smartmatch", "/agency/smartmatch", None),
+    ("26_regresion_agencia_cuidadores", "/agency/workers", None),
+    ("27_regresion_agencia_avisos", "/agency", lambda pg: (pg.get_by_role("button", name=re.compile("otificaci", re.I)).first.click(), pg.wait_for_timeout(1200))),
+]
+
+if __name__ == "__main__":
+    results = {}
+    with sync_playwright() as p:
+        b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
+        if MODE != "agencia":
+            for name, url, scenario, wait, before, full in SCENES:
+                results[name] = shot(b, name, url, scenario, before=before, wait_text=wait, full=full)
+        for name, url, before in AGENCY_SCENES:
+            results[name] = shot(b, name, url, {"me": AGENCY_ME, "notifs": AGENCY_NOTIFS}, before=before, full=False)
+        b.close()
+    (OUT / "errores_consola.json").write_text(json.dumps(results, ensure_ascii=False, indent=2))
+    print(json.dumps({k: len(v) for k, v in results.items()}, indent=1))

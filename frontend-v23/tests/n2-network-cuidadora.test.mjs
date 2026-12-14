@@ -127,6 +127,49 @@ test("una respuesta tardía no pisa a la última petición; se puede reportar de
   assert.equal(rules.isGone({ status: 500 }), false);
 });
 
+// ------------------------------------------------------------------------------------------- Care o solo Network
+test("Care/Network: el servidor manda; si cambió entre la lista y «Aceptar», se recarga y se vuelve a preguntar desmarcado", () => {
+  for (const code of ["NETWORK_JOIN_REQUIRED", "NETWORK_JOIN_NOT_APPLICABLE", "NETWORK_CONTACT_NOT_APPLICABLE"]) assert.equal(rules.isModeChanged({ status: 409, code }), true, code);
+  assert.equal(rules.isModeChanged({ status: 409, code: "NETWORK_ACCEPTANCE_EXPIRED" }), false);
+  assert.equal(rules.isModeChanged({ status: 0 }), false);
+  assert.match(pages, /if \(isModeChanged\(err\)\) \{ setSaving\(false\); onModeChanged\(\); return; \}/);
+  assert.match(pages, /onModeChanged=\{\(\) => \{ setModeChanged\(true\); onChanged\(\); \}\}/, "recarga la lista del servidor");
+  assert.match(pages, /<AcceptDialog key=\{String\(a\.careAndNetwork\)\}/, "con el modo nuevo el diálogo se monta de cero: todo desmarcado");
+  assert.match(pages, /dialog === "accept" && actions\.accept && <AcceptDialog/, "si la selección ya no está viva, el diálogo se cierra");
+  assert.match(pages, /data-testid="mode-changed">\{MODE_CHANGED_MESSAGE\}/);
+  // Tras aceptar, el modo lo fija el servidor (joinConsent / hireMode), no `careAndNetwork`, que puede cambiar después.
+  assert.equal(rules.fixedMode({ status: "ACCEPTED", joinConsent: true, hireMode: null }), "IN_ETNARA");
+  assert.equal(rules.fixedMode({ status: "ACCEPTED", joinConsent: false, hireMode: null }), "EXTERNAL");
+  assert.equal(rules.fixedMode({ status: "HIRED", joinConsent: false, hireMode: "IN_ETNARA" }), "IN_ETNARA");
+  assert.equal(rules.fixedMode({ status: "HIRED", joinConsent: true, hireMode: "EXTERNAL" }), "EXTERNAL");
+  assert.equal(rules.fixedMode({ status: "SELECTED", joinConsent: false, hireMode: null }), null);
+  const card = pages.slice(pages.indexOf("function ApplicationCard"), pages.indexOf("function AcceptDialog"));
+  assert.doesNotMatch(card.replace(/key=\{String\(a\.careAndNetwork\)\}/, ""), /a\.careAndNetwork/, "la tarjeta no usa careAndNetwork para lo ya aceptado");
+  assert.match(pages, /revoke: \{ title: "Retirar mi consentimiento", text: \(a\) => fixedMode\(a\) === "IN_ETNARA"/);
+});
+
+test("credenciales requeridas con nombre comprensible; el código interno se conserva", () => {
+  assert.equal(rules.requirementLabel("CPR"), "Certificación de RCP (CPR)");
+  assert.equal(rules.requirementLabel("IDENTITY"), "Identificación oficial con foto");
+  assert.equal(rules.requirementLabel("BLS"), "Soporte vital básico (BLS)");
+  assert.equal(rules.requirementLabel("PROFESSIONAL_LICENSE"), "Licencia profesional");
+  assert.equal(rules.requirementLabel("LEY_300"), "Certificación de la Ley 300 (SICHDe)");
+  assert.equal(rules.requirementLabel("BACKGROUND_CHECK"), "Certificado de antecedentes penales");
+  assert.equal(rules.requirementLabel("FIRST_AID_ADVANCED"), "First aid advanced", "un código nuevo se muestra legible");
+  assert.match(pages, /<li key=\{code\} data-code=\{code\}/);
+  assert.match(pages, /\{requirementLabel\(code\)\}/);
+  assert.doesNotMatch(pages, /requiredCredentialCodes\.join/);
+  // El cliente sigue enviando y recibiendo los códigos tal cual.
+  assert.match(rulesSrc, /requiredCredentialCodes: string\[\];/);
+});
+
+test("contraste: el contenido de N2 no usa el gris tenue ni texto ámbar sobre ámbar", () => {
+  assert.doesNotMatch(pages, /color-text-muted/);
+  assert.doesNotMatch(pages, /bg-\[var\(--color-warning-100\)\][^"]*text-\[var\(--color-warning-700\)\]/);
+  assert.match(professional, /<header className="sticky top-0 z-\[calc\(var\(--z-nav\)\+1\)\]/, "el panel de avisos queda sobre la barra inferior");
+  assert.equal((pages.match(/<Link to=[^>]*><Button/g) ?? []).filter((l) => !l.includes('className="block"')).length, 0, "enlaces con botón: del tamaño del botón");
+});
+
 // ------------------------------------------------------------------------------------------- estados
 test("estados: cargando, «Muy pronto», error, sin conexión, sin ofertas y oferta pausada", () => {
   assert.equal(rules.isNetworkOff({ status: 404, code: "NOT_AVAILABLE" }), true);

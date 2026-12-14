@@ -163,6 +163,39 @@ export function acceptPayload(a: Pick<NetworkApplication, "careAndNetwork">, cho
 }
 export const canSubmitAccept = (a: Pick<NetworkApplication, "careAndNetwork">, choice: { join: boolean }) => !a.careAndNetwork || choice.join === true;
 
+/**
+ * Care o solo Network: el servidor es la fuente de verdad.
+ * - Antes de aceptar, `careAndNetwork` (lista) y la regla de `cg_respond` leen la MISMA columna (`organizations.care_enabled`,
+ *   vía app_org_has_product): solo difieren si ETNARA Central cambia los productos de la organización entre que se cargó la
+ *   lista y se pulsa «Aceptar». Entonces el servidor responde uno de estos códigos y la pantalla recarga y vuelve a preguntar.
+ * - Después de aceptar, el modo queda fijado por el servidor: `joinConsent` (ACCEPTED) y `hireMode` (HIRED), no `careAndNetwork`.
+ */
+export const MODE_CHANGED_CODES = ["NETWORK_JOIN_REQUIRED", "NETWORK_JOIN_NOT_APPLICABLE", "NETWORK_CONTACT_NOT_APPLICABLE"] as const;
+export const isModeChanged = (e: unknown) => (MODE_CHANGED_CODES as readonly string[]).includes((e as { code?: string } | undefined)?.code ?? "");
+export const MODE_CHANGED_MESSAGE = "Las condiciones de esta organización cambiaron mientras respondías. Revisa las opciones (están desmarcadas) y vuelve a aceptar.";
+/** Modo fijado por el servidor para una solicitud aceptada o contratada; null mientras no se ha aceptado. */
+export function fixedMode(a: Pick<NetworkApplication, "status" | "joinConsent" | "hireMode">): "IN_ETNARA" | "EXTERNAL" | null {
+  if (a.status === "HIRED") return a.hireMode === "IN_ETNARA" ? "IN_ETNARA" : a.hireMode === "EXTERNAL" ? "EXTERNAL" : null;
+  if (a.status === "ACCEPTED") return a.joinConsent ? "IN_ETNARA" : "EXTERNAL";
+  return null;
+}
+
+/**
+ * Nombres comprensibles de las credenciales que pide una oferta. El código interno no cambia (es lo que viaja y lo que
+ * compara el servidor); solo se traduce para mostrarlo. Un código desconocido se muestra legible, nunca se oculta.
+ */
+const REQUIREMENT_LABELS: Record<string, string> = {
+  IDENTITY: "Identificación oficial con foto",
+  CPR: "Certificación de RCP (CPR)",
+  BLS: "Soporte vital básico (BLS)",
+  PROFESSIONAL_LICENSE: "Licencia profesional",
+  LEY_300: "Certificación de la Ley 300 (SICHDe)",
+  BACKGROUND_CHECK: "Certificado de antecedentes penales",
+};
+export function requirementLabel(code: string): string {
+  return REQUIREMENT_LABELS[code] ?? code.toLowerCase().replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase());
+}
+
 /** Credenciales que se pueden incluir: nunca Ley 300 ni antecedentes (el servidor las rechaza igual). */
 const NOT_SHAREABLE = new Set(["LEY_300", "BACKGROUND_CHECK"]);
 export function shareableCredentials<T extends { type: { code: string; restricted?: boolean } }>(list: T[]): T[] {

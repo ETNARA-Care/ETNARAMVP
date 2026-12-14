@@ -7,7 +7,7 @@ import { Button, Modal, Select, Textarea, useToast } from "@/components/ui";
 import { getToken } from "@/auth/token";
 import {
   REMUNERATION_NOTICE, REPORT_REASONS, CARE_SETTING_LABELS, acceptPayload, applicationActions, applyReady, applyToOffer, canSubmitAccept, estimateLabel,
-  formatMoment, formatShift, isGone, getNetworkConsent, getOffer, getOfferLogo, identityLabel, isNetworkOff, isOffline, isOpen, listMyApplications, listOffers,
+  formatMoment, formatShift, fixedMode, isGone, isModeChanged, MODE_CHANGED_MESSAGE, requirementLabel, getNetworkConsent, getOffer, getOfferLogo, identityLabel, isNetworkOff, isOffline, isOpen, listMyApplications, listOffers,
   networkErrorMessage, payLabel, reportOffer, respondToSelection, revokeApplicationConsent, shareableCredentials, statusLabel, withdrawApplication,
   type CareSetting, type NetworkApplication, type NetworkConsent, type NetworkOffer, type ReportReason,
 } from "@/api/network";
@@ -68,7 +68,7 @@ function SoonState() {
 
 function ErrorState({ offline, message, onRetry }: { offline: boolean; message: string; onRetry: () => void }) {
   if (message === networkErrorMessage({ status: 401 })) {
-    return <StateCard kind="error" title="Tu sesión terminó" text="Vuelve a iniciar sesión para ver las ofertas." action={<Link to="/login"><Button variant="secondary" fullWidth>Iniciar sesión</Button></Link>} />;
+    return <StateCard kind="error" title="Tu sesión terminó" text="Vuelve a iniciar sesión para ver las ofertas." action={<Link to="/login" className="block"><Button variant="secondary" fullWidth>Iniciar sesión</Button></Link>} />;
   }
   return (
     <StateCard kind="error" title={offline ? "Sin conexión" : "No pudimos cargar la información"}
@@ -96,7 +96,7 @@ function IdentityChip({ verified, withDetail = false }: { verified: boolean; wit
         className={`inline-flex w-fit items-center gap-1 rounded-[var(--radius-pill)] px-2.5 py-0.5 text-[length:var(--text-caption)] font-medium ${verified ? "bg-[#EEF3FA] text-[var(--color-navy-800)]" : "bg-[var(--color-ivory-100)] text-[var(--color-text-secondary)]"}`}>
         {verified ? <BadgeCheck size={13} aria-hidden /> : <Info size={13} aria-hidden />} {label}
       </span>
-      {withDetail && <p className="text-[length:var(--text-caption)] text-[var(--color-text-muted)]" data-testid="identity-notice">{detail}</p>}
+      {withDetail && <p className="text-[length:var(--text-caption)] text-[var(--color-text-secondary)]" data-testid="identity-notice">{detail}</p>}
     </div>
   );
 }
@@ -104,7 +104,7 @@ function IdentityChip({ verified, withDetail = false }: { verified: boolean; wit
 function StatusChip({ status }: { status: string }) {
   const { label, tone } = statusLabel(status);
   const cls = tone === "success" ? "bg-[var(--color-success-100)] text-[var(--color-success-700)]"
-    : tone === "action" ? "bg-[var(--color-warning-100)] text-[var(--color-warning-700)]"
+    : tone === "action" ? "bg-[var(--color-warning-100)] text-[var(--color-navy-900)]"
     : tone === "danger" ? "bg-[var(--color-danger-100)] text-[var(--color-danger-700)]"
     : tone === "info" ? "bg-[#EEF3FA] text-[var(--color-navy-800)]" : "bg-[var(--color-ivory-100)] text-[var(--color-text-secondary)]";
   return <span data-testid="application-status" data-status={status} className={`inline-flex shrink-0 items-center rounded-[var(--radius-pill)] px-2.5 py-1 text-[length:var(--text-caption)] font-semibold ${cls}`}>{label}</span>;
@@ -183,7 +183,7 @@ export function NetworkOffersPage() {
                         <p className="font-medium leading-snug text-[var(--color-text-primary)]">{o.title}</p>
                         <p className="truncate text-[length:var(--text-small)] text-[var(--color-text-secondary)]">{o.organizationName}</p>
                       </div>
-                      <ChevronRight size={18} aria-hidden className="mt-1 text-[var(--color-text-muted)]" />
+                      <ChevronRight size={18} aria-hidden className="mt-1 text-[var(--color-text-secondary)]" />
                     </div>
                     <PayBlock offer={o} />
                     <div className="flex flex-col gap-1.5">
@@ -200,7 +200,7 @@ export function NetworkOffersPage() {
               ))}
             </ul>
           )}
-          <p className="text-[length:var(--text-caption)] text-[var(--color-text-muted)]">{REMUNERATION_NOTICE}</p>
+          <p className="text-[length:var(--text-caption)] text-[var(--color-text-secondary)]">{REMUNERATION_NOTICE}</p>
         </>
       )}
     </RequireProfile>
@@ -217,7 +217,7 @@ export function NetworkOfferPage() {
       <BackLink to="/profesional/ofertas" label="Ofertas de trabajo" />
       {load.state === "loading" ? <Spinner /> : load.state === "off" ? <SoonState /> : load.state === "error" ? (
         load.notFound
-          ? <StateCard kind="empty" title="Esta oferta ya no está disponible" text="La organización la cerró o ya no recibe solicitudes." action={<Link to="/profesional/ofertas"><Button fullWidth variant="secondary">Ver otras ofertas</Button></Link>} />
+          ? <StateCard kind="empty" title="Esta oferta ya no está disponible" text="La organización la cerró o ya no recibe solicitudes." action={<Link to="/profesional/ofertas" className="block"><Button fullWidth variant="secondary">Ver otras ofertas</Button></Link>} />
           : <ErrorState offline={load.offline} message={load.message} onRetry={() => void reload()} />
       ) : <OfferDetail offer={load.data} />}
     </RequireProfile>
@@ -237,7 +237,7 @@ function OfferDetail({ offer: o }: { offer: NetworkOffer }) {
       <IdentityChip verified={o.identityVerified} withDetail />
       {o.compatible && <p className="text-[length:var(--text-small)] text-[var(--color-success-700)]" data-testid="compatible-note">En uno de tus municipios y dentro de tu horario.</p>}
       <ProfessionalCard>
-        <p className="mb-1 flex items-center gap-1.5 text-[length:var(--text-caption)] font-medium uppercase tracking-wide text-[var(--color-text-muted)]"><HandCoins size={14} aria-hidden /> Remuneración</p>
+        <p className="mb-1 flex items-center gap-1.5 text-[length:var(--text-caption)] font-medium uppercase tracking-wide text-[var(--color-text-secondary)]"><HandCoins size={14} aria-hidden /> Remuneración</p>
         <PayBlock offer={o} large />
         <p className="mt-3 rounded-[var(--radius-md)] bg-[var(--color-ivory-100)] px-3 py-2.5 text-[length:var(--text-small)] text-[var(--color-text-secondary)]" data-testid="pay-notice">{REMUNERATION_NOTICE}</p>
       </ProfessionalCard>
@@ -248,10 +248,19 @@ function OfferDetail({ offer: o }: { offer: NetworkOffer }) {
           <Meta icon={Briefcase}>{o.role}</Meta>
           <Meta icon={Users}>{o.seatsLeft === 1 ? "Queda 1 plaza" : `Quedan ${o.seatsLeft} plazas`} · recibe solicitudes hasta {formatMoment(o.expiresAt)}</Meta>
         </div>
-        <p className="mt-3 text-[length:var(--text-caption)] text-[var(--color-text-muted)]" data-testid="address-notice">Solo se muestra el municipio. ETNARA no comparte direcciones en las ofertas.</p>
+        <p className="mt-3 text-[length:var(--text-caption)] text-[var(--color-text-secondary)]" data-testid="address-notice">Solo se muestra el municipio. ETNARA no comparte direcciones en las ofertas.</p>
         {o.description && <p className="mt-3 whitespace-pre-line text-[var(--color-text-primary)]">{o.description}</p>}
         {o.requiredCredentialCodes.length > 0 && (
-          <p className="mt-3 text-[length:var(--text-small)] text-[var(--color-text-secondary)]">Pide: {o.requiredCredentialCodes.join(", ")}.</p>
+          <div className="mt-3" data-testid="requirements">
+            <p className="text-[length:var(--text-small)] font-medium text-[var(--color-text-primary)]">La organización pide</p>
+            <ul className="mt-1 flex flex-col gap-1">
+              {o.requiredCredentialCodes.map((code) => (
+                <li key={code} data-code={code} className="flex items-start gap-2 text-[length:var(--text-small)] text-[var(--color-text-secondary)]">
+                  <BadgeCheck size={15} aria-hidden className="mt-0.5 shrink-0 text-[var(--color-navy-700)]" /> {requirementLabel(code)}
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
       </ProfessionalCard>
       {o.myApplicationId ? (
@@ -262,7 +271,7 @@ function OfferDetail({ offer: o }: { offer: NetworkOffer }) {
           </div>
         </ProfessionalCard>
       ) : (
-        <Link to={`/profesional/ofertas/${o.id}/solicitar`}><Button size="lg" fullWidth icon={<Send size={18} />} data-testid="apply-button">Solicitar esta oferta</Button></Link>
+        <Link to={`/profesional/ofertas/${o.id}/solicitar`} className="block"><Button size="lg" fullWidth icon={<Send size={18} />} data-testid="apply-button">Solicitar esta oferta</Button></Link>
       )}
       <Link to={`/profesional/ofertas/${o.id}/reportar`} className="inline-flex min-h-11 items-center justify-center gap-1.5 text-[length:var(--text-small)] text-[var(--color-text-secondary)]" data-testid="report-link">
         <Flag size={15} aria-hidden /> Reportar esta oferta
@@ -305,12 +314,12 @@ function ApplyForm({ offer, creds, consent }: { offer: NetworkOffer; creds: Wall
   const toggle = (id: string) => { setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : s.length >= 10 ? s : [...s, id])); setConsentChecked(false); };
 
   if (offer.myApplicationId) {
-    return <StateCard kind="success" title="Ya solicitaste esta oferta" action={<Link to="/profesional/ofertas/solicitudes"><Button fullWidth variant="secondary">Ver mis solicitudes</Button></Link>} />;
+    return <StateCard kind="success" title="Ya solicitaste esta oferta" action={<Link to="/profesional/ofertas/solicitudes" className="block"><Button fullWidth variant="secondary">Ver mis solicitudes</Button></Link>} />;
   }
   if (sent) {
     return (
       <StateCard kind="success" title="Solicitud enviada" text={`${offer.organizationName} la revisará. Te avisaremos si te seleccionan; tendrás 48 horas para responder.`}
-        action={<Link to="/profesional/ofertas/solicitudes"><Button fullWidth>Ver mis solicitudes</Button></Link>} />
+        action={<Link to="/profesional/ofertas/solicitudes" className="block"><Button fullWidth>Ver mis solicitudes</Button></Link>} />
     );
   }
 
@@ -354,7 +363,7 @@ function ApplyForm({ offer, creds, consent }: { offer: NetworkOffer; creds: Wall
       </ProfessionalCard>
       <InlineError>{problem}</InlineError>
       <Button type="submit" size="lg" fullWidth icon={<Send size={18} />} loading={saving} disabled={!applyReady(selected, consent, consentChecked)} data-testid="apply-submit">Enviar solicitud</Button>
-      <p className="text-center text-[length:var(--text-caption)] text-[var(--color-text-muted)]">Puedes retirar tu solicitud en cualquier momento desde «Mis solicitudes».</p>
+      <p className="text-center text-[length:var(--text-caption)] text-[var(--color-text-secondary)]">Puedes retirar tu solicitud en cualquier momento desde «Mis solicitudes».</p>
     </form>
   );
 }
@@ -402,7 +411,7 @@ export function NetworkReportPage() {
           </fieldset>
           <div>
             <Textarea label="Nota (opcional)" value={note} maxLength={300} rows={3} onChange={(e) => setNote(e.target.value)} placeholder="Cuéntanos qué viste. Sin teléfonos, correos ni datos de salud." data-testid="report-note" />
-            <p className="mt-1 text-right text-[length:var(--text-caption)] text-[var(--color-text-muted)]">{note.length}/300</p>
+            <p className="mt-1 text-right text-[length:var(--text-caption)] text-[var(--color-text-secondary)]">{note.length}/300</p>
           </div>
           <InlineError>{problem}</InlineError>
           <Button type="submit" size="lg" fullWidth icon={<Flag size={18} />} loading={saving} disabled={!reason} data-testid="report-submit">Enviar reporte</Button>
@@ -442,7 +451,7 @@ export function NetworkApplicationsPage() {
           <Segmented active="mine" />
           {load.state === "loading" ? <Spinner /> : load.state === "error" ? <ErrorState offline={load.offline} message={load.message} onRetry={() => void reload()} /> : groups && load.data.length === 0 ? (
             <StateCard kind="empty" title="Aún no has enviado solicitudes" text="Cuando solicites una oferta, la verás aquí con su estado."
-              action={<Link to="/profesional/ofertas"><Button fullWidth variant="secondary">Ver ofertas de trabajo</Button></Link>} />
+              action={<Link to="/profesional/ofertas" className="block"><Button fullWidth variant="secondary">Ver ofertas de trabajo</Button></Link>} />
           ) : groups && (
             <>
               {groups.open.length > 0 && (
@@ -469,6 +478,7 @@ type Dialog = null | "withdraw" | "accept" | "decline" | "revoke";
 function ApplicationCard({ a, focused, onChanged }: { a: NetworkApplication; focused: boolean; onChanged: () => void }) {
   const actions = applicationActions(a);
   const [dialog, setDialog] = useState<Dialog>(null);
+  const [modeChanged, setModeChanged] = useState(false);
   const hint = a.status === "SELECTED" ? remainingHint(a.acceptanceDeadline) : null;
   return (
     <article id={`solicitud-${a.id}`} data-testid="application-card" data-status={a.status}
@@ -486,8 +496,8 @@ function ApplicationCard({ a, focused, onChanged }: { a: NetworkApplication; foc
         <Meta icon={CalendarClock}>{formatShift(a.startsAt, a.endsAt)}</Meta>
       </div>
       {a.offerPaused && isOpen(a.status) && (
-        <p className="flex items-start gap-2 rounded-[var(--radius-md)] bg-[var(--color-warning-100)] px-3 py-2.5 text-[length:var(--text-small)] text-[var(--color-warning-700)]" data-testid="paused-notice">
-          <PauseCircle size={16} aria-hidden className="mt-0.5 shrink-0" /> {a.status === "SELECTED" ? "La oferta está en pausa. No puedes aceptarla por ahora; sí puedes rechazar la selección o retirar tu solicitud." : "La oferta está en pausa. Puedes retirar tu solicitud."}
+        <p className="flex items-start gap-2 rounded-[var(--radius-md)] bg-[var(--color-warning-100)] px-3 py-2.5 text-[length:var(--text-small)] text-[var(--color-text-primary)]" data-testid="paused-notice">
+          <PauseCircle size={16} aria-hidden className="mt-0.5 shrink-0 text-[var(--color-warning-700)]" /> {a.status === "SELECTED" ? "La oferta está en pausa. No puedes aceptarla por ahora; sí puedes rechazar la selección o retirar tu solicitud." : "La oferta está en pausa. Puedes retirar tu solicitud."}
         </p>
       )}
       {a.status === "SELECTED" && (
@@ -498,13 +508,13 @@ function ApplicationCard({ a, focused, onChanged }: { a: NetworkApplication; foc
       )}
       {a.status === "ACCEPTED" && (
         <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">
-          {a.careAndNetwork ? (a.joinConsent ? "Aceptaste unirte. La organización debe confirmar la contratación." : "La organización debe confirmar la contratación.")
+          {fixedMode(a) === "IN_ETNARA" ? "Aceptaste unirte. La organización debe confirmar la contratación."
             : `Compartiste: ${[a.sharePhone && "teléfono", a.shareEmail && "correo"].filter(Boolean).join(" y ") || "nada de contacto"}. La organización debe confirmar la contratación.`}
         </p>
       )}
       {a.status === "HIRED" && (
         <p className="flex items-start gap-2 text-[length:var(--text-small)] text-[var(--color-success-700)]"><CheckCircle2 size={16} aria-hidden className="mt-0.5 shrink-0" />
-          {a.careAndNetwork ? "Ya eres parte del equipo en ETNARA Care. Encontrarás el turno en tu portal de cuidador." : "La organización te contactará con lo que compartiste para coordinar el turno."}
+          {fixedMode(a) === "IN_ETNARA" ? "Ya eres parte del equipo en ETNARA Care. Encontrarás el turno en tu portal de cuidador." : "La organización te contactará con lo que compartiste para coordinar el turno."}
         </p>
       )}
       {(actions.accept || actions.decline || actions.withdraw || actions.revokeConsent) && (
@@ -518,14 +528,16 @@ function ApplicationCard({ a, focused, onChanged }: { a: NetworkApplication; foc
       <Link to={`/profesional/ofertas/${a.offerId}/reportar?desde=solicitudes`} className="inline-flex min-h-11 items-center gap-1.5 self-start text-[length:var(--text-small)] text-[var(--color-text-secondary)]" data-testid="report-from-application">
         <Flag size={15} aria-hidden /> Reportar esta oferta
       </Link>
-      <p className="text-[length:var(--text-caption)] text-[var(--color-text-muted)]">Enviada el {formatMoment(a.createdAt)}{a.credentialsIncluded > 0 ? ` · ${a.credentialsIncluded} ${a.credentialsIncluded === 1 ? "credencial incluida" : "credenciales incluidas"}` : ""}</p>
-      {dialog === "accept" && <AcceptDialog a={a} onClose={() => setDialog(null)} onDone={onChanged} />}
+      <p className="text-[length:var(--text-caption)] text-[var(--color-text-secondary)]">Enviada el {formatMoment(a.createdAt)}{a.credentialsIncluded > 0 ? ` · ${a.credentialsIncluded} ${a.credentialsIncluded === 1 ? "credencial incluida" : "credenciales incluidas"}` : ""}</p>
+      {/* Si el servidor dice que cambió Care/Network, se recarga la lista y el diálogo se vuelve a montar con todo desmarcado. */}
+      {dialog === "accept" && actions.accept && <AcceptDialog key={String(a.careAndNetwork)} a={a} modeChanged={modeChanged} onModeChanged={() => { setModeChanged(true); onChanged(); }}
+        onClose={() => { setDialog(null); setModeChanged(false); }} onDone={onChanged} />}
       {(dialog === "withdraw" || dialog === "decline" || dialog === "revoke") && <ConfirmDialog kind={dialog} a={a} onClose={() => setDialog(null)} onDone={onChanged} />}
     </article>
   );
 }
 
-function AcceptDialog({ a, onClose, onDone }: { a: NetworkApplication; onClose: () => void; onDone: () => void }) {
+function AcceptDialog({ a, modeChanged, onModeChanged, onClose, onDone }: { a: NetworkApplication; modeChanged: boolean; onModeChanged: () => void; onClose: () => void; onDone: () => void }) {
   const { profile } = useProfessional();
   const { show } = useToast();
   const [join, setJoin] = useState(false);
@@ -542,7 +554,10 @@ function AcceptDialog({ a, onClose, onDone }: { a: NetworkApplication; onClose: 
       await respondToSelection(tokenOrThrow(), a.id, acceptPayload(a, { join, phone, email }));
       show("Aceptaste la selección", "success");
       onClose(); onDone();
-    } catch (err) { setProblem(networkErrorMessage(err)); }
+    } catch (err) {
+      if (isModeChanged(err)) { setSaving(false); onModeChanged(); return; }
+      setProblem(networkErrorMessage(err));
+    }
     finally { setSaving(false); }
   }
 
@@ -550,6 +565,7 @@ function AcceptDialog({ a, onClose, onDone }: { a: NetworkApplication; onClose: 
     <Modal open onClose={onClose} sheetOnMobile title="Aceptar la selección"
       footer={<Button fullWidth loading={saving} disabled={!canSubmitAccept(a, { join })} onClick={() => void confirm()} data-testid="accept-confirm">Aceptar</Button>}>
       <div className="flex flex-col gap-3 text-[var(--color-text-primary)]">
+        {modeChanged && <p role="status" className="rounded-[var(--radius-md)] bg-[var(--color-warning-100)] px-3 py-2.5 text-[length:var(--text-small)] text-[var(--color-text-primary)]" data-testid="mode-changed">{MODE_CHANGED_MESSAGE}</p>}
         <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">{a.title} · {a.organizationName} · {payLabel(a)}</p>
         {a.careAndNetwork ? (
           <>
@@ -572,7 +588,7 @@ function AcceptDialog({ a, onClose, onDone }: { a: NetworkApplication; onClose: 
             </label>
           </>
         )}
-        <p className="text-[length:var(--text-caption)] text-[var(--color-text-muted)]">Puedes retirar este consentimiento después de aceptar. ETNARA no es tu empleador.</p>
+        <p className="text-[length:var(--text-caption)] text-[var(--color-text-secondary)]">Puedes retirar este consentimiento después de aceptar. ETNARA no es tu empleador.</p>
         <InlineError>{problem}</InlineError>
       </div>
     </Modal>
@@ -582,7 +598,7 @@ function AcceptDialog({ a, onClose, onDone }: { a: NetworkApplication; onClose: 
 const CONFIRM: Record<"withdraw" | "decline" | "revoke", { title: string; text: (a: NetworkApplication) => string; button: string; done: string }> = {
   withdraw: { title: "Retirar solicitud", text: (a) => `${a.organizationName} dejará de ver tu solicitud. No podrás volver a solicitar esta misma oferta.`, button: "Retirar solicitud", done: "Solicitud retirada" },
   decline: { title: "Rechazar la selección", text: (a) => `Le diremos a ${a.organizationName} que no aceptas este turno. No podrás deshacerlo.`, button: "Rechazar", done: "Rechazaste la selección" },
-  revoke: { title: "Retirar mi consentimiento", text: (a) => a.careAndNetwork
+  revoke: { title: "Retirar mi consentimiento", text: (a) => fixedMode(a) === "IN_ETNARA"
     ? `Retirarás tu aceptación para unirte a ${a.organizationName}. La solicitud quedará retirada.`
     : `${a.organizationName} dejará de ver el contacto que compartiste.`, button: "Retirar consentimiento", done: "Consentimiento retirado" },
 };

@@ -1,5 +1,14 @@
 # ETNARA Frontend Agent State
 
+## 2026-12-14 (17:32) — N2 · observaciones de la aprobación provisional
+
+- Rafa aprobó N2 provisionalmente con 5 observaciones; PR #346 sigue en borrador. N1 y todo lo demás sin tocar.
+- (1) Care/Network: investigación en solo lectura → docs/network/N2_INVESTIGACION_CARE_NETWORK.md. Las dos reglas leen la misma columna (`organizations.care_enabled`); solo difieren si ETNARA Central cambia productos entre la carga y «Aceptar». Corrección en el frontend: con NETWORK_JOIN_REQUIRED, JOIN_NOT_APPLICABLE o CONTACT_NOT_APPLICABLE se recarga la lista y el diálogo se vuelve a montar desmarcado. Lo ya aceptado o contratado usa el modo fijado por el servidor (`joinConsent` / `hireMode`).
+- (2) Barra inferior: las superposiciones de las capturas eran un efecto de `full_page`. Ahora cada pantalla se captura arriba y al final del desplazamiento. Nuevo scripts/n2-capturas/accesibilidad.py: 23 pantallas × 5 tamaños (320×568, 375×667, 390×844, 430×932, 667×375), con desplazamiento horizontal, último contenido sobre la barra, controles sin tapar, 44 px y axe-core 4.10.3. Arreglado: cabecera del Perfil Profesional sobre la barra (el panel de avisos quedaba debajo en horizontal); enlaces con botón del tamaño del botón; contraste (gris tenue → secundario; ámbar sobre ámbar → texto oscuro). Quedan dos avisos de componentes compartidos con agencias que N2 no cambia: «Marcar todas» de la campana (32 px) y el contraste de las etiquetas inactivas de la barra inferior.
+- (3) Credenciales requeridas con nombre (`requirementLabel`); los códigos se conservan (data-code, contratos sin cambios).
+- (4) Correcciones post-R2 enviadas a una revisión independiente nueva (R2b).
+- (5) El primer commit (0e2bad4) lleva un trailer «Claude-Session» copiado de un commit anterior (#323); no corresponde a esta sesión. No se reescribe el historial.
+
 ## 2026-12-14 — N2 · ETNARA Network: portal de la cuidadora (rama claude/n2-network-cuidadora, PR en borrador)
 
 - Autorizado por Rafa (14-dic, 16:43): desarrollo en esta rama y PR en borrador. Solo frontend. N1 congelado (backend 84aeac1, PR #339 sin fusionar; Issue #349 es dependencia de su despliegue). Sin cambios en backend, producción, staging, respaldos ni interruptores. Sin merge ni despliegue; N3/N4 sin empezar.
