@@ -8,7 +8,7 @@ import {
   type OrganizationAdminInvitationInspection,
 } from "@/api/platformOrganizations";
 import type { ApiError } from "@/api/client";
-import { useAuth } from "@/auth/AuthProvider";
+import { MfaRequiredError, useAuth } from "@/auth/AuthProvider";
 import { getToken } from "@/auth/token";
 import { Button, Card, Input, Skeleton } from "@/components/ui";
 
@@ -74,7 +74,9 @@ export function OrganizationAdminInvitationPage() {
       window.history.replaceState(null, "", window.location.pathname);
     } catch (requestError) {
       const code = (requestError as ApiError).code;
-      if (code === "INVITATION_IDENTITY_MISMATCH") setError(`Esta invitación es para ${invitation.email_masked}. Entra con esa cuenta.`);
+      // DUET-B-004: la cuenta tiene segundo factor; el código se pide en la página de inicio de sesión.
+      if (requestError instanceof MfaRequiredError) setError("Tu cuenta pide la verificación en dos pasos. Entra primero desde la página de inicio de sesión y luego vuelve a abrir este enlace.");
+      else if (code === "INVITATION_IDENTITY_MISMATCH") setError(`Esta invitación es para ${invitation.email_masked}. Entra con esa cuenta.`);
       else if ((requestError as ApiError).status === 401) setError("El correo o la contraseña no son correctos.");
       else setError("No pudimos aceptar la invitación. Pide una nueva si este enlace ya se usó o venció.");
     } finally {

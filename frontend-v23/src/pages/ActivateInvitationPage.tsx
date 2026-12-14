@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { CheckCircle2, KeyRound } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { acceptAccessInvitation, activateAccessInvitation, inspectAccessInvitation, type InvitationInspection } from "@/api/accessInvitations";
-import { useAuth } from "@/auth/AuthProvider";
+import { MfaRequiredError, useAuth } from "@/auth/AuthProvider";
 import { getToken } from "@/auth/token";
 import type { ApiError } from "@/api/client";
 import { Button, Card, Input, Skeleton } from "@/components/ui";
@@ -75,7 +75,9 @@ export function ActivateInvitationPage() {
         setDone(true);
       }
     } catch (caught) {
-      setError(activationErrorMessage((caught as ApiError).code));
+      // DUET-B-004: la cuenta tiene segundo factor; el código se pide en la página de inicio de sesión.
+      if (caught instanceof MfaRequiredError) setError("Tu cuenta pide la verificación en dos pasos. Entra primero desde la página de inicio de sesión y luego vuelve a abrir este enlace.");
+      else setError(activationErrorMessage((caught as ApiError).code));
     } finally {
       setSubmitting(false);
     }
