@@ -1,5 +1,12 @@
 # ETNARA Frontend Agent State
 
+## 2026-12-14 (18:08) — N2 cerrado funcionalmente; plan de N3
+
+- Rafa aprobó el cierre funcional de N2 sobre 89d7105 (PR #346, congelado y en borrador).
+- N3: plan para aprobación en docs/network/N3_PLAN_PORTAL_ADMINISTRATIVO.md (rama claude/n3-network-admin, apilada sobre N2 sin modificarla). Sin código.
+- Pendientes de accesibilidad compartidos registrados como obligatorios antes de la apertura comercial (backlog A11Y-COMPARTIDO + Issue #347).
+- Nada tocado en N1, N2, producción, staging, respaldos ni interruptores.
+
 ## 2026-12-14 (17:32) — N2 · observaciones de la aprobación provisional
 
 - Rafa aprobó N2 provisionalmente con 5 observaciones; PR #346 sigue en borrador. N1 y todo lo demás sin tocar.

@@ -2,6 +2,21 @@
 
 ## In Progress
 
+### A11Y-COMPARTIDO — Pendientes OBLIGATORIOS antes de la apertura comercial (registrado por Rafa, 14-dic-2026)
+- Issue #347. Origen: comprobación de accesibilidad de N2 (axe-core 4.10.3, 5 tamaños). Afecta a componentes compartidos por todos los portales (también agencias).
+- (1) NotificationBell: el botón «Marcar todas» mide 32 px de alto (`min-h-8`); el mínimo es 44 px.
+- (2) PortalBottomNav: las etiquetas inactivas usan `--color-text-muted` (slate-400) y no llegan al contraste 4.5:1 (axe color-contrast, grave).
+- Propuesta: un PR pequeño y separado con comparación visual de todos los portales. Bloquea la apertura comercial; no bloquea N1, N2 ni N3.
+
+### NETWORK-N3-FE — N3: portal administrativo de ETNARA Network
+- Status: plan presentado para aprobación (14-dic-2026), docs/network/N3_PLAN_PORTAL_ADMINISTRATIVO.md. Sin implementación.
+- Rama `claude/n3-network-admin`, apilada sobre N2 (89d7105), solo el plan.
+
+### NETWORK-N1-SIGUIENTE — Mejoras de backend para después de desplegar N1 (cada una requiere autorización)
+- Liberar UNA solicitud aceptada desde la organización (hoy solo se puede cerrar toda la oferta); salida directa para NETWORK_HIRE_MODE_CHANGED.
+- Exponer `closed_reason` en app_network_org_offers y `acceptMode` en app_network_cg_applications.
+- Textos propios de los avisos de Network en summarizeType (hoy «Notificación»; los pone el frontend).
+
 ### NETWORK-N2-FE — N2: portal de la cuidadora de ETNARA Network
 - Status: PR en borrador (14-dic-2026), solo frontend. Depende de N1 (backend #339, migración 198) que sigue congelado y sin desplegar; su despliegue depende del Issue #349 (backend).
 - Para fusionar: N1 desplegado y aprobación de Rafa. Fusionar antes que N1 es inocuo (todas las rutas responden 404 y la pestaña muestra «Muy pronto»), pero no está autorizado.
