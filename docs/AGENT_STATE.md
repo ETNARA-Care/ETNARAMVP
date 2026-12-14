@@ -1,5 +1,16 @@
 # ETNARA Frontend Agent State
 
+## 2026-12-14 (19:40) — N3 · cierre de observaciones antes de congelar
+
+- Cierre funcional provisional de N3 aprobado en 3cdf301. Sin revisión general nueva.
+- R2c: (a) documentado; (b) y (c) corregidos (textos de la oferta en pausa y de las credenciales no disponibles).
+- Avisos con varias organizaciones:
+  - Toda lectura va a la organización activa, y el servidor solo devuelve lo suyo.
+  - Una oferta o solicitud que no es de la organización activa muestra «Esta … no está en <organización>» y ofrece cambiar de organización (componente NotInThisOrganization).
+  - Un aviso de identidad de otra organización, o una organización activa sin Network, lleva a elegir organización.
+  - Flujo F14 en navegador: OK, sin ninguna petición a la otra organización.
+- Registrados como obligatorios antes de fusionar y activar: CI oficial de GitHub e integración con el backend real (backlog NETWORK-ANTES-DE-FUSIONAR-Y-ACTIVAR).
+
 ## 2026-12-14 (18:34 →) — N3 · portal administrativo de ETNARA Network (rama claude/n3-network-admin, apilada sobre N2 89d7105)
 
 - Autorizado por Rafa: desarrollo, pruebas y revisiones independientes en esta rama con datos ficticios. Sin merge ni despliegue; sin tocar N1, N2, producción, staging, respaldos ni interruptores; sin N4.

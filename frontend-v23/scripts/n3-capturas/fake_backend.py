@@ -108,6 +108,9 @@ class Backend:
         self.offers, self.apps = seed()
         if self.s.get("empty"):
             self.offers[ORG_CN] = []
+        if self.s.get("pauseO7"):
+            o7 = next(o for o in self.offers[ORG_CN] if o["id"] == uid(107))
+            o7.update({"status": "PAUSED", "pausedReason": "IDENTITY", "expiresAt": "2027-01-09T22:00:00Z", "startsAt": "2027-01-10T02:00:00Z", "endsAt": "2027-01-10T10:00:00Z"})
         self.log = []
         self.next = 500
 

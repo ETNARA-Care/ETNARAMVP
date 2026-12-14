@@ -318,9 +318,22 @@ export const NETWORK_ADMIN_SUMMARIES: Record<string, string> = {
   NETWORK_IDENTITY_EXPIRING: "La identidad verificada de tu organización vence pronto",
 };
 export const isNetworkAdminNotice = (type: string) => Object.prototype.hasOwnProperty.call(NETWORK_ADMIN_SUMMARIES, type);
-/** Destino de un aviso de administración dentro de la sección Network (`base` = /agency/network o /organizacion/network). */
-export function networkAdminNoticeTarget(base: string, entityType: string | null, entityId: string | null): string {
+/**
+ * Destino de un aviso de administración (`base` = /agency/network o /organizacion/network).
+ * Los avisos no traen la organización (/me/notifications), así que NUNCA se abre nada bajo otra organización:
+ * - toda lectura va a la organización ACTIVA y el servidor solo devuelve lo suyo (una solicitud u oferta de otra
+ *   organización da «no encontrada», nunca datos ajenos); la pantalla ofrece entonces cambiar de organización;
+ * - un aviso de identidad de OTRA organización (su id viene en el aviso) lleva a elegir organización;
+ * - si la organización activa no administra Network y hay varias, se elige organización en vez de abrir «sin Network».
+ */
+export function networkAdminNoticeTarget(
+  ctx: { base: string; activeOrganizationId: string | null; canAdminister: boolean; multipleOrganizations: boolean },
+  entityType: string | null, entityId: string | null,
+): string {
+  const { base, activeOrganizationId, canAdminister, multipleOrganizations } = ctx;
+  if (!canAdminister) return multipleOrganizations ? "/select-organization" : base;
   const id = entityId ? encodeURIComponent(entityId) : null;
+  if (entityType === "organization" && entityId && entityId !== activeOrganizationId) return multipleOrganizations ? "/select-organization" : base;
   if (entityType === "network_application" && id) return `${base}/solicitud/${id}`;
   if (entityType === "network_offer" && id) return `${base}/ofertas/${id}`;
   return base;

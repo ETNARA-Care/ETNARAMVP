@@ -488,7 +488,7 @@ export function NetworkAdminOfferPage() {
     const gone = (load.error as { code?: string })?.code === "NETWORK_OFFER_NOT_FOUND" || (load.error as { code?: string })?.code === "INVALID_ID";
     return <>
       <Back to={base} label="Ofertas de trabajo" />
-      {gone ? <StateBox icon={<FileText size={22} />} title="Esta oferta no existe" text="Puede que se haya cerrado hace tiempo o que sea de otra organización." /> : <ErrorBox error={load.error} onRetry={() => void reload()} />}
+      {gone ? <NotInThisOrganization what="oferta" /> : <ErrorBox error={load.error} onRetry={() => void reload()} />}
     </>;
   }
   const { offer: o, applications } = load.data;
@@ -592,8 +592,9 @@ export function NetworkAdminApplicationPage() {
   return (
     <>
       <Back to={`${base}/ofertas/${offerId}`} label="Volver a la oferta" />
-      {load.state === "loading" ? <Spinner /> : load.state === "error" ? <ErrorBox error={load.error} onRetry={() => void reload()} />
-        : !load.data.application ? <StateBox icon={<FileText size={22} />} title="Esta solicitud no existe" />
+      {load.state === "loading" ? <Spinner /> : load.state === "error"
+        ? (["NETWORK_OFFER_NOT_FOUND", "INVALID_ID"].includes((load.error as { code?: string })?.code ?? "") ? <NotInThisOrganization what="solicitud" /> : <ErrorBox error={load.error} onRetry={() => void reload()} />)
+        : !load.data.application ? <NotInThisOrganization what="solicitud" />
         : <ApplicationDetail key={load.data.application.status} offer={load.data.offer} a={load.data.application} onChanged={() => reload(true)} />}
     </>
   );
@@ -660,7 +661,7 @@ function ApplicationDetail({ offer, a, onChanged }: { offer: OrgOffer; a: OrgApp
             ? <ModeChangedPanel offer={offer} likely />
             : <Button fullWidth onClick={() => setDialog("hire")} data-testid="hire">Confirmar contratación</Button>)}
           {modeChanged && <ModeChangedPanel offer={offer} />}
-          {a.status === "ACCEPTED" && offer.status === "PAUSED" && <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">La oferta está en pausa: la contratación se podrá confirmar cuando se reanude.</p>}
+          {a.status === "ACCEPTED" && offer.status === "PAUSED" && <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">La oferta está en pausa: no se puede confirmar la contratación mientras siga en pausa. Revisa el motivo en la oferta.</p>}
           {act.blockedByIdentity && <p className="text-[length:var(--text-small)] text-[var(--color-text-primary)]" data-testid="identity-blocks">La identidad verificada de tu organización no está vigente: hasta que ETNARA la renueve no puedes seleccionar, ver contactos o credenciales ni confirmar contrataciones.</p>}
           {act.reject && <Button fullWidth variant="ghost" onClick={() => setDialog("reject")} data-testid="reject">{a.status === "SELECTED" ? "Retirar la selección" : "Rechazar"}</Button>}
           {!act.shortlist && !act.select && !act.reject && !act.hire && !modeChanged && !act.blockedByIdentity && <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">No hay decisiones pendientes en esta solicitud.</p>}
@@ -731,7 +732,7 @@ function CredentialsCard({ a, allowed }: { a: OrgApplication; allowed: boolean }
   return (
     <Card className="flex flex-col gap-3" data-testid="credentials-card">
       <h2 className="font-display text-[1.1rem] text-[var(--color-text-primary)]">Credenciales que autorizó ver ({a.credentialsIncluded})</h2>
-      {!allowed ? <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]" data-testid="credentials-blocked">No están disponibles ahora: la solicitud terminó, la oferta está en pausa o cerrada, o la identidad de tu organización no está vigente.</p>
+      {!allowed ? <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]" data-testid="credentials-blocked">No están disponibles ahora: la solicitud terminó, la oferta está en pausa o cerrada, la identidad de tu organización no está vigente o tu organización no está activa en ETNARA Network.</p>
         : items === null ? <Button variant="secondary" fullWidth loading={loading} onClick={() => void open()} data-testid="show-credentials">Ver credenciales</Button>
         : items.length === 0 ? <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">Ya no hay credenciales disponibles: puede que las haya retirado.</p>
         : <ul className="flex flex-col divide-y divide-[var(--color-border)]">
@@ -772,6 +773,23 @@ function ContactCard({ a }: { a: OrgApplication }) {
   );
 }
 
+/**
+ * Una oferta o solicitud que la organización ACTIVA no tiene: el servidor no devuelve nada de otra organización. Con
+ * varias organizaciones se ofrece cambiar; nunca se busca ni se muestra en otra organización por cuenta propia.
+ */
+function NotInThisOrganization({ what }: { what: "oferta" | "solicitud" }) {
+  const { organizations } = useAuth();
+  const { orgName } = useScope();
+  const many = organizations.length > 1;
+  return (
+    <div data-testid="not-in-organization">
+      <StateBox icon={<XCircle size={22} />} title={what === "oferta" ? `Esta oferta no está en ${orgName}` : `Esta solicitud no está en ${orgName}`}
+        text={many ? `Puede ser de otra de tus organizaciones. Cambia de organización para verla; ETNARA solo muestra la ${what} a la organización que la publicó.` : "Puede que la oferta se haya cerrado hace tiempo."}
+        action={many ? <Link to="/select-organization" className="block"><Button fullWidth variant="secondary">Cambiar de organización</Button></Link> : undefined} />
+    </div>
+  );
+}
+
 // ------------------------------------------------------------------------------------------------ A10 · desde un aviso
 /**
  * Un aviso trae solo el id de la solicitud. N1 no tiene una ruta para leerla sin su oferta: se busca entre las ofertas
@@ -779,7 +797,6 @@ function ContactCard({ a }: { a: OrgApplication }) {
  */
 export function NetworkAdminApplicationFromNoticePage() {
   const { base, orgId } = useScope();
-  const { organizations } = useAuth();
   const { applicationId = "" } = useParams();
   const { load, reload } = useLoad(async (t) => {
     const offers = await listOrgOffers(t, orgId);
@@ -799,8 +816,7 @@ export function NetworkAdminApplicationFromNoticePage() {
   return (
     <>
       <Back to={base} label="Ofertas de trabajo" />
-      <StateBox icon={<XCircle size={22} />} title="No encontramos esta solicitud" text={organizations.length > 1 ? "Puede ser de otra de tus organizaciones. Cambia de organización para verla." : "Puede que la oferta se haya cerrado hace tiempo."}
-        action={organizations.length > 1 ? <Link to="/select-organization" className="block"><Button fullWidth variant="secondary">Cambiar de organización</Button></Link> : undefined} />
+      <NotInThisOrganization what="solicitud" />
     </>
   );
 }

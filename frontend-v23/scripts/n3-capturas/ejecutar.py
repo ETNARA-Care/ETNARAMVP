@@ -326,9 +326,73 @@ def interaccion():
         assert not (errs or errs2 or errs3), errs + errs2 + errs3
         return ["identidad vencida bloquea seleccionar/contratar/contacto", "vencida + modo cambiado: sin «Cerrar la oferta»", "products [] → portal solo Network con «desactivado», no Care"]
 
+    def f14(b):
+        """Varias organizaciones: un aviso nunca abre datos bajo otra organización."""
+        notifs = {"items": [
+            {"id": "x1", "type": "NETWORK_APPLICATION_ACCEPTED", "summary": "Notificación", "relatedEntityType": "network_application", "relatedEntityId": A[11],
+             "careRecipientId": None, "shiftId": None, "workerMembershipId": None, "createdAt": "2026-12-14T18:00:00Z", "readAt": None},
+            {"id": "x2", "type": "NETWORK_OFFERS_PAUSED", "summary": "Notificación", "relatedEntityType": "network_offer", "relatedEntityId": N1,
+             "careRecipientId": None, "shiftId": None, "workerMembershipId": None, "createdAt": "2026-12-14T17:00:00Z", "readAt": None},
+            {"id": "x3", "type": "NETWORK_IDENTITY_EXPIRING", "summary": "Notificación", "relatedEntityType": "organization", "relatedEntityId": ORG_NO,
+             "careRecipientId": None, "shiftId": None, "workerMembershipId": None, "createdAt": "2026-12-14T16:00:00Z", "readAt": None},
+            {"id": "x4", "type": "NETWORK_APPLICATION_RECEIVED", "summary": "Notificación", "relatedEntityType": "network_application", "relatedEntityId": A[1],
+             "careRecipientId": None, "shiftId": None, "workerMembershipId": None, "createdAt": "2026-12-14T15:00:00Z", "readAt": None},
+        ], "nextCursor": None}
+        out = []
+
+        def start(orgs, choose):
+            ctx, pg, be, errs = open_page(b, "/agency", {"orgs": orgs, "notifs": notifs}, viewport=DESKTOP, scale=1)
+            pg.locator("[data-ui='card']", has_text=choose).get_by_role("button", name="Entrar").click()
+            pg.wait_for_load_state("networkidle")
+            return ctx, pg, be, errs
+
+        def open_notice(pg, text):
+            pg.get_by_role("button", name=re.compile("otificaci", re.I)).first.click()
+            pg.get_by_text(text).first.click()
+            pg.wait_for_load_state("networkidle")
+
+        # Activa: Care + Network. Aviso de una solicitud de la organización solo Network → «no está en», nunca sus datos.
+        ctx, pg, be, errs = start([ORG_CN, ORG_NO], "Agencia Ficticia Cuidar Bien")
+        open_notice(pg, "Una cuidadora aceptó tu selección")
+        expect(pg.get_by_test_id("not-in-organization")).to_be_visible()
+        expect(pg.get_by_test_id("not-in-organization")).to_contain_text("Cambiar de organización")
+        shot(pg, "i14_aviso_otra_organizacion", full=False)
+        assert not any(ORG_NO in r["path"] for r in be.log), "no se consulta nada de la otra organización"
+        out.append("solicitud de otra organización → «no está en…» + cambiar")
+        # Aviso de una oferta de la otra organización.
+        pg.goto(BASE + "/agency/network"); pg.wait_for_load_state("networkidle")
+        ctx.close()
+        ctx, pg, be, errs2 = start([ORG_CN, ORG_NO], "Agencia Ficticia Cuidar Bien")
+        open_notice(pg, "Una oferta de trabajo quedó en pausa")
+        expect(pg.get_by_test_id("not-in-organization")).to_be_visible()
+        out.append("oferta de otra organización → «no está en…»")
+        ctx.close()
+        # Aviso de identidad de la otra organización → elegir organización.
+        ctx, pg, be, errs3 = start([ORG_CN, ORG_NO], "Agencia Ficticia Cuidar Bien")
+        open_notice(pg, "La identidad verificada de tu organización vence pronto")
+        expect(pg).to_have_url(re.compile(r"/select-organization"))
+        out.append("identidad de otra organización → elegir organización")
+        ctx.close()
+        # Aviso de la propia organización → abre exactamente su solicitud.
+        ctx, pg, be, errs4 = start([ORG_CN, ORG_NO], "Agencia Ficticia Cuidar Bien")
+        open_notice(pg, "Nueva solicitud a una oferta de trabajo")
+        expect(pg).to_have_url(re.compile(rf"/agency/network/ofertas/{O1}/solicitudes/{A[1]}$"))
+        out.append("solicitud propia → la abre")
+        ctx.close()
+        # Activa: solo Care (otra organización con Network) → elegir organización, nunca «sin Network» ni datos.
+        ctx, pg, be, errs5 = start([ORG_C, ORG_CN], "Agencia Ficticia Solo Care")
+        open_notice(pg, "Nueva solicitud a una oferta de trabajo")
+        expect(pg).to_have_url(re.compile(r"/select-organization"))
+        assert not any("/network" in r["path"] for r in be.log)
+        out.append("organización activa sin Network → elegir organización")
+        ctx.close()
+        allerr = errs + errs2 + errs3 + errs4 + errs5
+        assert not allerr, allerr
+        return out
+
     for name, fn in [("F1 crear y publicar", f1), ("F2 seleccionar no es contratar", f2), ("F3 contratar con Care", f3), ("F4 solo Network", f4),
                      ("F5 NETWORK_HIRE_MODE_CHANGED", f5), ("F6 duplicar como borrador", f6), ("F7 cerrar y reanudar", f7), ("F8 varias organizaciones", f8),
-                     ("F9 estados de acceso", f9), ("F10 avisos", f10), ("F11 menú móvil", f11), ("F12 validación del servidor", f12), ("F13 identidad, vencida y sin productos", f13)]:
+                     ("F9 estados de acceso", f9), ("F10 avisos", f10), ("F11 menú móvil", f11), ("F12 validación del servidor", f12), ("F13 identidad, vencida y sin productos", f13), ("F14 avisos con varias organizaciones", f14)]:
         flow(name, fn)
     (OUT / "interaccion.json").write_text(json.dumps(results, ensure_ascii=False, indent=1))
     (OUT / "peticiones.json").write_text(json.dumps(requests, ensure_ascii=False, indent=1))
@@ -371,6 +435,9 @@ SCREENS = [
     ("A11e_solo_administracion", "/agency/network", {"role": "SUPERVISOR"}, None),
     ("A11f_sin_conexion", "/agency/network", {"offline": True}, None),
     ("A11g_error_permisos", "/agency/network", {"serverError": True}, None),
+    ("A06f_identidad_no_vigente", f"/agency/network/ofertas/{O1}/solicitudes/{A[5]}", {"noIdentity": True}, None),
+    ("A06g_seleccionada_sin_identidad", f"/agency/network/ofertas/{O1}/solicitudes/{A[3]}", {"noIdentity": True}, None),
+    ("A07c_aceptada_oferta_en_pausa", f"/agency/network/ofertas/{O7}/solicitudes/{A[10]}", {"pauseO7": True}, None),
     ("B01_solo_network_inicio", "/organizacion/network", {"orgs": [ORG_NO]}, None),
     ("B02_solo_network_modo_previo", f"/organizacion/network/ofertas/{N1}/solicitudes/{A[12]}", {"orgs": [ORG_NO]}, None),
     ("B03_solo_network_menu_cuenta", "/organizacion/network", {"orgs": [ORG_NO]}, lambda pg: pg.locator("header button[aria-haspopup]").last.click()),

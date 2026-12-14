@@ -216,9 +216,16 @@ test("avisos de administración: texto propio y destino; Care y cuidadora sin ca
   for (const t of ["NETWORK_APPLICATION_RECEIVED", "NETWORK_APPLICATION_ACCEPTED", "NETWORK_APPLICATION_DECLINED", "NETWORK_APPLICATION_WITHDRAWN", "NETWORK_CONSENT_REVOKED",
     "NETWORK_SELECTION_EXPIRED", "NETWORK_OFFERS_PAUSED", "NETWORK_OFFER_CLOSED_BY_CENTRAL", "NETWORK_IDENTITY_EXPIRING"]) assert.ok(rules.isNetworkAdminNotice(t), t);
   assert.equal(rules.isNetworkAdminNotice("NETWORK_APPLICATION_SELECTED"), false, "los de la cuidadora siguen su camino (N2)");
-  assert.equal(rules.networkAdminNoticeTarget("/agency/network", "network_application", "a1"), "/agency/network/solicitud/a1");
-  assert.equal(rules.networkAdminNoticeTarget("/organizacion/network", "network_offer", "o1"), "/organizacion/network/ofertas/o1");
-  assert.equal(rules.networkAdminNoticeTarget("/agency/network", "organization", "x"), "/agency/network");
+  const ctx = { base: "/agency/network", activeOrganizationId: "orgA", canAdminister: true, multipleOrganizations: true };
+  assert.equal(rules.networkAdminNoticeTarget(ctx, "network_application", "a1"), "/agency/network/solicitud/a1");
+  assert.equal(rules.networkAdminNoticeTarget({ ...ctx, base: "/organizacion/network" }, "network_offer", "o1"), "/organizacion/network/ofertas/o1");
+  assert.equal(rules.networkAdminNoticeTarget(ctx, "organization", "orgA"), "/agency/network");
+  // Nunca bajo una organización equivocada: identidad de OTRA organización o la activa sin Network → elegir organización.
+  assert.equal(rules.networkAdminNoticeTarget(ctx, "organization", "orgB"), "/select-organization");
+  assert.equal(rules.networkAdminNoticeTarget({ ...ctx, canAdminister: false }, "network_application", "a1"), "/select-organization");
+  assert.equal(rules.networkAdminNoticeTarget({ ...ctx, canAdminister: false, multipleOrganizations: false }, "network_application", "a1"), "/agency/network");
+  assert.match(pages, /function NotInThisOrganization/);
+  assert.equal((pages.match(/<NotInThisOrganization what=/g) ?? []).length, 4, "oferta, solicitud (2 casos) y aviso: todos ofrecen cambiar de organización");
   assert.match(bell, /if \(isNetworkAdminNotice\(type\)\) \{/);
   assert.ok(bell.indexOf("if (isNetworkAdminNotice(type))") < bell.indexOf('if (type === "NETWORK_OFFER_MATCH")'));
   assert.match(notifications, /const networkAdmin = NETWORK_ADMIN_SUMMARIES\[type\];/);
