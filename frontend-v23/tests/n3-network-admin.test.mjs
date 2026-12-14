@@ -224,11 +224,13 @@ test("avisos de administración: texto propio y destino; Care y cuidadora sin ca
   assert.equal(rules.networkAdminNoticeTarget(ctx, "organization", "orgB"), "/select-organization");
   assert.equal(rules.networkAdminNoticeTarget({ ...ctx, canAdminister: false }, "network_application", "a1"), "/select-organization");
   assert.equal(rules.networkAdminNoticeTarget({ ...ctx, canAdminister: false, multipleOrganizations: false }, "network_application", "a1"), "/agency/network");
-  assert.equal(rules.networkAdminNoticeTarget({ ...ctx, activeOrganizationId: null, canAdminister: false }, "network_offer", "o1"), "/select-organization", "sin organización activa");
+  assert.equal(rules.networkAdminNoticeTarget({ ...ctx, activeOrganizationId: null }, "organization", "orgB"), "/select-organization", "sin organización activa, un aviso de identidad nunca se atribuye a ninguna");
   assert.equal(rules.networkAdminNoticeTarget(ctx, "network_application", null), "/agency/network", "aviso sin id: solo la sección");
   assert.equal(rules.networkAdminNoticeTarget(ctx, "organization", null), "/agency/network");
   assert.match(pages, /function NotInThisOrganization/);
   assert.equal((pages.match(/<NotInThisOrganization what=/g) ?? []).length, 4, "oferta, solicitud (2 casos) y aviso: todos ofrecen cambiar de organización");
+  assert.match(pages, /<NotInThisOrganization what="solicitud" fromNotice \/>/, "la nota de las 200 ofertas solo al venir de un aviso");
+  assert.doesNotMatch(pages, /la organización que la publicó|no está activa en ETNARA Network\./);
   assert.match(bell, /if \(isNetworkAdminNotice\(type\)\) \{/);
   assert.ok(bell.indexOf("if (isNetworkAdminNotice(type))") < bell.indexOf('if (type === "NETWORK_OFFER_MATCH")'));
   assert.match(notifications, /const networkAdmin = NETWORK_ADMIN_SUMMARIES\[type\];/);

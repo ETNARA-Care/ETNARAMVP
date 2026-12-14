@@ -777,7 +777,7 @@ function ContactCard({ a }: { a: OrgApplication }) {
  * Una oferta o solicitud que la organización ACTIVA no tiene: el servidor no devuelve nada de otra organización. Con
  * varias organizaciones se ofrece cambiar; nunca se busca ni se muestra en otra organización por cuenta propia.
  */
-function NotInThisOrganization({ what }: { what: "oferta" | "solicitud" }) {
+function NotInThisOrganization({ what, fromNotice = false }: { what: "oferta" | "solicitud"; fromNotice?: boolean }) {
   const { organizations } = useAuth();
   const { orgName } = useScope();
   const many = organizations.length > 1;
@@ -786,7 +786,7 @@ function NotInThisOrganization({ what }: { what: "oferta" | "solicitud" }) {
       <StateBox icon={<XCircle size={22} />} title={what === "oferta" ? `No encontramos esta oferta en ${orgName}` : `No encontramos esta solicitud en ${orgName}`}
         text={<>
           {many ? "Puede ser de otra de tus organizaciones: cambia de organización para buscarla. Cada organización solo ve sus propias ofertas y sus solicitudes." : "Puede que el enlace no sea válido."}
-          {what === "solicitud" && " Desde un aviso se busca entre las 200 ofertas más recientes de la organización."}
+          {fromNotice && " Desde un aviso se busca entre las 200 ofertas más recientes de la organización."}
         </>}
         action={many ? <Link to="/select-organization" className="block"><Button fullWidth variant="secondary">Cambiar de organización</Button></Link> : undefined} />
     </div>
@@ -819,7 +819,7 @@ export function NetworkAdminApplicationFromNoticePage() {
   return (
     <>
       <Back to={base} label="Ofertas de trabajo" />
-      <NotInThisOrganization what="solicitud" />
+      <NotInThisOrganization what="solicitud" fromNotice />
     </>
   );
 }

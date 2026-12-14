@@ -14,7 +14,7 @@
   - Título honesto: «No encontramos esta … en <organización>», con un texto veraz y la nota de las 200 ofertas más recientes.
   - El texto de credenciales ya no nombra una causa que la pantalla no detecta.
   - Sin «No hay decisiones pendientes» junto al aviso de oferta en pausa.
-  - Pruebas de organización activa nula y de aviso sin id.
+  - Pruebas de aviso sin id y de aviso de identidad sin organización activa; la nota de las 200 ofertas solo sale al venir de un aviso.
 - Capturas actualizadas (54) e interacción repetida: 14/14 OK.
 
 ## 2026-12-14 (18:34 →) — N3 · portal administrativo de ETNARA Network (rama claude/n3-network-admin, apilada sobre N2 89d7105)
