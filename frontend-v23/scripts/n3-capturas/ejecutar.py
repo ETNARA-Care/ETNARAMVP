@@ -360,7 +360,6 @@ def interaccion():
         assert not any(ORG_NO in r["path"] for r in be.log), "no se consulta nada de la otra organización"
         out.append("solicitud de otra organización → «no está en…» + cambiar")
         # Aviso de una oferta de la otra organización.
-        pg.goto(BASE + "/agency/network"); pg.wait_for_load_state("networkidle")
         ctx.close()
         ctx, pg, be, errs2 = start([ORG_CN, ORG_NO], "Agencia Ficticia Cuidar Bien")
         open_notice(pg, "Una oferta de trabajo quedó en pausa")

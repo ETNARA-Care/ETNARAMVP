@@ -158,7 +158,7 @@ test("acciones de una solicitud según su estado y el de la oferta", () => {
   assert.equal(rules.applicationActions(appl({ status: "SUBMITTED" }), offer(), false).select, false);
   assert.equal(rules.applicationActions(appl({ status: "SUBMITTED" }), offer(), false).reject, true, "rechazar no depende de la identidad");
   assert.equal(rules.applicationActions(appl({ status: "SELECTED", credentialsIncluded: 1 }), offer(), false).blockedByIdentity, true, "también se explica en SELECTED");
-  assert.match(pages, /!modeChanged && !act\.blockedByIdentity && <p/, "sin mensajes contradictorios");
+  assert.match(pages, /!modeChanged && !act\.blockedByIdentity && !\(a\.status === "ACCEPTED" && offer\.status === "PAUSED"\) && <p/, "sin mensajes contradictorios (identidad o pausa)");
   assert.equal(rules.profileVisible("REJECTED"), false);
   assert.equal(rules.profileVisible("HIRED"), true);
 });
@@ -224,6 +224,9 @@ test("avisos de administración: texto propio y destino; Care y cuidadora sin ca
   assert.equal(rules.networkAdminNoticeTarget(ctx, "organization", "orgB"), "/select-organization");
   assert.equal(rules.networkAdminNoticeTarget({ ...ctx, canAdminister: false }, "network_application", "a1"), "/select-organization");
   assert.equal(rules.networkAdminNoticeTarget({ ...ctx, canAdminister: false, multipleOrganizations: false }, "network_application", "a1"), "/agency/network");
+  assert.equal(rules.networkAdminNoticeTarget({ ...ctx, activeOrganizationId: null, canAdminister: false }, "network_offer", "o1"), "/select-organization", "sin organización activa");
+  assert.equal(rules.networkAdminNoticeTarget(ctx, "network_application", null), "/agency/network", "aviso sin id: solo la sección");
+  assert.equal(rules.networkAdminNoticeTarget(ctx, "organization", null), "/agency/network");
   assert.match(pages, /function NotInThisOrganization/);
   assert.equal((pages.match(/<NotInThisOrganization what=/g) ?? []).length, 4, "oferta, solicitud (2 casos) y aviso: todos ofrecen cambiar de organización");
   assert.match(bell, /if \(isNetworkAdminNotice\(type\)\) \{/);

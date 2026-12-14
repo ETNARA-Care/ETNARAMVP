@@ -10,6 +10,12 @@
   - Un aviso de identidad de otra organización, o una organización activa sin Network, lleva a elegir organización.
   - Flujo F14 en navegador: OK, sin ninguna petición a la otra organización.
 - Registrados como obligatorios antes de fusionar y activar: CI oficial de GitHub e integración con el backend real (backlog NETWORK-ANTES-DE-FUSIONAR-Y-ACTIVAR).
+- Revisión independiente de 70fd825: APROBADO CON OBSERVACIONES. El aislamiento entre organizaciones es correcto. Corregido después:
+  - Título honesto: «No encontramos esta … en <organización>», con un texto veraz y la nota de las 200 ofertas más recientes.
+  - El texto de credenciales ya no nombra una causa que la pantalla no detecta.
+  - Sin «No hay decisiones pendientes» junto al aviso de oferta en pausa.
+  - Pruebas de organización activa nula y de aviso sin id.
+- Capturas actualizadas (54) e interacción repetida: 14/14 OK.
 
 ## 2026-12-14 (18:34 →) — N3 · portal administrativo de ETNARA Network (rama claude/n3-network-admin, apilada sobre N2 89d7105)
 

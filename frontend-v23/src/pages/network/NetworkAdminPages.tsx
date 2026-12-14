@@ -664,7 +664,7 @@ function ApplicationDetail({ offer, a, onChanged }: { offer: OrgOffer; a: OrgApp
           {a.status === "ACCEPTED" && offer.status === "PAUSED" && <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">La oferta está en pausa: no se puede confirmar la contratación mientras siga en pausa. Revisa el motivo en la oferta.</p>}
           {act.blockedByIdentity && <p className="text-[length:var(--text-small)] text-[var(--color-text-primary)]" data-testid="identity-blocks">La identidad verificada de tu organización no está vigente: hasta que ETNARA la renueve no puedes seleccionar, ver contactos o credenciales ni confirmar contrataciones.</p>}
           {act.reject && <Button fullWidth variant="ghost" onClick={() => setDialog("reject")} data-testid="reject">{a.status === "SELECTED" ? "Retirar la selección" : "Rechazar"}</Button>}
-          {!act.shortlist && !act.select && !act.reject && !act.hire && !modeChanged && !act.blockedByIdentity && <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">No hay decisiones pendientes en esta solicitud.</p>}
+          {!act.shortlist && !act.select && !act.reject && !act.hire && !modeChanged && !act.blockedByIdentity && !(a.status === "ACCEPTED" && offer.status === "PAUSED") && <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">No hay decisiones pendientes en esta solicitud.</p>}
           <InlineError>{problem}</InlineError>
         </Card>
         {(a.credentialsIncluded > 0 || act.contact) && (
@@ -732,7 +732,7 @@ function CredentialsCard({ a, allowed }: { a: OrgApplication; allowed: boolean }
   return (
     <Card className="flex flex-col gap-3" data-testid="credentials-card">
       <h2 className="font-display text-[1.1rem] text-[var(--color-text-primary)]">Credenciales que autorizó ver ({a.credentialsIncluded})</h2>
-      {!allowed ? <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]" data-testid="credentials-blocked">No están disponibles ahora: la solicitud terminó, la oferta está en pausa o cerrada, la identidad de tu organización no está vigente o tu organización no está activa en ETNARA Network.</p>
+      {!allowed ? <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]" data-testid="credentials-blocked">No están disponibles ahora: la solicitud terminó, la oferta está en pausa o cerrada, o la identidad de tu organización no está vigente.</p>
         : items === null ? <Button variant="secondary" fullWidth loading={loading} onClick={() => void open()} data-testid="show-credentials">Ver credenciales</Button>
         : items.length === 0 ? <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">Ya no hay credenciales disponibles: puede que las haya retirado.</p>
         : <ul className="flex flex-col divide-y divide-[var(--color-border)]">
@@ -783,8 +783,11 @@ function NotInThisOrganization({ what }: { what: "oferta" | "solicitud" }) {
   const many = organizations.length > 1;
   return (
     <div data-testid="not-in-organization">
-      <StateBox icon={<XCircle size={22} />} title={what === "oferta" ? `Esta oferta no está en ${orgName}` : `Esta solicitud no está en ${orgName}`}
-        text={many ? `Puede ser de otra de tus organizaciones. Cambia de organización para verla; ETNARA solo muestra la ${what} a la organización que la publicó.` : "Puede que la oferta se haya cerrado hace tiempo."}
+      <StateBox icon={<XCircle size={22} />} title={what === "oferta" ? `No encontramos esta oferta en ${orgName}` : `No encontramos esta solicitud en ${orgName}`}
+        text={<>
+          {many ? "Puede ser de otra de tus organizaciones: cambia de organización para buscarla. Cada organización solo ve sus propias ofertas y sus solicitudes." : "Puede que el enlace no sea válido."}
+          {what === "solicitud" && " Desde un aviso se busca entre las 200 ofertas más recientes de la organización."}
+        </>}
         action={many ? <Link to="/select-organization" className="block"><Button fullWidth variant="secondary">Cambiar de organización</Button></Link> : undefined} />
     </div>
   );
