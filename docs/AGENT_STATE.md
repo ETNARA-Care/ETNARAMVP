@@ -1,5 +1,11 @@
 # ETNARA Frontend Agent State
 
+## 2026-12-12 — Cloudflare Fase 0 · H15: una sola URL del backend (rama claude/cf-fase0-endpoint-unico, PR en revisión)
+
+- Autorizado por Rafa (12 dic): desarrollo y pruebas de la Fase 0. Sin merge ni despliegue.
+- `.env.production` apuntaba a un backend retirado (`d460`) y `.env.example` a otro (`b0b7`); solo se salvaba porque el workflow define VITE_API_URL. Ahora ambos archivos son solo comentarios y la fuente única es VITE_API_URL en deploy.yml (igual en la CI).
+- Prueba nueva en tests/deployment-endpoint.test.mjs: los .env no definen VITE_API_URL ni mencionan backends retirados, y CI y despliegue usan la misma URL. 631/631 pruebas, typecheck, lint y build OK (el bundle solo contiene 2a3a).
+
 ## 2026-12-08 — Seguridad · react-router 7.18.7 (rama claude/seguridad-dependencias-react-router, PR borrador)
 - npm audit (producción): react-router/react-router-dom <=7.18.4 con 6 avisos (alta). Subida dentro de v7 a 7.18.7: 0 vulnerabilidades. Suite 601/601, typecheck y build OK. NO autorizado: merge.
 ## 2026-12-08 — PR 5 consolidado (#329 principal; autorizado por Rafa)
