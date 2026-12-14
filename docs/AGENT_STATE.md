@@ -1,5 +1,36 @@
 # ETNARA Frontend Agent State
 
+## 2026-12-14 (17:32) — N2 · observaciones de la aprobación provisional
+
+- Rafa aprobó N2 provisionalmente con 5 observaciones; PR #346 sigue en borrador. N1 y todo lo demás sin tocar.
+- (1) Care/Network: investigación en solo lectura → docs/network/N2_INVESTIGACION_CARE_NETWORK.md. Las dos reglas leen la misma columna (`organizations.care_enabled`); solo difieren si ETNARA Central cambia productos entre la carga y «Aceptar». Corrección en el frontend: con NETWORK_JOIN_REQUIRED, JOIN_NOT_APPLICABLE o CONTACT_NOT_APPLICABLE se recarga la lista y el diálogo se vuelve a montar desmarcado. Lo ya aceptado o contratado usa el modo fijado por el servidor (`joinConsent` / `hireMode`).
+- (2) Barra inferior: las superposiciones de las capturas eran un efecto de `full_page`. Ahora cada pantalla se captura arriba y al final del desplazamiento. Nuevo scripts/n2-capturas/accesibilidad.py: 23 pantallas × 5 tamaños (320×568, 375×667, 390×844, 430×932, 667×375), con desplazamiento horizontal, último contenido sobre la barra, controles sin tapar, 44 px y axe-core 4.10.3. Arreglado: cabecera del Perfil Profesional sobre la barra (el panel de avisos quedaba debajo en horizontal); enlaces con botón del tamaño del botón; contraste (gris tenue → secundario; ámbar sobre ámbar → texto oscuro). Quedan dos avisos de componentes compartidos con agencias que N2 no cambia: «Marcar todas» de la campana (32 px) y el contraste de las etiquetas inactivas de la barra inferior.
+- (3) Credenciales requeridas con nombre (`requirementLabel`); los códigos se conservan (data-code, contratos sin cambios).
+- (4) Revisión independiente R2b de las correcciones post-R2: APROBADO CON OBSERVACIONES, sin bloqueantes; todas las correcciones de R2 son correctas. Corregido después:
+  - (importante) «Reportar» desde «Mis solicitudes» solo con la oferta PUBLISHED, PAUSED o EXPIRED, que son las que acepta cg_report;
+  - tras reportar desde «Mis solicitudes», se vuelve allí;
+  - cambio de modo: «Aceptar» bloqueado hasta que llega la lista y remontaje siempre;
+  - INVALID_ID ya no se traduce como «oferta no disponible» fuera de la pantalla de la oferta;
+  - la prueba de 44 px recorre todas las etiquetas;
+  - documento de investigación: E1 (el código es JOIN_REQUIRED) y E3 (el vencimiento no cierra ACCEPTED; reactivar Care lo arregla).
+  - Revisión independiente R2c de esas correcciones: APROBADO CON OBSERVACIONES, sin bloqueantes ni importantes. Corregidos O1 (ApplyPage con oferta inexistente), O2 (E3) y O3 (líneas de E1).
+  - Pendiente: las pruebas de React son estáticas (expresiones regulares); el comportamiento se comprueba en navegador con scripts/n2-capturas.
+- (5) El primer commit (0e2bad4) lleva un trailer «Claude-Session» copiado de un commit anterior (#323); no corresponde a esta sesión. No se reescribe el historial.
+
+## 2026-12-14 — N2 · ETNARA Network: portal de la cuidadora (rama claude/n2-network-cuidadora, PR en borrador)
+
+- Autorizado por Rafa (14-dic, 16:43): desarrollo en esta rama y PR en borrador. Solo frontend. N1 congelado (backend 84aeac1, PR #339 sin fusionar; Issue #349 es dependencia de su despliegue). Sin cambios en backend, producción, staging, respaldos ni interruptores. Sin merge ni despliegue; N3/N4 sin empezar.
+- Pestaña «Ofertas» en /profesional (5 pestañas: Inicio, Ofertas, Perfil, Cartera, Privacidad) con título principal «Ofertas de trabajo». Pantallas: lista con filtros (municipio, lugar, compatibles), detalle, solicitar, reportar, «Mis solicitudes» (retirar, aceptar/rechazar la selección, retirar consentimiento). Tarjeta de Inicio «Ofertas de trabajo» sustituye a «ETNARA Turnos Disponibles · Próximamente».
+- Contratos: las 10 rutas /me/network/* de 198 (commit 84aeac1), cliente compartido; con SHIFT_BOARD apagado el servidor responde 404 NOT_AVAILABLE → «Muy pronto».
+- Reglas: solo municipio (nunca dirección); paga «por hora»/«por turno» con total estimado y aviso de que ETNARA no es empleador; «Identidad verificada por ETNARA» siempre con la aclaración de que no es garantía; todas las casillas desmarcadas (credenciales, consentimiento, unirse, teléfono, correo, compatibles) y el consentimiento se desmarca al cambiar credenciales; Ley 300 y antecedentes nunca se ofrecen; acciones solo con datos del servidor (estado, offerActionable); la hora del teléfono solo se usa para una pista «quedan unas X h», nunca para habilitar o bloquear.
+- Avisos: textos propios para NETWORK_APPLICATION_SELECTED/REJECTED/EXPIRED/CLOSED y NETWORK_HIRE_CONFIRMED (el servidor responde «Notificación»); abren «Mis solicitudes». Los avisos de administración de Network no cambian.
+- Corrección en NotificationBell: el panel fija su color de texto. Bajo la cabecera oscura del Perfil Profesional heredaba blanco (también afectaba a los avisos de la Cartera). Portal de agencias idéntico píxel a píxel.
+- Archivos: src/api/networkRules.ts (reglas puras), src/api/network.ts, src/pages/professional/NetworkPages.tsx; cambios en App.tsx, ProfessionalPages.tsx (pestaña, tarjeta de Inicio, export de useProfessional), notifications.ts, NotificationBell.tsx, tests/pr5-wallet.test.mjs (lista de pestañas). Nuevo tests/n2-network-cuidadora.test.mjs (14). Capturas: scripts/n2-capturas/ (datos ficticios marcados N2_FICTICIO, fuera de src/; la prueba comprueba que no llegan a src/ ni a dist/).
+- Pruebas: 651/651, typecheck, lint (2 avisos nuevos del mismo tipo que el resto), build, git diff --check. Navegador 390 px: 27 capturas sin errores de consola; regresión de agencias (4 pantallas) idéntica a main.
+- Revisión independiente R2: APROBADO CON OBSERVACIONES, sin bloqueantes. Se corrigió en un segundo commit: (I1) «compatible» en 198 es municipio preferido + horario, no la cartera: textos cambiados; (I2) aviso NETWORK_OFFER_MATCH con texto propio que abre la oferta; (I3) useLoad descarta respuestas tardías; además: reportar desde «Mis solicitudes» (ofertas en pausa o vencidas), texto de pausa sin atribuir la causa, casillas de 44 px, logo sin token no lanza excepción, 400 INVALID_ID = «ya no está disponible», sesión vencida con enlace a iniciar sesión. Pruebas 653/653; 27 capturas; agencias idénticas a main.
+- Para backend (sin tocar): careAndNetwork sale de org.care_enabled y cg_respond decide con app_org_has_product(CARE); si difieren, el diálogo pediría lo contrario (R2 M6).
+- No autorizado: merge, despliegue, encender SHIFT_BOARD, N3/N4.
+
 ## 2026-12-12 — Cloudflare Fase 0 · H15: una sola URL del backend (rama claude/cf-fase0-endpoint-unico, PR en revisión)
 
 - Autorizado por Rafa (12 dic): desarrollo y pruebas de la Fase 0. Sin merge ni despliegue.

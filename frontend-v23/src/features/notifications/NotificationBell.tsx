@@ -5,6 +5,7 @@ import { Bell, Check } from "lucide-react";
 import { IconButton, Badge } from "@/components/ui";
 import { useNotifications } from "./useNotifications";
 import { notificationTime } from "./notificationTime";
+import { isNetworkCaregiverNotice } from "@/api/networkRules";
 
 /** Campana conectada a la bandeja real del usuario autenticado. `onDark`: cabecera oscura (ETNARA central). */
 export function NotificationBell({ onDark = false }: { onDark?: boolean } = {}) {
@@ -35,6 +36,17 @@ export function NotificationBell({ onDark = false }: { onDark?: boolean } = {}) 
     }
     if (type === "WALLET_VERIFICATION_APPROVED" || type === "WALLET_VERIFICATION_REJECTED" || type === "WALLET_VERIFICATION_ANNULLED") {
       navigate("/profesional/cartera/avisos");
+      return;
+    }
+
+    // N2 · ETNARA Network (198): la cuidadora abre «Mis solicitudes», con la solicitud indicada si viene.
+    // Solo los avisos de la cuidadora: los de administración de Network (N3) siguen su camino actual.
+    if (type === "NETWORK_OFFER_MATCH") {
+      navigate(entityType === "network_offer" && entityId ? `/profesional/ofertas/${encodeURIComponent(entityId)}` : "/profesional/ofertas");
+      return;
+    }
+    if (isNetworkCaregiverNotice(type)) {
+      navigate(entityType === "network_application" && entityId ? `/profesional/ofertas/solicitudes?solicitud=${encodeURIComponent(entityId)}` : "/profesional/ofertas/solicitudes");
       return;
     }
 
@@ -163,9 +175,11 @@ export function NotificationBell({ onDark = false }: { onDark?: boolean } = {}) 
             aria-label={t("notifications.title")}
             // Phones: pinned to the screen with 12 px gutters, whatever sits right of the bell in each
             // portal's header. From 640 px: the usual drop-down under the bell.
+            // N2: the panel sets its own text colour. Under a dark header (Perfil Profesional, onDark) it inherited
+            // white, and `text-[var(--text-small)]` on the rows is read by Tailwind as a colour, not a size.
             className="fixed inset-x-3 top-[calc(env(safe-area-inset-top)+4.25rem)] z-[var(--z-modal)]
               sm:absolute sm:inset-x-auto sm:right-0 sm:top-12 sm:w-[320px]
-              bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[var(--radius-md)]
+              bg-[var(--color-surface)] text-[var(--color-text-primary)] border border-[var(--color-border)] rounded-[var(--radius-md)]
               shadow-[var(--shadow-raised)] overflow-hidden"
           >
             <div className="flex items-center justify-between gap-2 px-3.5 py-3 border-b border-[var(--color-border)]">
