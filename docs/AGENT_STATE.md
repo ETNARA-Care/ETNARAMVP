@@ -32,6 +32,9 @@
   - M7: la identidad se refresca tras NETWORK_IDENTITY_REQUIRED.
   - M8 a M10: textos, vencimiento incompleto, `key` de la lista, `role="status"`, i18n del portal solo Network y línea en blanco final.
 - Interacción: 13 flujos OK, con 2 nuevos: validación del servidor; identidad vencida, oferta vencida y productos vacíos.
+- Revisión independiente R2b de esas correcciones: APROBADO CON OBSERVACIONES, sin bloqueantes. Corregidos sus menores 1 y 2 (mensajes contradictorios con la identidad vencida; SELECTED también explica el bloqueo). Documentados:
+  - (3) «Seleccionar» en una oferta PUBLISHED ya vencida antes de que pase la tarea: lo rechaza el servidor (NETWORK_OFFER_NOT_OPEN). La pantalla no usa el reloj del dispositivo para anticiparlo.
+  - (4) Diferencias restantes del backend ficticio: límite de ofertas activas, modalidad, validación de formatos, `end_application`, versión reducida de `text_problem`.
 
 ## 2026-12-14 (18:08) — N2 cerrado funcionalmente; plan de N3
 

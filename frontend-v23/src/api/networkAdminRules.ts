@@ -112,7 +112,7 @@ export function applicationActions(a: Pick<OrgApplication, "status" | "contactSh
     hire: a.status === "ACCEPTED" && offerUsable,
     contact: a.contactShared && (a.status === "ACCEPTED" || a.status === "HIRED") && o.status !== "PAUSED" && identityVerified,
     credentials: a.credentialsIncluded > 0 && (a.status === "SUBMITTED" || a.status === "SHORTLISTED" || a.status === "SELECTED" || a.status === "ACCEPTED") && offerUsable,
-    blockedByIdentity: !identityVerified && (a.status === "SUBMITTED" || a.status === "SHORTLISTED" || a.status === "ACCEPTED" || (a.contactShared && a.status === "HIRED")),
+    blockedByIdentity: !identityVerified && (a.status === "SUBMITTED" || a.status === "SHORTLISTED" || a.status === "SELECTED" || a.status === "ACCEPTED" || (a.contactShared && a.status === "HIRED")),
   };
 }
 

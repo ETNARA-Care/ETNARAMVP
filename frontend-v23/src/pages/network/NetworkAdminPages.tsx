@@ -663,7 +663,7 @@ function ApplicationDetail({ offer, a, onChanged }: { offer: OrgOffer; a: OrgApp
           {a.status === "ACCEPTED" && offer.status === "PAUSED" && <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">La oferta está en pausa: la contratación se podrá confirmar cuando se reanude.</p>}
           {act.blockedByIdentity && <p className="text-[length:var(--text-small)] text-[var(--color-text-primary)]" data-testid="identity-blocks">La identidad verificada de tu organización no está vigente: hasta que ETNARA la renueve no puedes seleccionar, ver contactos o credenciales ni confirmar contrataciones.</p>}
           {act.reject && <Button fullWidth variant="ghost" onClick={() => setDialog("reject")} data-testid="reject">{a.status === "SELECTED" ? "Retirar la selección" : "Rechazar"}</Button>}
-          {!act.shortlist && !act.select && !act.reject && !act.hire && !modeChanged && <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">No hay decisiones pendientes en esta solicitud.</p>}
+          {!act.shortlist && !act.select && !act.reject && !act.hire && !modeChanged && !act.blockedByIdentity && <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">No hay decisiones pendientes en esta solicitud.</p>}
           <InlineError>{problem}</InlineError>
         </Card>
         {(a.credentialsIncluded > 0 || act.contact) && (
@@ -731,7 +731,7 @@ function CredentialsCard({ a, allowed }: { a: OrgApplication; allowed: boolean }
   return (
     <Card className="flex flex-col gap-3" data-testid="credentials-card">
       <h2 className="font-display text-[1.1rem] text-[var(--color-text-primary)]">Credenciales que autorizó ver ({a.credentialsIncluded})</h2>
-      {!allowed ? <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]" data-testid="credentials-blocked">No están disponibles ahora: la solicitud terminó o la oferta está en pausa o cerrada.</p>
+      {!allowed ? <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]" data-testid="credentials-blocked">No están disponibles ahora: la solicitud terminó, la oferta está en pausa o cerrada, o la identidad de tu organización no está vigente.</p>
         : items === null ? <Button variant="secondary" fullWidth loading={loading} onClick={() => void open()} data-testid="show-credentials">Ver credenciales</Button>
         : items.length === 0 ? <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">Ya no hay credenciales disponibles: puede que las haya retirado.</p>
         : <ul className="flex flex-col divide-y divide-[var(--color-border)]">

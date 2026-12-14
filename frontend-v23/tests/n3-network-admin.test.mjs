@@ -157,6 +157,8 @@ test("acciones de una solicitud según su estado y el de la oferta", () => {
   assert.deepEqual([noId.hire, noId.contact, noId.credentials, noId.blockedByIdentity], [false, false, false, true]);
   assert.equal(rules.applicationActions(appl({ status: "SUBMITTED" }), offer(), false).select, false);
   assert.equal(rules.applicationActions(appl({ status: "SUBMITTED" }), offer(), false).reject, true, "rechazar no depende de la identidad");
+  assert.equal(rules.applicationActions(appl({ status: "SELECTED", credentialsIncluded: 1 }), offer(), false).blockedByIdentity, true, "también se explica en SELECTED");
+  assert.match(pages, /!modeChanged && !act\.blockedByIdentity && <p/, "sin mensajes contradictorios");
   assert.equal(rules.profileVisible("REJECTED"), false);
   assert.equal(rules.profileVisible("HIRED"), true);
 });
