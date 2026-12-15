@@ -4,8 +4,10 @@ Imita, para las rutas de ETNARA Central, las reglas de la migración 198 (commit
   app_platform_network_offer_action, app_platform_network_review_report, verify / revoke / identity, settings, offers, flags.
 No es el backend: el comportamiento autorizado de verdad lo decide N1. Cada petición queda registrada (método, ruta, cuerpo).
 """
+import base64
 import copy
 import json
+import os
 import re
 from datetime import date, datetime, timedelta, timezone
 
@@ -102,15 +104,58 @@ def notifs():
     ], "nextCursor": None}
 
 
+# N5A: con N5A_AUDIT=1 el backend ficticio imita 212/213 (auditV2, fase 2: motivo obligatorio). Sin él, el contrato
+# estricto de 198 (lo que ve N4): rechaza `reason` en moderación y límites y parámetros desconocidos.
+DEFAULT_AUDIT = os.environ.get("N5A_AUDIT") == "1"
+ADMIN_EMAIL = "central.ficticia@example.invalid"
+
+
+def contact_problem(t):
+    t = (t or "").lower()
+    if re.search(r"[\w.%+-]+@[\w.-]+\.[a-z]{2,}", t): return "EMAIL"
+    if re.search(r"(^|[^\w])@[\w_.]{2,}", t): return "HANDLE"
+    if re.search(r"(https?://|www\.)", t): return "LINK"
+    if len(re.sub(r"[^0-9]", "", t)) >= 7: return "PHONE"
+    return None
+
+
 class Backend:
     def __init__(self, scenario=None):
         self.s = dict(scenario or {})
+        self.audit_v2 = self.s.get("auditV2", DEFAULT_AUDIT)
+        self.decisions = []   # registro de decisiones (212)
+        self.seq = 0
+        self._reason = None
         self.offers, self.reports, self.identity = seed()
         self.settings = {"maxActiveOffersPerOrg": 30, "maxActiveApplicationsPerCaregiver": 20, "reportPauseThreshold": 2, "updatedAt": "2026-12-01T13:00:00Z"}
         if self.s.get("truncated"):
             self.offers += [offer(1000 + i, ORG_A, "PUBLISHED", title=f"Oferta ficticia en serie {i}", publishedAt="2026-11-01T12:00:00Z") for i in range(205)]
         self.log = []
         self.next = 900
+        # Fuentes de la auditoría que no son decisiones (ficticias): eventos de organizaciones y del sistema, identidad y productos.
+        self.base_audit = [
+            {"occurredAt": "2026-12-12T16:00:00.000000Z", "src": 3, "key": "00000000000000000101", "source": "EVENT", "kind": "OFFER_PUBLISHED", "action": None, "result": None,
+             "dayOnly": False, "organizationId": ORG_A, "organizationName": NAME[ORG_A], "offerId": uid(101), "offerTitle": "Cuidado nocturno en Ponce", "actorEmail": "admin.agencia@example.invalid"},
+            {"occurredAt": "2026-12-13T04:00:00.000000Z", "src": 3, "key": "00000000000000000102", "source": "EVENT", "kind": "OFFER_PAUSED_REPORTS", "action": None, "result": None,
+             "dayOnly": True, "organizationId": ORG_A, "organizationName": NAME[ORG_A], "offerId": uid(103), "offerTitle": "Acompañante en Caguas", "actorEmail": None},
+            {"occurredAt": "2026-11-02T14:00:00.000000Z", "src": 2, "key": uid(401) + ":V", "source": "IDENTITY", "kind": "IDENTITY_VERIFIED", "action": None, "result": None,
+             "dayOnly": False, "organizationId": ORG_A, "organizationName": NAME[ORG_A], "offerId": None, "offerTitle": None, "actorEmail": ADMIN_EMAIL},
+            {"occurredAt": "2026-11-01T13:00:00.000000Z", "src": 1, "key": uid(701), "source": "PRODUCT", "kind": "PRODUCT_NETWORK", "action": "ENABLED", "result": None,
+             "dayOnly": False, "organizationId": ORG_A, "organizationName": NAME[ORG_A], "offerId": None, "offerTitle": None, "actorEmail": ADMIN_EMAIL,
+             "reason": "Alta en Network para el piloto (dato ficticio)."},
+            {"occurredAt": "2026-10-20T15:00:00.000000Z", "src": 3, "key": "00000000000000000090", "source": "EVENT", "kind": "CENTRAL_CLOSE", "action": None, "result": None,
+             "dayOnly": False, "organizationId": ORG_B, "organizationName": NAME[ORG_B], "offerId": uid(109), "offerTitle": "Cerrada antes por ETNARA", "actorEmail": ADMIN_EMAIL},
+        ]
+        if self.s.get("manyAudit"):
+            for i in range(130):
+                self.base_audit.append({"occurredAt": f"2026-09-{1 + i % 28:02d}T{10 + i % 10:02d}:00:00.000000Z", "src": 3, "key": f"{1000 + i:020d}", "source": "EVENT",
+                                        "kind": "OFFER_PUBLISHED", "action": None, "result": None, "dayOnly": False, "organizationId": ORG_B, "organizationName": NAME[ORG_B],
+                                        "offerId": uid(104), "offerTitle": "Relevo de fin de semana en Guaynabo", "actorEmail": "admin.hogar@example.invalid"})
+        if self.s.get("oldOffer"):
+            # A10: una oferta antigua fuera de las 200 más recientes (con un reporte nuevo).
+            self.offers.append(offer(13, ORG_A, "PUBLISHED", title="Oferta antigua para moderar", publishedAt="2026-06-01T12:00:00Z"))
+            self.reports.append({"id": uid(308), "offerId": uid(113), "reason": "INAPPROPRIATE", "status": "PENDING", "countsForPause": True, "_reporter": "r8",
+                                 "createdAt": "2026-12-14T20:00:00Z", "note": None})
 
     # ---------------------------------------------------------------- reglas (198)
     def _pending(self, oid):
@@ -139,11 +184,33 @@ class Backend:
     def _view(self, o):
         v = {k: val for k, val in o.items() if not k.startswith("_")}
         v["pendingReports"] = len(self._pending(o["id"]))
+        if self.audit_v2:  # A9
+            v["closedReason"] = o["_closedReason"] if o["status"] == "CLOSED" else None
+            v["acceptedApplications"] = o["_accepted"]
         return v
+
+    def _decide(self, kind, action, reason, o=None, report=None, result=None, batch_of=None, before=None, after=None):
+        self.seq += 1
+        self.decisions.append({"occurredAt": f"2026-12-14T23:{self.seq // 60:02d}:{self.seq % 60:02d}.{self.seq:06d}Z", "src": 4, "key": f"{self.seq:020d}", "source": "DECISION",
+                               "kind": kind, "action": action, "result": result, "dayOnly": False, "organizationId": o["organizationId"] if o else None,
+                               "organizationName": o["organizationName"] if o else None, "offerId": o["id"] if o else None, "offerTitle": o["title"] if o else None,
+                               "reportId": report, "batchOfReportId": batch_of, "actorEmail": ADMIN_EMAIL, "reason": reason, "reasonMissing": reason is None,
+                               "beforeValues": before, "afterValues": after})
+
+    def audit_items(self):
+        rows = []
+        for r in self.base_audit + self.decisions:
+            x = {"reportId": None, "batchOfReportId": None, "reason": None, "reasonMissing": False, "beforeValues": None, "afterValues": None}
+            x.update(r)
+            rows.append(x)
+        rows.sort(key=lambda x: (x["occurredAt"], x["src"], x["key"]), reverse=True)
+        return rows
 
     def _report_view(self, r):
         o = next(x for x in self.offers if x["id"] == r["offerId"])
-        return {"id": r["id"], "offerId": r["offerId"], "organizationName": o["organizationName"], "offerTitle": o["title"], "offerStatus": o["status"],
+        extra = {"reviewedAt": r.get("_reviewedAt"), "reviewerEmail": ADMIN_EMAIL if r.get("_reviewedAt") else None, "reviewReason": r.get("_reviewReason"),
+                 "reviewBatchOf": r.get("_batchOf")} if self.audit_v2 else {}
+        return {**extra, "id": r["id"], "offerId": r["offerId"], "organizationName": o["organizationName"], "offerTitle": o["title"], "offerStatus": o["status"],
                 "reason": r["reason"], "note": r["note"], "status": r["status"], "createdAt": r["createdAt"], "pendingForOffer": len(self._pending(o["id"])),
                 "countsForPause": r["countsForPause"]}
 
@@ -164,6 +231,8 @@ class Backend:
             self._close(o)
         else:
             return "NETWORK_ACTION_INVALID", 400
+        if self.audit_v2:
+            self._decide("OFFER_ACTION", action, reason.strip(), o, result=o["status"])
         return None, 200
 
     def review(self, rid, decision):
@@ -174,18 +243,30 @@ class Backend:
             return "NETWORK_REPORT_ALREADY_REVIEWED", 409
         o = next(x for x in self.offers if x["id"] == rep["offerId"])
         if decision == "UPHELD":
+            batch = [x for x in self._pending(o["id"]) if x["id"] != rid]
             for x in self._pending(o["id"]):
                 x["status"] = "UPHELD"
+                x["_reviewedAt"] = "2026-12-14T23:00:00Z"
+                x["_reviewReason"] = self._reason
+                x["_batchOf"] = rid if x["id"] != rid else None
             if o["status"] in ("DRAFT", "PUBLISHED", "PAUSED", "FILLED", "EXPIRED") or (o["status"] == "CLOSED" and o["_closedReason"] == "ORGANIZATION"):
                 self._close(o)
+            if self.audit_v2:
+                self._decide("REPORT_REVIEW", "UPHELD", self._reason, o, rid, o["status"])
+                for x in batch:
+                    self._decide("REPORT_REVIEW", "UPHELD", self._reason, o, x["id"], o["status"], batch_of=rid)
         else:
             rep["status"] = "DISMISSED"
+            rep["_reviewedAt"] = "2026-12-14T23:00:00Z"
+            rep["_reviewReason"] = self._reason
             counting = {x["_reporter"] for x in self._pending(o["id"]) if x["countsForPause"]}
             if o["status"] == "PAUSED" and o["pausedReason"] == "REPORTS" and len(counting) < self.settings["reportPauseThreshold"]:
                 if self._vigente(o) and self._org_ok(o["organizationId"]):
                     o.update({"status": "PUBLISHED", "pausedReason": None})
                 elif not self._vigente(o):
                     self._expire(o)
+            if self.audit_v2:
+                self._decide("REPORT_REVIEW", "DISMISSED", self._reason, o, rid, o["status"])
         return None, 200
 
     def verify(self, org, body):
@@ -315,36 +396,103 @@ class Backend:
             if what == "network-identity/revoke":
                 code, status, n = self.revoke(org, body)
                 return err(code, status) if code else ok({"offersPaused": n})
+        caps = {"auditV2": True, "offerById": True, "reasonRequired": True} if self.audit_v2 else None
+        if path == "/platform/network/settings" and method == "GET" and self.s.get("settings500", 0) > 0:
+            self.s["settings500"] -= 1
+            return err("INTERNAL_ERROR", 500)
         if path == "/platform/network/settings":
             if method == "PUT":
                 keys = {"maxActiveOffersPerOrg": (1, 500), "maxActiveApplicationsPerCaregiver": (1, 200), "reportPauseThreshold": (1, 20)}
-                if not isinstance(body, dict) or set(body) != set(keys) or any(not isinstance(body[k], int) or not lo <= body[k] <= hi for k, (lo, hi) in keys.items()):
+                extra = {"reason", "expectedUpdatedAt"} if self.audit_v2 else set()
+                if not isinstance(body, dict) or not set(keys) <= set(body) or set(body) - set(keys) - extra \
+                        or any(not isinstance(body[k], int) or not lo <= body[k] <= hi for k, (lo, hi) in keys.items()):
                     return err("INVALID_PAYLOAD", 400)
-                self.settings.update(body)
-                self.settings["updatedAt"] = "2026-12-14T23:00:00Z"
-            return ok({"settings": self.settings})
+                if self.audit_v2:
+                    reason = body.get("reason")
+                    if not isinstance(reason, str) or not 10 <= len(reason.strip()) <= 300:
+                        return err("REASON_REQUIRED", 400)
+                    if contact_problem(reason):
+                        return route.fulfill(status=422, content_type="application/json", headers=CORS, body=json.dumps({"error": "NETWORK_REASON_NOT_ALLOWED", "category": contact_problem(reason)}))
+                    if body.get("expectedUpdatedAt") and body["expectedUpdatedAt"][:23] != self.settings["updatedAt"][:23]:
+                        return err("NETWORK_SETTINGS_CHANGED", 409)
+                    before = {k: self.settings[k] for k in keys}
+                    self.settings.update({k: body[k] for k in keys})
+                    self.seq += 1
+                    self.settings["updatedAt"] = f"2026-12-14T23:30:{self.seq % 60:02d}.000Z"
+                    self._decide("SETTINGS_CHANGE", "SET", reason.strip(), before=before, after={k: self.settings[k] for k in keys})
+                else:
+                    self.settings.update(body)
+                    self.settings["updatedAt"] = "2026-12-14T23:00:00Z"
+            return ok({"settings": self.settings, **({"capabilities": caps} if caps else {})})
         if path == "/platform/network/offers" and method == "GET":
             if set(qs) - {"organizationId", "status"}:
                 return err("INVALID_PAYLOAD", 400)
             rows = [o for o in self.offers if (not qs.get("organizationId") or o["organizationId"] == qs["organizationId"]) and (not qs.get("status") or o["status"] == qs["status"])]
             rows.sort(key=lambda o: o["publishedAt"] or "", reverse=True)
             return ok({"items": [self._view(o) for o in rows[:200]]})
+        m = re.match(r"^/platform/network/offers/([0-9a-f-]{36})$", path)
+        if m and method == "GET":
+            if not self.audit_v2:
+                return err("NOT_FOUND", 404)
+            o = next((x for x in self.offers if x["id"] == m.group(1) and x["status"] != "DRAFT"), None)
+            return ok({"offer": self._view(o)}) if o else err("NETWORK_OFFER_NOT_FOUND", 404)
         m = re.match(r"^/platform/network/offers/([^/]+)/action$", path)
         if m and method == "POST":
             if not isinstance(body, dict) or set(body) != {"action", "reason"} or body["action"] not in ("PAUSE", "RESUME", "CLOSE"):
                 return err("INVALID_PAYLOAD", 400)
+            if self.audit_v2 and contact_problem(body["reason"]):
+                return route.fulfill(status=422, content_type="application/json", headers=CORS, body=json.dumps({"error": "NETWORK_REASON_NOT_ALLOWED", "category": contact_problem(body["reason"])}))
             code, status = self.offer_action(m.group(1), body["action"], body["reason"])
-            return err(code, status) if code else ok({"ok": True})
+            if code:
+                return err(code, status)
+            o = next(x for x in self.offers if x["id"] == m.group(1))
+            return ok({"ok": True, **({"status": o["status"]} if self.audit_v2 else {})})
         if path == "/platform/network/flags" and method == "GET":
-            rows = [r for r in self.reports if not qs.get("status") or r["status"] == qs["status"]]
+            if set(qs) - ({"status", "offerId"} if self.audit_v2 else {"status"}):
+                return err("INVALID_PAYLOAD", 400)
+            rows = [r for r in self.reports if (not qs.get("status") or r["status"] == qs["status"]) and (not qs.get("offerId") or r["offerId"] == qs["offerId"])]
             rows.sort(key=lambda r: r["createdAt"], reverse=True)
             return ok({"items": [self._report_view(r) for r in rows[:200]]})
         m = re.match(r"^/platform/network/flags/([^/]+)/review$", path)
         if m and method == "POST":
-            if not isinstance(body, dict) or set(body) != {"decision"} or body["decision"] not in ("UPHELD", "DISMISSED"):
+            allowed = {"decision", "reason"} if self.audit_v2 else {"decision"}
+            if not isinstance(body, dict) or "decision" not in body or set(body) - allowed or body["decision"] not in ("UPHELD", "DISMISSED"):
                 return err("INVALID_PAYLOAD", 400)
+            self._reason = None
+            if self.audit_v2:
+                reason = body.get("reason")
+                if not isinstance(reason, str) or not 10 <= len(reason.strip()) <= 300:
+                    return err("REASON_REQUIRED", 400)
+                if contact_problem(reason):
+                    return route.fulfill(status=422, content_type="application/json", headers=CORS, body=json.dumps({"error": "NETWORK_REASON_NOT_ALLOWED", "category": contact_problem(reason)}))
+                self._reason = reason.strip()
             code, status = self.review(m.group(1), body["decision"])
             return err(code, status) if code else ok({"ok": True})
+        if path == "/platform/network/audit" and method == "GET":
+            if not self.audit_v2:
+                return err("NOT_FOUND", 404)
+            if set(qs) - {"organizationId", "offerId", "sources", "from", "to", "cursor", "limit"}:
+                return err("INVALID_PAYLOAD", 400)
+            limit = int(qs.get("limit", "50"))
+            if not 1 <= limit <= 100:
+                return err("INVALID_PAYLOAD", 400)
+            srcs = set(qs["sources"].split("%2C") if "sources" in qs else []) | (set(qs["sources"].split(",")) if "sources" in qs else set())
+            items = [x for x in self.audit_items()
+                     if (not qs.get("organizationId") or x["organizationId"] == qs["organizationId"]) and (not qs.get("offerId") or x["offerId"] == qs["offerId"])
+                     and (not srcs or x["source"] in srcs)
+                     and (not qs.get("from") or x["occurredAt"] >= qs["from"].replace("%3A", ":")[:19]) and (not qs.get("to") or x["occurredAt"] < qs["to"].replace("%3A", ":")[:19])]
+            if qs.get("cursor"):
+                try:
+                    c = json.loads(base64.urlsafe_b64decode(qs["cursor"] + "=" * (-len(qs["cursor"]) % 4)))
+                except ValueError:
+                    return err("INVALID_PAYLOAD", 400)
+                items = [x for x in items if (x["occurredAt"], x["src"], x["key"]) < (c["ts"], c["src"], c["key"])]
+            page = items[:limit]
+            nxt = None
+            if len(items) > limit:
+                last = page[-1]
+                nxt = base64.urlsafe_b64encode(json.dumps({"ts": last["occurredAt"], "src": last["src"], "key": last["key"]}).encode()).decode().rstrip("=")
+            return ok({"items": page, "nextCursor": nxt})
         if method == "GET":
             return ok({"items": []})
         return ok({})

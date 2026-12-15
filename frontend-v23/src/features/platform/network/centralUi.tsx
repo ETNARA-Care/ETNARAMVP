@@ -60,7 +60,8 @@ export function Loading({ className = "h-40" }: { className?: string }) {
  */
 export function CentralConfirm({ title, effect, conditional, confirmLabel, danger = false, reason, reasonNote, onConfirm, onClose, onError, children }: {
   title: string; effect: ReactNode; conditional?: ReactNode; confirmLabel: string; danger?: boolean;
-  reason?: { label: string; hint?: string }; reasonNote?: ReactNode;
+  /** `check`: comprobación adicional del motivo (p. ej. sin datos de contacto, 212). */
+  reason?: { label: string; hint?: string; check?: (text: string) => string | null }; reasonNote?: ReactNode;
   onConfirm: (reason: string) => Promise<void>; onClose: () => void; onError?: (e: unknown) => void; children?: ReactNode;
 }) {
   const [text, setText] = useState("");
@@ -69,7 +70,7 @@ export function CentralConfirm({ title, effect, conditional, confirmLabel, dange
   const [problem, setProblem] = useState<string | null>(null);
   // Si el servidor dice que la decisión ya no aplica, no se puede repetir con los datos viejos.
   const [stale, setStale] = useState(false);
-  const reasonError = reason ? reasonProblem(text) : null;
+  const reasonError = reason ? reasonProblem(text) ?? reason.check?.(text) ?? null : null;
   async function go() {
     setTouched(true);
     if (saving || stale || reasonError) return;

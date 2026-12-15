@@ -60,8 +60,15 @@ test("motivo 10–300 tras recortar; A1: se dice que el servidor no lo guarda", 
   assert.equal(r.reasonProblem("Revisión por reportes"), null);
   assert.ok(r.reasonProblem("x".repeat(301)));
   assert.match(r.OFFER_REASON_NOT_STORED, /no lo guarda/);
-  assert.match(pages, /reasonNote=\{OFFER_REASON_NOT_STORED\}/);
-  assert.doesNotMatch(all, /motivo (queda )?(guardado|registrado|conservado)/i, "nunca se afirma que se guarda el motivo");
+  // N5A: según la versión del backend (auditV2), el texto dice que el motivo se guarda o que no se guarda.
+  assert.match(pages, /reasonNote=\{caps\.auditV2 \? REASON_STORED : OFFER_REASON_NOT_STORED\}/);
+  // N5A: solo REASON_STORED afirma que el motivo queda registrado, y solo se usa cuando el backend tiene auditV2.
+  assert.doesNotMatch(all.replace(/export const REASON_STORED =[^;]+;/, ""), /(?<!sin )motivo (queda )?(guardado|registrado|conservado)/i, "fuera de REASON_STORED nunca se afirma que se guarda el motivo");
+  // Fuera de la lista de importación, cada uso de REASON_STORED va exactamente tras «caps.auditV2 ? ».
+  const body = pages.slice(pages.indexOf('} from "@/api/networkCentral";'));
+  const uses = [...body.matchAll(/REASON_STORED/g)];
+  assert.ok(uses.length >= 3);
+  for (const m of uses) assert.match(body.slice(m.index - 20, m.index), /[^.\w]caps\.auditV2 \? $/, "REASON_STORED solo con auditV2");
 });
 
 // ------------------------------------------------------------------------------------------- moderación
@@ -83,7 +90,8 @@ test("reportes agrupados por oferta con los que cuentan para retener", () => {
   assert.deepEqual(g.map((x) => [x.offerId, x.reports.length, x.countsForPause]), [["a", 2, 1], ["b", 1, 0]]);
 });
 test("revisión: el cuerpo es solo la decisión (el servidor es estricto; sin motivo hasta A2)", () => {
-  assert.match(api, /\/review`, \{ decision \}/);
+  // N5A: sin motivo, el cuerpo estricto de 198; con motivo (auditV2), {decision, reason}.
+  assert.match(api, /reason \? \{ decision, reason: reason\.trim\(\) \} : \{ decision \}/);
 });
 
 // ------------------------------------------------------------------------------------------- quien reporta (§5, condición 6)
@@ -165,7 +173,7 @@ test("indicadores: parciales y «200 o más» cuando la lista llega a 200; nunca
 // ------------------------------------------------------------------------------------------- auditoría (condición 7)
 test("auditoría: solo lo legible y los huecos A1, A2, A3 y A8 declarados", () => {
   for (const id of ["A1", "A2", "A3", "A8"]) assert.match(pages, new RegExp(`id: "${id}"`));
-  assert.doesNotMatch(all, /network_events|\/platform\/network\/(events|audit)/i);
+  assert.doesNotMatch(all, /network_events|\/platform\/network\/events/i); // N5A: la auditoría se lee por /platform/network/audit (212)
   assert.match(pages, /Nada de esta pantalla se reconstruye/);
 });
 
@@ -173,7 +181,7 @@ test("auditoría: solo lo legible y los huecos A1, A2, A3 y A8 declarados", () =
 test("solo las rutas de 198 y la lectura de 197; nada para uso sin conexión", () => {
   const paths = [...api.matchAll(/\/platform\/[\w\-/:]*/g)].map((m) => m[0]).filter((p) => p !== "/platform/");
   assert.ok(paths.length >= 6);
-  for (const p of paths) assert.match(p, /^\/platform\/(network\/(settings|offers|flags)|organizations\/)/, p);
+  for (const p of paths) assert.match(p, /^\/platform\/(network\/(settings|offers|flags|audit)|organizations\/)/, p);
   assert.match(api, /network-identity`/);
   assert.match(api, /network-identity\/revoke`/);
   assert.doesNotMatch(client.match(/OFFLINE_READABLE=([^;]+);/)[1], /platform/);

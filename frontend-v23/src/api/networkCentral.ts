@@ -5,7 +5,7 @@
  * - Ninguna ruta trae ni pide quién reportó.
  */
 import { apiClient } from "./client";
-import type { CentralOffer, CentralReport, CentralSettings, IdentityRecord, OfferAction, OrganizationProducts } from "./networkCentralRules";
+import { capabilitiesOf, type AuditItem, type CentralCapabilities, type CentralOffer, type CentralReport, type CentralSettings, type IdentityRecord, type OfferAction, type OrganizationProducts } from "./networkCentralRules";
 
 export * from "./networkCentralRules";
 
@@ -18,19 +18,36 @@ const q = (params: Record<string, string | null | undefined>) => {
 const org = (id: string) => `/platform/organizations/${encodeURIComponent(id)}`;
 
 export const getCentralSettings = async (token: string) => (await apiClient.get<{ settings: CentralSettings }>("/platform/network/settings", token)).settings;
-export const putCentralSettings = async (body: Omit<CentralSettings, "updatedAt">, token: string) =>
-  (await apiClient.put<{ settings: CentralSettings }>("/platform/network/settings", body, token)).settings;
+/** Límites y lo que admite el backend (212). Sin `capabilities` = backend anterior: todo se comporta como en N4. */
+export async function getCentralSettingsFull(token: string): Promise<{ settings: CentralSettings; capabilities: CentralCapabilities }> {
+  const r = await apiClient.get<{ settings: CentralSettings; capabilities?: Partial<CentralCapabilities> }>("/platform/network/settings", token);
+  return { settings: r.settings, capabilities: capabilitiesOf(r.capabilities) };
+}
+/** Con auditV2 se envían el motivo y la versión leída (concurrencia); sin auditV2, el cuerpo estricto de 198. */
+export const putCentralSettings = async (body: Omit<CentralSettings, "updatedAt">, token: string, audit?: { reason: string; expectedUpdatedAt: string | null }) =>
+  (await apiClient.put<{ settings: CentralSettings }>("/platform/network/settings",
+    audit ? { ...body, reason: audit.reason.trim(), ...(audit.expectedUpdatedAt ? { expectedUpdatedAt: audit.expectedUpdatedAt } : {}) } : body, token)).settings;
 
 export const listCentralOffers = async (filters: { organizationId?: string | null; status?: string | null }, token: string) =>
   (await apiClient.get<{ items: CentralOffer[] }>(`/platform/network/offers${q({ organizationId: filters.organizationId, status: filters.status })}`, token)).items;
 export const centralOfferAction = (offerId: string, action: OfferAction, reason: string, token: string) =>
-  apiClient.post<{ ok: true }>(`/platform/network/offers/${encodeURIComponent(offerId)}/action`, { action, reason: reason.trim() }, token);
+  apiClient.post<{ ok: true; status?: string }>(`/platform/network/offers/${encodeURIComponent(offerId)}/action`, { action, reason: reason.trim() }, token);
 
-export const listCentralReports = async (status: string | null, token: string) =>
-  (await apiClient.get<{ items: CentralReport[] }>(`/platform/network/flags${q({ status })}`, token)).items;
-/** El cuerpo es estricto en el servidor: solo la decisión (sin motivo; ver ampliación A2). */
-export const reviewCentralReport = (reportId: string, decision: "UPHELD" | "DISMISSED", token: string) =>
-  apiClient.post<{ ok: true }>(`/platform/network/flags/${encodeURIComponent(reportId)}/review`, { decision }, token);
+/** `offerId` solo con auditV2 (el backend anterior rechaza parámetros desconocidos). */
+export const listCentralReports = async (status: string | null, token: string, offerId?: string | null) =>
+  (await apiClient.get<{ items: CentralReport[] }>(`/platform/network/flags${q({ status, offerId })}`, token)).items;
+/** Sin motivo: cuerpo estricto de 198 (backend anterior). Con motivo (auditV2): queda registrado. */
+export const reviewCentralReport = (reportId: string, decision: "UPHELD" | "DISMISSED", token: string, reason?: string) =>
+  apiClient.post<{ ok: true; offerStatus?: string }>(`/platform/network/flags/${encodeURIComponent(reportId)}/review`, reason ? { decision, reason: reason.trim() } : { decision }, token);
+/** A10 (212): una oferta por id, aunque no esté entre las 200 más recientes. */
+export const getCentralOffer = async (offerId: string, token: string) =>
+  (await apiClient.get<{ offer: CentralOffer }>(`/platform/network/offers/${encodeURIComponent(offerId)}`, token)).offer;
+/** A3 (212): auditoría unificada con cursor opaco. */
+export async function listCentralAudit(f: { organizationId?: string | null; offerId?: string | null; sources?: string[] | null; from?: string | null; to?: string | null; cursor?: string | null; limit?: number }, token: string) {
+  return apiClient.get<{ items: AuditItem[]; nextCursor: string | null }>(`/platform/network/audit${q({
+    organizationId: f.organizationId, offerId: f.offerId, sources: f.sources?.length ? f.sources.join(",") : null, from: f.from, to: f.to, cursor: f.cursor,
+    limit: f.limit ? String(f.limit) : null })}`, token);
+}
 
 export const getNetworkIdentity = async (organizationId: string, token: string) =>
   (await apiClient.get<{ items: IdentityRecord[] }>(`${org(organizationId)}/network-identity`, token)).items;

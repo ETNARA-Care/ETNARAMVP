@@ -21,6 +21,9 @@
 - **N4 (Central):** los mismos dos requisitos. Su PR apunta a la rama de N3, sin CI oficial hasta cambiar la base. La integración real tiene que cubrir los 14 flujos de N4 con un usuario de plataforma de prueba.
 
 ### NETWORK-N5 — N5: endurecimiento final de ETNARA Network (plan para aprobación, 14-dic 21:14)
+- **N5A y N5A+ implementados (14-dic, autorización de 21:21).** Backend: 212 (fase 1) y 213 (fase 2). Frontend: rama claude/n5a-network-auditoria. PR en borrador, sin fusionar ni desplegar.
+- La fase 2 (213) tiene que estar aplicada antes de cualquier apertura operativa con usuarios reales.
+- N5B, N5C, N5D y N5E: sin autorizar.
 - Plan en docs/network/N5_PLAN_ENDURECIMIENTO.md (rama claude/n5-network-endurecimiento-plan). Sin código hasta aprobar el plan de N5A.
 - Bloques:
   - N5A: A1, A2, A3 y A8 (migración 212). Motivo obligatorio al mantener y al descartar reportes; auditoría de solo adición y sin forma de identificar a quien reporta.
