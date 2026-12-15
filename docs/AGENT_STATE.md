@@ -1,5 +1,29 @@
 # ETNARA Frontend Agent State
 
+## 2026-12-14 (21:21 →) — N5A · frontend de la auditoría administrativa (rama claude/n5a-network-auditoria, sobre el plan de N5 b1de950 y N4 ef4b2a6)
+
+- Autorizado: N5A y N5A+ en rama aislada, con datos ficticios y PR en borrador. N1, N2, N3 y N4 siguen congelados y sus PR no se tocan. Productos siguen en solo lectura.
+- Commits: a1330b7 (implementación) y 3bf9ed9 (correcciones de la revisión R2).
+- Qué hace:
+  - Lee las capacidades del backend (`capabilities` en GET /platform/network/settings).
+    - Sin ellas, en una respuesta correcta (backend sin 212), todo se comporta exactamente como N4.
+    - Si la lectura falla, muestra un error con reintento.
+  - Con auditV2:
+    - motivo obligatorio para mantener y descartar reportes y para cambiar límites, con comprobación previa de datos de contacto, y se envía la versión leída;
+    - A9: no se ofrece lo que el servidor rechaza;
+    - A10: oferta por id, también las antiguas, y reportes filtrados por oferta en el servidor;
+    - pantalla de Auditoría con filtros y «Cargar más» por cursor;
+    - historial de decisiones en cada oferta;
+    - revisión de cada reporte (persona, fecha, motivo y bloque).
+- Pruebas:
+  - Unitarias y de código: 707/707.
+  - Navegador, backend sin 212: los 15 flujos de N4 más F19 (compatibilidad), OK.
+  - Navegador, backend 212/213 en fase 2: los 15 flujos de N4 más F16, F17 (auditoría y A10 con una oferta antigua), F18 y F20 (error de capacidades), OK.
+  - Capturas: 49 sin errores de consola.
+  - axe: solo los pendientes compartidos de #347.
+  - Regresión contra la build de N4 sin 212: el portal de Central es idéntico. En las capturas, 3 diferencias de desplazamiento del modal o del cursor de texto, con el mismo contenido.
+- Scripts: `scripts/n4-capturas` tiene el modo `N5A_AUDIT=1`, que imita 212/213.
+
 ## 2026-12-14 (21:14 →) — N5 · plan de endurecimiento (solo plan)
 
 - Plan general de N5 (A–E) y plan detallado de N5A en docs/network/N5_PLAN_ENDURECIMIENTO.md. Sin código.
