@@ -20,6 +20,11 @@
 - **Pruebas de integración con el backend real (N1 · 198).** Las pruebas de navegador de N2 y N3 usan un backend ficticio, que no reproduce: el límite de ofertas activas, la modalidad, todos los formatos, end_application, el filtro de texto completo, los permisos reales (RLS y roles) ni los tiempos reales de la tarea periódica. Hay que hacerlas en staging, después de desplegar N1 allí con autorización, con datos ficticios, cubriendo los 14 flujos de N3 y los de N2. Son requisito para fusionar y, sobre todo, para encender SHIFT_BOARD.
 - **N4 (Central):** los mismos dos requisitos. Su PR apunta a la rama de N3, sin CI oficial hasta cambiar la base. La integración real tiene que cubrir los 14 flujos de N4 con un usuario de plataforma de prueba.
 
+### NETWORK-N5B — Frontend de N5B (214): avisos de identidad, paginación, motivos por categoría, auditoría con asOf
+- Rama claude/n5b-network-avisos-paginacion (sobre N5A), PR en borrador. NO autorizado: merge ni despliegue. Depende del backend N5B (214) y de N5A.
+- Compatible con backends de N5A y N4 (todo depende de `capabilities`).
+- Numeración real (sustituye la del plan inicial): N5A 212 y 213; N5B 214; **N5C, propuesta 215**.
+
 ### NETWORK-N5 — N5: endurecimiento final de ETNARA Network (plan para aprobación, 14-dic 21:14)
 - **N5A y N5A+ implementados (14-dic, autorización de 21:21).** Backend: 212 (fase 1) y 213 (fase 2). Frontend: rama claude/n5a-network-auditoria. PR en borrador, sin fusionar ni desplegar.
 - La fase 2 (213) tiene que estar aplicada antes de cualquier apertura operativa con usuarios reales.
