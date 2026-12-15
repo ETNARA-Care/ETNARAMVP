@@ -36,7 +36,7 @@ export function NetworkCentralLayout() {
       <section className="rounded-[var(--radius-xl)] bg-[var(--color-navy-950)] px-5 py-5 text-white md:px-8 md:py-6">
         <p className="text-[11px] font-semibold uppercase tracking-[.18em] text-[var(--color-sage-300)]">ETNARA Central</p>
         <h1 className="mt-1.5 font-display text-[length:1.875rem] leading-none md:mt-2 md:text-[length:clamp(2rem,5vw,3.25rem)]">ETNARA Network</h1>
-        <p className="mt-2 max-w-[46rem] text-[length:var(--text-small)] leading-5 text-white/70 md:mt-3 md:text-sm md:leading-6">Supervisión de ofertas de trabajo, reportes y límites. La verificación de identidad y los productos de cada organización están en su ficha, en Organizaciones.</p>
+        <p className="mt-2 hidden max-w-[46rem] text-[length:var(--text-small)] leading-5 text-white/70 sm:block md:mt-3 md:text-sm md:leading-6">Supervisión de ofertas de trabajo, reportes y límites. La verificación de identidad y los productos de cada organización están en su ficha, en Organizaciones.</p>
       </section>
       <nav aria-label="Secciones de ETNARA Network" className="-mx-4 flex gap-1 overflow-x-auto px-4 [scrollbar-width:thin] sm:mx-0 sm:px-0">
         {TABS.map(({ to, end, label, icon: Icon }) => (
@@ -119,7 +119,7 @@ export function NetworkCentralSummaryPage() {
           <ul className="divide-y divide-[var(--color-border)]">
             {[ind.organizations, ind.applications].map((i) => <li key={i.label} className="flex items-center justify-between gap-3 py-2 text-[length:var(--text-small)]"><span>{i.label}</span><strong>{i.text}</strong></li>)}
           </ul>
-          <p className="text-[length:var(--text-caption)] text-[var(--color-text-muted)]">No se muestran organizaciones con Network ni identidades por vencer: exigiría consultar cada organización (ampliaciones A4 y A5). Se consultan en la ficha de cada una.</p>
+          <p className="text-[length:var(--text-caption)] text-[var(--color-text-secondary)]">No se muestran organizaciones con Network ni identidades por vencer: exigiría consultar cada organización (ampliaciones A4 y A5). Se consultan en la ficha de cada una.</p>
         </Card>
       </div>
     </div>
@@ -133,7 +133,7 @@ function OfferRowMeta({ o }: { o: CentralOffer }) {
       <span className="inline-flex items-center gap-1"><MapPin size={14} aria-hidden />{o.municipality}</span>
       <span className="inline-flex items-center gap-1"><CalendarClock size={14} aria-hidden />{formatMoment(o.startsAt)}</span>
       <span className="inline-flex items-center gap-1"><Wallet size={14} aria-hidden />{centralPayLabel(o)}</span>
-      <span className="inline-flex items-center gap-1"><Users size={14} aria-hidden />{o.applications} solicitudes · {o.seats} {o.seats === 1 ? "plaza" : "plazas"}</span>
+      <span className="inline-flex items-center gap-1"><Users size={14} aria-hidden />{o.applications} {o.applications === 1 ? "solicitud" : "solicitudes"} · {o.seats} {o.seats === 1 ? "plaza" : "plazas"}</span>
     </div>
   );
 }
@@ -184,7 +184,7 @@ export function NetworkCentralOffersPage() {
                   <tbody className="divide-y divide-[var(--color-border)]">
                     {data.map((o) => (
                       <tr key={o.id} className={o.pendingReports > 0 ? "bg-[var(--color-danger-100)]/30" : ""}>
-                        <td className="px-3 py-2.5"><Link to={detailHref(o)} className="font-semibold text-[var(--color-navy-800)] underline-offset-2 hover:underline">{o.title}</Link><span className="block text-[var(--color-text-secondary)]">{o.municipality}</span></td>
+                        <td className="px-3 py-2.5"><Link to={detailHref(o)} className="inline-flex min-h-11 items-center font-semibold text-[var(--color-navy-800)] underline-offset-2 hover:underline">{o.title}</Link><span className="block text-[var(--color-text-secondary)]">{o.municipality}</span></td>
                         <td className="px-3 py-2.5">{o.organizationName}</td>
                         <td className="px-3 py-2.5"><Chip tone={OFFER_TONE[o.status] ?? "muted"}>{offerStatusLabel(o.status)}</Chip>{o.pausedReason && <span className="mt-1 block text-[length:var(--text-caption)] text-[var(--color-text-secondary)]">{pausedLabel(o.pausedReason)}</span>}</td>
                         <td className="px-3 py-2.5 whitespace-nowrap">{formatMoment(o.startsAt)}</td>
@@ -256,7 +256,7 @@ export function NetworkCentralOfferPage() {
             {actions.map((a) => <Button key={a.action} data-testid={`action-${a.action}`} variant={a.danger ? "danger" : "secondary"} onClick={() => setActing(a)}>{a.label}</Button>)}
           </div>
         )}
-        <p className="text-[length:var(--text-caption)] text-[var(--color-text-muted)]">Una decisión cada vez, con motivo y confirmación. Si el estado cambió desde que cargaste la página, el servidor la rechaza y se muestra el estado real.</p>
+        <p className="text-[length:var(--text-caption)] text-[var(--color-text-secondary)]">Una decisión cada vez, con motivo y confirmación. Si el estado cambió desde que cargaste la página, el servidor la rechaza y se muestra el estado real.</p>
       </Card>
       {acting && (
         <CentralConfirm title={`${acting.label}: «${offer.title}»`} effect={acting.effect} conditional={acting.conditional} danger={acting.danger}
@@ -339,7 +339,7 @@ export function NetworkCentralReportsPage() {
               <ul className="divide-y divide-[var(--color-border)]">{g.reports.map((r) => <ReportItem key={r.id} r={r} onDecide={status === "PENDING" ? (rr, d) => setDeciding({ r: rr, d }) : undefined} />)}</ul>
             </Card>
           ))}
-          {status !== "PENDING" && <p className="text-[length:var(--text-caption)] text-[var(--color-text-muted)]">El servidor no devuelve cuándo ni quién decidió cada reporte, ni un motivo (ampliaciones A2 y A3).</p>}
+          {status !== "PENDING" && <p className="text-[length:var(--text-caption)] text-[var(--color-text-secondary)]">El servidor no devuelve cuándo ni quién decidió cada reporte, ni un motivo (ampliaciones A2 y A3).</p>}
         </>
       )}
       {deciding && (
@@ -395,7 +395,7 @@ export function NetworkCentralSettingsPage() {
           <Button data-testid="limits-save" disabled={changed.length === 0} onClick={review}>Revisar y guardar</Button>
           {form && <Button variant="ghost" onClick={() => { setForm(null); setProblems([]); }}>Deshacer cambios</Button>}
         </div>
-        <p className="text-[length:var(--text-caption)] text-[var(--color-text-muted)]" data-testid="limits-updated">Último cambio: {formatInstant(data.updatedAt)}. El servidor guarda quién lo hizo, pero no lo muestra ni conserva los valores anteriores (ampliación A8).</p>
+        <p className="text-[length:var(--text-caption)] text-[var(--color-text-secondary)]" data-testid="limits-updated">Último cambio: {formatInstant(data.updatedAt)}. El servidor guarda quién lo hizo, pero no lo muestra ni conserva los valores anteriores (ampliación A8).</p>
       </Card>
       {confirming && (
         <CentralConfirm title="Cambiar límites operativos" confirmLabel="Guardar límites" onConfirm={async () => save()} onClose={() => setConfirming(false)}
@@ -436,7 +436,7 @@ export function NetworkCentralAuditPage() {
         <ul className="space-y-3">
           {GAPS.map((g) => <li key={g.id} className="text-[length:var(--text-small)]"><Chip tone="action">{g.id}</Chip> <strong>{g.title}.</strong> {g.text}</li>)}
         </ul>
-        <p className="text-[length:var(--text-caption)] text-[var(--color-text-muted)]">Son requisitos obligatorios antes de la apertura comercial de Network. Ninguno se simula en esta pantalla.</p>
+        <p className="text-[length:var(--text-caption)] text-[var(--color-text-secondary)]">Son requisitos obligatorios antes de la apertura comercial de Network. Ninguno se simula en esta pantalla.</p>
       </Card>
     </div>
   );

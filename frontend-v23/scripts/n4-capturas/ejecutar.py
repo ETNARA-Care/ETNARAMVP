@@ -1,0 +1,532 @@
+"""
+N4 · pruebas en navegador con datos FICTICIOS (N4_FICTICIO; backend simulado en fake_backend.py, fuera de src/).
+
+  python3 ejecutar.py interaccion   <salida> <url>            flujos reales con clics y aserciones; registra cada petición
+  python3 ejecutar.py capturas      <salida> <url>            pantallas en móvil (390), tablet (820) y escritorio (1280)
+  python3 ejecutar.py regresion     <salida> <url>            portal de Central existente (para comparar con main: ../n3-capturas/comparar.py)
+  python3 ejecutar.py accesibilidad <salida> <url> <axe.js>   5 tamaños: nada tapado, 44 px, sin desplazamiento horizontal, axe-core
+
+La app se construye con VITE_API_URL=https://api.capturas.invalid (dominio reservado que no existe).
+"""
+import json
+import re
+import sys
+from pathlib import Path
+
+from playwright.sync_api import expect, sync_playwright
+
+sys.path.insert(0, str(Path(__file__).parent))
+from fake_backend import ORG_A, ORG_B, ORG_C, ORG_I, ORG_K, TOKEN, Backend, uid  # noqa: E402
+
+MODE, OUT, BASE = sys.argv[1], Path(sys.argv[2]), sys.argv[3]
+OUT.mkdir(parents=True, exist_ok=True)
+CHROME = "/usr/bin/google-chrome"
+MOBILE, TABLET, DESKTOP = (390, 844), (820, 1180), (1280, 800)
+O = {n: uid(100 + n) for n in range(1, 13)}
+R = {n: uid(300 + n) for n in range(1, 8)}
+ALL_LOGS = []
+
+
+def open_page(browser, url, scenario=None, viewport=DESKTOP, scale=1):
+    ctx = browser.new_context(viewport={"width": viewport[0], "height": viewport[1]}, device_scale_factor=scale, service_workers="block",
+                              locale="es-PR", timezone_id="America/Puerto_Rico", is_mobile=viewport[0] < 700, has_touch=viewport[0] < 1000)
+    ctx.add_init_script(f"sessionStorage.setItem('etnara.session.token', '{TOKEN}'); try {{ localStorage.setItem('etnara.lang', 'es'); }} catch (e) {{}}")
+    page = ctx.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("console", lambda m: errors.append(m.text) if m.type == "error" and "capturas.invalid" not in m.text and "Failed to load resource" not in m.text else None)
+    backend = Backend(scenario)
+    ALL_LOGS.append(backend.log)
+    page.route("https://api.capturas.invalid/**", backend.handle)
+    page.goto(BASE + url)
+    page.wait_for_load_state("networkidle")
+    return ctx, page, backend, errors
+
+
+def shot(page, name, full=True):
+    page.wait_for_timeout(350)
+    page.screenshot(path=str(OUT / f"{name}.png"))
+    if full and page.evaluate("document.documentElement.scrollHeight > innerHeight + 4"):
+        page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
+        page.wait_for_timeout(250)
+        page.screenshot(path=str(OUT / f"{name}_final.png"))
+        page.evaluate("window.scrollTo(0, 0)")
+
+
+def posts(be, suffix):
+    return [r for r in be.log if r["method"] in ("POST", "PUT") and r["path"].endswith(suffix)]
+
+
+def status_of(be, n):
+    o = next(x for x in be.offers if x["id"] == O[n])
+    return o["status"], o["pausedReason"], o["_closedReason"]
+
+
+def act(pg, action, reason="Revisión de ETNARA Central por reportes ficticios."):
+    pg.get_by_test_id(f"action-{action}").click()
+    if reason is not None:
+        pg.get_by_test_id("confirm-reason").fill(reason)
+    pg.get_by_test_id("confirm-action").click()
+
+
+def open_org(pg, name):
+    card = pg.locator('[data-ui="org-card"]').filter(has_text=name)
+    card.get_by_role("button", name="Ver resumen").click()
+    expect(pg.get_by_test_id("products-card")).to_be_visible()
+
+
+# ================================================================================================== interacción
+def interaccion():
+    results, requests = [], {}
+
+    def flow(name, fn):
+        with sync_playwright() as p:
+            b = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+            try:
+                steps = fn(b)
+                results.append({"flujo": name, "resultado": "OK", "pasos": steps})
+            except Exception as e:  # noqa: BLE001
+                results.append({"flujo": name, "resultado": "FALLA", "error": str(e)[:700]})
+            b.close()
+
+    def f1(b):
+        """Permisos: una organización no entra; un 403 del servidor se muestra como «Sin permiso»."""
+        ctx, pg, be, errs = open_page(b, "/platform/network", {"notPlatform": True})
+        expect(pg).not_to_have_url(re.compile(r"/platform"))
+        assert not [r for r in be.log if r["path"].startswith("/platform")], be.log
+        ctx.close()
+        ctx, pg, be, errs2 = open_page(b, "/platform/network", {"forbidden403": True})
+        be.s["notPlatform"] = True  # la sesión dice Central, pero el servidor responde 403 PLATFORM_ADMIN_REQUIRED
+        pg.get_by_role("button", name="Actualizar").click()
+        expect(pg.get_by_test_id("load-forbidden")).to_be_visible()
+        shot(pg, "i01_sin_permiso", full=False)
+        ctx.close()
+        assert not errs and not errs2, errs + errs2
+        return ["organización → redirigida fuera de /platform sin pedir nada a /platform", "403 del servidor → «Sin permiso»"]
+
+    def f2(b):
+        """Resumen: indicadores calculados con las listas del servidor; enlaces a reportes y ofertas."""
+        ctx, pg, be, errs = open_page(b, "/platform")
+        pg.get_by_role("link", name="ETNARA Network").first.click()
+        expect(pg).to_have_url(re.compile(r"/platform/network$"))
+        expect(pg.get_by_test_id("switch-notice")).to_contain_text("no es una protección")
+        expect(pg.get_by_test_id("ind-pending-value")).to_have_text("5")
+        expect(pg.get_by_test_id("ind-offers-reported-value")).to_have_text("3")
+        expect(pg.get_by_test_id("ind-counting-value")).to_have_text("3")
+        expect(pg.get_by_test_id("ind-offers-value")).to_have_text("12")
+        expect(pg.get_by_test_id("ind-status-PAUSED-value")).to_have_text("5")
+        expect(pg.get_by_test_id("truncated")).to_have_count(0)
+        shot(pg, "i02_resumen", full=False)
+        pg.get_by_test_id("ind-status-PAUSED").click()
+        expect(pg).to_have_url(re.compile(r"/platform/network/ofertas\?estado=PAUSED$"))
+        expect(pg.locator("[data-testid=offer-table] tbody tr")).to_have_count(5)
+        assert any(r["query"].get("status") == "PAUSED" for r in be.log if r["path"] == "/platform/network/offers")
+        ctx.close()
+        assert not errs, errs
+        return ["menú «ETNARA Network»", "aviso del interruptor", "indicadores 5/3/3/12 y 5 en pausa", "filtro por estado enviado al servidor"]
+
+    def f3(b):
+        """Retener una publicada: motivo obligatorio (10–300), efecto, aviso A1 y estado real del servidor."""
+        ctx, pg, be, errs = open_page(b, f"/platform/network/ofertas/{O[1]}?organizacion={ORG_A}")
+        expect(pg.get_by_test_id("offer-status")).to_have_text("Publicada")
+        pg.get_by_test_id("action-PAUSE").click()
+        expect(pg.get_by_test_id("confirm-effect")).to_contain_text("solo Central")
+        expect(pg.get_by_test_id("reason-note")).to_contain_text("no lo guarda")
+        pg.get_by_test_id("confirm-reason").fill("corto")
+        pg.get_by_test_id("confirm-action").click()
+        expect(pg.get_by_role("dialog")).to_contain_text("mínimo 10")
+        assert not posts(be, "/action")
+        shot(pg, "i03_retener_motivo_corto", full=False)
+        pg.get_by_test_id("confirm-reason").fill("Revisión de ETNARA Central por reportes ficticios.")
+        pg.get_by_test_id("confirm-action").click()
+        expect(pg.get_by_test_id("offer-status")).to_have_text("En pausa")
+        expect(pg.get_by_test_id("offer-paused-reason")).to_have_text("Retenida por ETNARA Central")
+        expect(pg.get_by_text(re.compile("Estado actual según el servidor: En pausa"))).to_be_visible()
+        assert [r["body"] for r in posts(be, "/action")] == [{"action": "PAUSE", "reason": "Revisión de ETNARA Central por reportes ficticios."}]
+        assert status_of(be, 1) == ("PAUSED", "CENTRAL", None)
+        shot(pg, "i04_retenida", full=False)
+        ctx.close()
+        assert not errs, errs
+        return ["motivo corto bloqueado sin petición", "aviso A1 (motivo no guardado)", "POST {action, reason} exacto", "estado leído del servidor"]
+
+    def f4(b):
+        """Liberar: vigente → publicada; ya vencida → vencida (no se reabre)."""
+        ctx, pg, be, errs = open_page(b, f"/platform/network/ofertas/{O[4]}?organizacion={ORG_B}")
+        pg.get_by_test_id("action-RESUME").click()
+        expect(pg.get_by_test_id("confirm-effect")).to_contain_text("Vencida")
+        expect(pg.get_by_test_id("confirm-conditional")).to_contain_text("rechazará")
+        pg.get_by_test_id("confirm-reason").fill("Revisión terminada sin problemas (ficticio).")
+        pg.get_by_test_id("confirm-action").click()
+        expect(pg.get_by_test_id("offer-status")).to_have_text("Publicada")
+        pg.goto(BASE + f"/platform/network/ofertas/{O[5]}?organizacion={ORG_A}")
+        act(pg, "RESUME", "Liberar una oferta ya vencida (ficticio).")
+        expect(pg.get_by_test_id("offer-status")).to_have_text("Vencida")
+        assert status_of(be, 4)[0] == "PUBLISHED" and status_of(be, 5)[0] == "EXPIRED"
+        shot(pg, "i05_liberada_vencida", full=False)
+        ctx.close()
+        assert not errs, errs
+        return ["liberar vigente → Publicada", "liberar vencida → Vencida (el servidor decide)"]
+
+    def f5(b):
+        """Pausa por identidad → retenida por Central; liberar con la organización sin identidad: el servidor lo rechaza."""
+        ctx, pg, be, errs = open_page(b, f"/platform/network/ofertas/{O[6]}?organizacion={ORG_C}")
+        expect(pg.locator("[data-testid^=action-]")).to_have_count(2)
+        act(pg, "PAUSE")
+        expect(pg.get_by_test_id("offer-paused-reason")).to_have_text("Retenida por ETNARA Central")
+        pg.get_by_test_id("action-RESUME").click()
+        pg.get_by_test_id("confirm-reason").fill("Intento de liberar sin identidad (ficticio).")
+        pg.get_by_test_id("confirm-action").click()
+        expect(pg.get_by_role("dialog")).to_contain_text("ya no aplica al estado actual")
+        shot(pg, "i06_liberar_rechazado", full=False)
+        assert status_of(be, 6) == ("PAUSED", "CENTRAL", None)
+        ctx.close()
+        assert not errs, errs
+        return ["identidad → retenida por Central", "liberar rechazado por el servidor (NETWORK_ACTION_INVALID) con texto claro"]
+
+    def f6(b):
+        """Cerrar: cerrada por la organización → cerrada por ETNARA; ya cerrada por ETNARA → rechazo; vencidas con y sin aceptación."""
+        ctx, pg, be, errs = open_page(b, f"/platform/network/ofertas/{O[8]}?organizacion={ORG_A}")
+        pg.get_by_test_id("action-CLOSE").click()
+        expect(pg.get_by_test_id("confirm-conditional")).to_contain_text("la cerró la organización")
+        pg.get_by_test_id("confirm-reason").fill("Bloquear contactos de una oferta ficticia.")
+        pg.get_by_test_id("confirm-action").click()
+        expect(pg.get_by_text(re.compile("Estado actual según el servidor: Cerrada"))).to_be_visible()
+        assert status_of(be, 8) == ("CLOSED", None, "CENTRAL")
+        pg.goto(BASE + f"/platform/network/ofertas/{O[9]}?organizacion={ORG_B}")
+        act(pg, "CLOSE")
+        expect(pg.get_by_role("dialog")).to_contain_text("ya no aplica")
+        pg.goto(BASE + f"/platform/network/ofertas/{O[11]}?organizacion={ORG_B}")
+        act(pg, "PAUSE")
+        expect(pg.get_by_role("dialog")).to_contain_text("ya no aplica")
+        pg.goto(BASE + f"/platform/network/ofertas/{O[10]}?organizacion={ORG_A}")
+        act(pg, "PAUSE")
+        expect(pg.get_by_test_id("offer-status")).to_have_text("En pausa")
+        assert status_of(be, 10) == ("PAUSED", "CENTRAL", None) and status_of(be, 11)[0] == "EXPIRED" and status_of(be, 9)[2] == "CENTRAL"
+        ctx.close()
+        assert not errs, errs
+        return ["cerrar una cerrada por la organización", "rechazo si ya la cerró ETNARA", "vencida sin aceptación: rechazo", "vencida con aceptación: retenida"]
+
+    def f7(b):
+        """Reportes: nota con datos ocultos, sin quien reporta; descartar libera; mantener cierra la oferta y sus pendientes."""
+        ctx, pg, be, errs = open_page(b, "/platform/network/reportes", viewport=MOBILE, scale=2)
+        expect(pg.get_by_test_id("report-group")).to_have_count(3)
+        body = pg.locator("main").inner_text()
+        for leak in ["carmen.ficticia@example.invalid", "787-555-0101", "Luz Ficticia", "7712345", "10:00", "15:12"]:
+            assert leak not in body, leak
+        assert "[dato oculto]" in body
+        expect(pg.get_by_test_id("note-warning")).to_contain_text("No lo copies")
+        shot(pg, "i07_reportes_pendientes", full=True)
+        grp = pg.get_by_test_id("report-group").filter(has_text="Acompañante en Caguas")
+        grp.get_by_test_id("report-item").first.get_by_test_id("dismiss").click()
+        expect(pg.get_by_test_id("confirm-effect")).to_contain_text("umbral (2)")
+        shot(pg, "i08_descartar_confirmar", full=False)
+        pg.get_by_test_id("confirm-action").click()
+        expect(pg.get_by_text("Reporte descartado.")).to_be_visible()
+        assert status_of(be, 3)[0] == "PUBLISHED", status_of(be, 3)
+        grp = pg.get_by_test_id("report-group").filter(has_text="Acompañante de tarde")
+        grp.get_by_test_id("uphold").click()
+        expect(pg.get_by_test_id("confirm-effect")).to_contain_text("Es el único reporte pendiente")
+        pg.get_by_test_id("confirm-action").click()
+        expect(pg.get_by_test_id("report-group").filter(has_text="Acompañante de tarde")).to_have_count(0)
+        assert status_of(be, 2) == ("CLOSED", None, "CENTRAL")
+        assert [r["body"] for r in posts(be, "/review")] == [{"decision": "DISMISSED"}, {"decision": "UPHELD"}]
+        pg.get_by_test_id("tab-UPHELD").click()
+        expect(pg.get_by_test_id("report-item")).to_have_count(2)
+        expect(pg.get_by_test_id("uphold")).to_have_count(0)
+        ctx.close()
+        assert not errs, errs
+        return ["nota sin correo, teléfono, nombre ni licencia; solo el día", "descartar → la oferta vuelve a publicarse (servidor)", "mantener → oferta cerrada por ETNARA", "cuerpo {decision} sin motivo"]
+
+    def f8(b):
+        """Descartar el último reporte de una retenida ya vencida → vence; reporte ya revisado → texto claro."""
+        ctx, pg, be, errs = open_page(b, f"/platform/network/reportes?oferta={O[12]}")
+        expect(pg.get_by_test_id("offer-filter")).to_be_visible()
+        expect(pg.get_by_test_id("report-group")).to_have_count(1)
+        be.reports[4]["status"] = "UPHELD"  # otra persona de Central lo revisó mientras tanto
+        pg.get_by_test_id("dismiss").click()
+        pg.get_by_test_id("confirm-action").click()
+        expect(pg.get_by_role("dialog")).to_contain_text("ya fue revisado")
+        pg.get_by_role("button", name="Cancelar").click()
+        expect(pg.get_by_test_id("reports-empty")).to_be_visible()
+        be.reports[4]["status"] = "PENDING"
+        pg.get_by_role("button", name="Actualizar").click()
+        pg.get_by_test_id("dismiss").click()
+        pg.get_by_test_id("confirm-action").click()
+        expect(pg.get_by_test_id("reports-empty")).to_be_visible()
+        assert status_of(be, 12)[0] == "EXPIRED"
+        ctx.close()
+        assert not errs, errs
+        return ["filtro por oferta", "reporte ya revisado: texto y lista actualizada", "descartar en retenida vencida → Vencida"]
+
+    def f9(b):
+        """Aviso NETWORK_REPORT_PENDING: texto propio y abre los reportes de esa oferta."""
+        ctx, pg, be, errs = open_page(b, "/platform", viewport=MOBILE, scale=2)
+        pg.get_by_role("button", name=re.compile("otificaci", re.I)).first.click()
+        expect(pg.get_by_text("Nuevo reporte de una oferta de trabajo en ETNARA Network")).to_be_visible()
+        shot(pg, "i09_aviso_central", full=False)
+        pg.get_by_text("Nuevo reporte de una oferta de trabajo en ETNARA Network").click()
+        expect(pg).to_have_url(re.compile(rf"/platform/network/reportes\?oferta={O[3]}$"))
+        expect(pg.get_by_test_id("report-group")).to_have_count(1)
+        expect(pg.get_by_test_id("report-group")).to_contain_text("Acompañante en Caguas")
+        ctx.close()
+        assert not errs, errs
+        return ["texto propio del aviso", "abre los reportes pendientes de esa oferta"]
+
+    def f10(b):
+        """Límites: rangos, confirmación con efecto, PUT exacto."""
+        ctx, pg, be, errs = open_page(b, "/platform/network/limites")
+        pg.get_by_test_id("limit-reportPauseThreshold").fill("25")
+        pg.get_by_test_id("limits-save").click()
+        expect(pg.get_by_role("alert")).to_contain_text("entre 1 y 20")
+        assert not [r for r in be.log if r["method"] == "PUT"]
+        pg.get_by_test_id("limit-reportPauseThreshold").fill("3")
+        pg.get_by_test_id("limits-save").click()
+        expect(pg.get_by_test_id("confirm-effect")).to_contain_text("2 → 3")
+        expect(pg.get_by_test_id("confirm-effect")).to_contain_text("no retiene ofertas por sí solo")
+        shot(pg, "i10_limites_confirmar", full=False)
+        pg.get_by_test_id("confirm-action").click()
+        expect(pg.get_by_text("Límites actualizados.")).to_be_visible()
+        assert [r["body"] for r in be.log if r["method"] == "PUT"] == [{"maxActiveOffersPerOrg": 30, "maxActiveApplicationsPerCaregiver": 20, "reportPauseThreshold": 3}]
+        expect(pg.get_by_test_id("limits-updated")).to_contain_text("A8")
+        ctx.close()
+        assert not errs, errs
+        return ["fuera de rango bloqueado sin petición", "confirmación con antes → después y efecto", "PUT exacto"]
+
+    def f11(b):
+        """Identidad: verificar (validación, metadatos, POST exacto) y revocar (motivo; ofertas pausadas según el servidor)."""
+        ctx, pg, be, errs = open_page(b, "/platform/organizations")
+        open_org(pg, "Agencia Ficticia Solo Care")
+        expect(pg.get_by_test_id("identity-none")).to_contain_text("Nunca se ha verificado")
+        pg.get_by_test_id("identity-start").click()
+        pg.get_by_test_id("ev-issuer-0").fill("Departamento de Hacienda")
+        pg.get_by_test_id("ev-last4-0").fill("RC-0012345678")
+        expect(pg.get_by_test_id("ev-last4-0")).to_have_value("5678")
+        pg.get_by_test_id("ev-issuer-1").fill("DTOP")
+        pg.get_by_test_id("identity-review").click()
+        expect(pg.get_by_test_id("identity-problems")).to_contain_text("tiene que vencer")
+        assert not posts(be, "/network-identity")
+        shot(pg, "i11_identidad_errores", full=False)
+        pg.get_by_test_id("identity-expires").fill("2028-12-31")
+        pg.get_by_test_id("identity-review").click()
+        expect(pg.get_by_test_id("confirm-effect")).to_contain_text("termina en 5678")
+        pg.get_by_test_id("confirm-action").click()
+        expect(pg.get_by_test_id("identity-state")).to_have_text("Vigente")
+        assert [r["body"] for r in posts(be, "/network-identity")] == [{"evidence": [
+            {"type": "MERCHANT_REGISTRY", "issuer": "Departamento de Hacienda", "refLast4": "5678", "expiresOn": None},
+            {"type": "REPRESENTATIVE_ID", "issuer": "DTOP", "refLast4": None, "expiresOn": None}], "expiresOn": "2028-12-31"}]
+        pg.keyboard.press("Escape")
+        pg.wait_for_timeout(300)
+        open_org(pg, "Agencia Ficticia Cuidar Bien")
+        pg.get_by_test_id("identity-revoke").click()
+        pg.get_by_test_id("confirm-reason").fill("corto")
+        pg.get_by_test_id("confirm-action").click()
+        assert not posts(be, "/revoke")
+        pg.get_by_test_id("confirm-reason").fill("Registro de Comerciante vencido (dato ficticio).")
+        shot(pg, "i12_revocar_confirmar", full=False)
+        pg.get_by_test_id("confirm-action").click()
+        expect(pg.get_by_text(re.compile("Se pausaron 2 ofertas publicadas"))).to_be_visible()
+        expect(pg.get_by_test_id("identity-state")).to_have_text("Sin verificación vigente")
+        assert status_of(be, 1) == ("PAUSED", "IDENTITY", None) and status_of(be, 2) == ("PAUSED", "IDENTITY", None)
+        ctx.close()
+        assert not errs, errs
+        return ["solo últimos 4 caracteres", "sin vencimiento bloqueado sin petición", "POST exacto (metadatos)", "revocar con motivo; «Se pausaron 2» lo dice el servidor"]
+
+    def f12(b):
+        """Productos solo lectura; independiente sin Network; ningún PUT a productos en ninguna prueba."""
+        ctx, pg, be, errs = open_page(b, "/platform/organizations")
+        open_org(pg, "Hogar Ficticio Solo Network")
+        expect(pg.get_by_test_id("product-care")).to_have_text("No activo")
+        expect(pg.get_by_test_id("product-network")).to_have_text("Activo")
+        expect(pg.get_by_test_id("products-readonly")).to_contain_text("Solo lectura")
+        assert pg.get_by_test_id("products-card").get_by_role("button").count() == 0
+        assert pg.get_by_test_id("products-card").get_by_role("checkbox").count() == 0
+        shot(pg, "i13_ficha_productos_identidad", full=False)
+        pg.keyboard.press("Escape")
+        pg.wait_for_timeout(300)
+        open_org(pg, "Cuidadora Independiente Ficticia")
+        expect(pg.get_by_test_id("product-network")).to_have_text("No disponible para esta modalidad")
+        expect(pg.get_by_test_id("identity-not-available")).to_be_visible()
+        assert not [r for r in be.log if "/network-identity" in r["path"] and ORG_I in r["path"]]
+        ctx.close()
+        assert not errs, errs
+        return ["Care/Network leídos del servidor", "sin botones ni interruptores", "independiente: Network no disponible y sin consulta de identidad"]
+
+    def f13(b):
+        """Listas truncadas: aviso y «200 o más» (sin extrapolar)."""
+        ctx, pg, be, errs = open_page(b, "/platform/network", {"truncated": True})
+        expect(pg.get_by_test_id("truncated")).to_have_count(1)
+        expect(pg.get_by_test_id("ind-offers-value")).to_have_text("200 o más")
+        expect(pg.get_by_text("Parcial: lista truncada").first).to_be_visible()
+        shot(pg, "i14_truncada", full=False)
+        pg.goto(BASE + "/platform/network/ofertas")
+        expect(pg.get_by_test_id("truncated")).to_be_visible()
+        ctx.close()
+        assert not errs, errs
+        return ["aviso de lista truncada", "«200 o más»", "ofertas: aviso A6"]
+
+    def f14(b):
+        """Estados C8: N1 no desplegado (404) y sin conexión; productos siguen leyéndose."""
+        ctx, pg, be, errs = open_page(b, "/platform/network", {"n1Missing": True})
+        expect(pg.get_by_test_id("load-unavailable")).to_contain_text("no está disponible en este servidor")
+        pg.goto(BASE + "/platform/organizations")
+        open_org(pg, "Agencia Ficticia Cuidar Bien")
+        expect(pg.get_by_test_id("identity-card").get_by_test_id("load-unavailable")).to_be_visible()
+        expect(pg.get_by_test_id("product-network")).to_have_text("Activo")
+        ctx.close()
+        ctx, pg, be, errs2 = open_page(b, "/platform/network/reportes", {"offline": True})
+        expect(pg.get_by_test_id("load-offline")).to_be_visible()
+        ctx.close()
+        assert not errs, errs
+        return ["404 → «no está disponible en este servidor» (no «apagado»)", "identidad 404 en la ficha; productos sí", "sin conexión"]
+
+    for name, fn in [("F1 permisos", f1), ("F2 resumen e indicadores", f2), ("F3 retener con motivo", f3), ("F4 liberar vigente y vencida", f4),
+                     ("F5 rechazo del servidor", f5), ("F6 cerrar y vencidas", f6), ("F7 reportes y moderación", f7), ("F8 descartar y ya revisado", f8),
+                     ("F9 aviso a Central", f9), ("F10 límites", f10), ("F11 identidad", f11), ("F12 productos solo lectura", f12),
+                     ("F13 listas truncadas", f13), ("F14 estados C8", f14)]:
+        flow(name, fn)
+    # Comprobaciones sobre TODAS las peticiones de todas las pruebas.
+    flat = [r for log in ALL_LOGS for r in log]
+    product_writes = [r for r in flat if r["path"].endswith("/products") and r["method"] != "GET"]
+    reporter = [r for r in flat if re.search(r"reporter", json.dumps(r), re.I)]
+    results.append({"flujo": "Global: ninguna escritura de productos ni datos de quien reporta en las peticiones",
+                     "resultado": "OK" if not product_writes and not reporter else "FALLA", "pasos": [f"peticiones revisadas: {len(flat)}"]})
+    (OUT / "interaccion.json").write_text(json.dumps(results, ensure_ascii=False, indent=1))
+    for r in results:
+        print(r["resultado"], "·", r["flujo"], "" if r["resultado"] == "OK" else r.get("error", ""))
+    return all(r["resultado"] == "OK" for r in results)
+
+
+# ================================================================================================== capturas
+def before_confirm(action):
+    return lambda pg: pg.get_by_test_id(f"action-{action}").click()
+
+
+SCREENS = [
+    ("C01_resumen", "/platform/network", None, None),
+    ("C01b_resumen_truncado", "/platform/network", {"truncated": True}, None),
+    ("C02_ofertas", "/platform/network/ofertas", None, None),
+    ("C02b_ofertas_vacia", f"/platform/network/ofertas?organizacion={ORG_K}", None, None),
+    ("C02c_oferta_publicada", f"/platform/network/ofertas/{O[1]}?organizacion={ORG_A}", None, None),
+    ("C02d_retener_confirmar", f"/platform/network/ofertas/{O[1]}?organizacion={ORG_A}", None, before_confirm("PAUSE")),
+    ("C02e_retenida_reportes", f"/platform/network/ofertas/{O[3]}?organizacion={ORG_A}", None, None),
+    ("C02f_liberar_confirmar", f"/platform/network/ofertas/{O[4]}?organizacion={ORG_B}", None, before_confirm("RESUME")),
+    ("C02g_cerrada_org_confirmar", f"/platform/network/ofertas/{O[8]}?organizacion={ORG_A}", None, before_confirm("CLOSE")),
+    ("C02h_vencida_con_aceptacion", f"/platform/network/ofertas/{O[10]}?organizacion={ORG_A}", None, None),
+    ("C02i_no_encontrada", f"/platform/network/ofertas/{uid(999)}", None, None),
+    ("C03_reportes", "/platform/network/reportes", None, None),
+    ("C03b_mantener_confirmar", "/platform/network/reportes", None, lambda pg: pg.get_by_test_id("report-group").filter(has_text="Acompañante en Caguas").get_by_test_id("uphold").first.click()),
+    ("C03c_reportes_mantenidos", "/platform/network/reportes?estado=UPHELD", None, None),
+    ("C03d_reportes_de_una_oferta", f"/platform/network/reportes?oferta={O[3]}", None, None),
+    ("C04_ficha_identidad", "/platform/organizations", None, lambda pg: open_org(pg, "Agencia Ficticia Cuidar Bien")),
+    ("C04b_ficha_sin_identidad", "/platform/organizations", None, lambda pg: (open_org(pg, "Agencia Ficticia Sin Identidad"), pg.get_by_test_id("identity-start").click())),
+    ("C04c_ficha_independiente", "/platform/organizations", None, lambda pg: open_org(pg, "Cuidadora Independiente Ficticia")),
+    ("C06_limites", "/platform/network/limites", None, None),
+    ("C07_auditoria", "/platform/network/auditoria", None, None),
+    ("C08a_n1_no_disponible", "/platform/network", {"n1Missing": True}, None),
+    ("C08b_sin_conexion", "/platform/network/ofertas", {"offline": True}, None),
+    ("C09_aviso", "/platform", None, lambda pg: (pg.get_by_role("button", name=re.compile("otificaci", re.I)).first.click(), pg.wait_for_timeout(1200))),
+]
+KEY_SCREENS = ("C01_resumen", "C02_ofertas", "C02c_oferta_publicada", "C02d_retener_confirmar", "C03_reportes", "C04_ficha_identidad", "C06_limites", "C07_auditoria")
+
+
+def capturas():
+    errors = {}
+    with sync_playwright() as p:
+        b = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+        for vp_name, vp in (("movil", MOBILE), ("tablet", TABLET), ("escritorio", DESKTOP)):
+            for name, url, scen, before in SCREENS:
+                if vp_name != "movil" and name not in KEY_SCREENS:
+                    continue
+                ctx, pg, be, errs = open_page(b, url, scen, viewport=vp, scale=2 if vp_name == "movil" else 1)
+                try:
+                    if before:
+                        before(pg)
+                        pg.wait_for_timeout(500)
+                    shot(pg, f"{vp_name}_{name}", full=vp_name == "movil" and before is None)
+                except Exception as e:  # noqa: BLE001
+                    errs.append(f"CAPTURA: {e}")
+                errors[f"{vp_name}_{name}"] = errs
+                ctx.close()
+        b.close()
+    (OUT / "errores_consola.json").write_text(json.dumps(errors, ensure_ascii=False, indent=1))
+    bad = {k: v for k, v in errors.items() if v}
+    print("capturas:", len(errors), "con errores:", len(bad), json.dumps(bad, ensure_ascii=False)[:1500])
+    return not bad
+
+
+# ================================================================================================== regresión (Central existente)
+REGRESSION = [
+    ("R01_central_inicio", "/platform", None, None),
+    ("R02_central_organizaciones", "/platform/organizations", None, None),
+    ("R03_central_torre", "/platform/tower", None, None),
+    ("R04_central_contratos", "/platform/contracts", None, None),
+    ("R05_central_ficha", "/platform/organizations", None, lambda pg: pg.locator('[data-ui="org-card"]').filter(has_text="Agencia Ficticia Cuidar Bien").get_by_role("button", name="Ver resumen").click()),
+]
+
+
+def regresion():
+    with sync_playwright() as p:
+        b = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+        for vp_name, vp in (("movil", MOBILE), ("escritorio", DESKTOP)):
+            for name, url, scen, before in REGRESSION:
+                ctx, pg, be, errs = open_page(b, url, {**(scen or {}), "notifs": {"items": [], "nextCursor": None}}, viewport=vp, scale=1)
+                if before:
+                    before(pg)
+                    pg.wait_for_timeout(800)
+                pg.wait_for_timeout(500)
+                pg.screenshot(path=str(OUT / f"{vp_name}_{name}.png"))
+                ctx.close()
+        b.close()
+    return True
+
+
+# ================================================================================================== accesibilidad
+CHECK_JS = (Path(__file__).parent.parent / "n2-capturas" / "accesibilidad.py").read_text().split('CHECK_JS = r"""')[1].split('"""')[0]
+CHECK_JS = CHECK_JS.replace("""document.querySelectorAll('dialog[open], [role="dialog"]')""", """document.querySelectorAll('dialog[open], [role="dialog"], [role="menu"]')""")
+CHECK_JS = CHECK_JS.replace("""const nav = [...document.querySelectorAll("nav")].find((n) =>""", """const nav = [...document.querySelectorAll("nav")].filter((n) => n.getBoundingClientRect().height > 0).find((n) =>""")
+assert "role=\"menu\"" in CHECK_JS and "filter((n) => n.getBoundingClientRect().height > 0)" in CHECK_JS
+
+
+def accesibilidad(axe_path):
+    sizes = [(320, 568), (375, 667), (390, 844), (768, 1024), (1280, 800)]
+    report = {"pantallas": {}, "axe_390": {}}
+    problems = []
+    with sync_playwright() as p:
+        b = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+        for name, url, scen, before in SCREENS:
+            for w, h in sizes:
+                ctx, pg, be, errs = open_page(b, url, scen, viewport=(w, h), scale=1)
+                if before:
+                    try:
+                        before(pg); pg.wait_for_timeout(500)
+                    except Exception as e:  # noqa: BLE001
+                        errs.append(str(e))
+                r = pg.evaluate(CHECK_JS)
+                r["consola"] = errs
+                report["pantallas"].setdefault(name, {})[f"{w}x{h}"] = r
+                if r["overflowX"] or r["covered"] or r["small"] or errs or (r["lastBelowNav"] is not None and r["lastBelowNav"] > 0):
+                    problems.append((name, f"{w}x{h}", r["overflowX"], r["covered"], r["small"], r["lastBelowNav"], errs))
+                if (w, h) == (390, 844):
+                    pg.add_script_tag(path=axe_path)
+                    report["axe_390"][name] = pg.evaluate("""async () => { const r = await axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a','wcag2aa','wcag21a','wcag21aa'] } });
+                      return r.violations.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.map((n) => n.target.join(' ')) })); }""")
+                ctx.close()
+        b.close()
+    (OUT / "accesibilidad.json").write_text(json.dumps(report, ensure_ascii=False, indent=1))
+    print("pantallas x tamaños con algún problema:", len(problems))
+    for pr in problems:
+        print(" ", pr)
+    agg = {}
+    for n, vs in report["axe_390"].items():
+        for v in vs:
+            for node in v["nodes"]:
+                agg.setdefault(f"{v['id']} ({v['impact']})", set()).add(f"{n}: {node[-90:]}")
+    print("axe:", json.dumps({k: sorted(v) for k, v in agg.items()}, ensure_ascii=False, indent=1) if agg else "sin infracciones")
+    return True
+
+
+ok = {"interaccion": interaccion, "capturas": capturas, "regresion": regresion}.get(MODE)
+if MODE == "accesibilidad":
+    accesibilidad(sys.argv[4])
+elif ok:
+    sys.exit(0 if ok() else 1)

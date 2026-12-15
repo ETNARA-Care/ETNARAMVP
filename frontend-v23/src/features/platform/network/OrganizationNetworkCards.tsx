@@ -17,6 +17,8 @@ import {
 import { CentralConfirm, Chip, InlineError, LoadError, Loading, Notice } from "./centralUi";
 import { useCentralLoad } from "./useCentralLoad";
 
+/** Solo letras y números, y solo los ÚLTIMOS 4 (si se pega el número completo, el resto nunca se guarda ni se envía). */
+const lastFour = (v: string) => v.replace(/[^A-Za-z0-9]/g, "").slice(-4);
 const card = "space-y-3 rounded-[1.25rem] border border-[var(--color-border)] bg-white p-4";
 
 // ------------------------------------------------------------------------------------------------ C5 · Productos (lectura)
@@ -119,7 +121,7 @@ export function OrganizationNetworkIdentityCard({ organizationId, organizationNa
               <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">{!latest ? "Nunca se ha verificado." : latest.revokedAt ? `La última se revocó el ${formatInstant(latest.revokedAt)}.` : `La última venció el ${formatDay(latest.expiresOn)}.`} Sin identidad vigente, la organización no puede publicar ofertas.</p>
             </div>
           )}
-          <p className="text-[length:var(--text-caption)] text-[var(--color-text-muted)]">Identidad verificada no es una garantía sobre el empleo, la paga ni el trato. ETNARA no guarda copias de los documentos: solo el tipo, quién lo emite, los últimos 4 caracteres y el vencimiento.</p>
+          <p className="text-[length:var(--text-caption)] text-[var(--color-text-secondary)]">Identidad verificada no es una garantía sobre el empleo, la paga ni el trato. ETNARA no guarda copias de los documentos: solo el tipo, quién lo emite, los últimos 4 caracteres y el vencimiento.</p>
           {!form && (
             <div className="flex flex-col gap-2 sm:flex-row">
               <Button data-testid="identity-start" icon={<Plus size={16} />} onClick={() => { setForm(initialEvidence()); setProblems([]); }}>{current ? "Renovar verificación" : "Verificar identidad"}</Button>
@@ -138,7 +140,7 @@ export function OrganizationNetworkIdentityCard({ organizationId, organizationNa
                   </Select>
                   <Input data-testid={`ev-issuer-${i}`} label="Emitida por" value={r.issuer} maxLength={120} onChange={(e) => update(i, { issuer: e.target.value })} hint="Por ejemplo: Departamento de Hacienda." />
                   <div className="grid gap-2 sm:grid-cols-2">
-                    <Input data-testid={`ev-last4-${i}`} label="Últimos 4 caracteres (opcional)" value={r.refLast4} maxLength={4} autoComplete="off" onChange={(e) => update(i, { refLast4: e.target.value.replace(/[^A-Za-z0-9]/g, "").slice(0, 4) })} />
+                    <Input data-testid={`ev-last4-${i}`} label="Últimos 4 caracteres (opcional)" value={r.refLast4} autoComplete="off" hint="Si pegas el número completo, solo se conservan los últimos 4." onChange={(e) => update(i, { refLast4: lastFour(e.target.value) })} />
                     <Input data-testid={`ev-expires-${i}`} type="date" label="Vence (opcional)" value={r.expiresOn} onChange={(e) => update(i, { expiresOn: e.target.value })} />
                   </div>
                   {form.length > 1 && <Button variant="ghost" icon={<Trash2 size={16} />} onClick={() => setForm(form.filter((_, n) => n !== i))}>Quitar evidencia</Button>}
