@@ -1,5 +1,18 @@
 # ETNARA Frontend Agent State
 
+## 2026-12-14 (21:14) — N4 · cierre funcional provisional aprobado; commit final de código ef4b2a6
+
+- Rafa aprobó provisionalmente el cierre funcional de N4 (ETNARAMVP PR #349), sujeto a documentar el commit final y verificar de forma independiente las tres últimas correcciones menores.
+- **Commit final de código de N4: `ef4b2a6`.** Después solo hay cambios de documentación.
+- Verificación independiente, solo de ef4b2a6 y sin revisión general: **APROBADO**.
+  - Corrige tres puntos:
+    1. Fusión de límites también al guardar.
+    2. La redacción corta tras la puntuación y ya no trata «y» como partícula.
+    3. Partículas encadenadas.
+  - Sin regresiones; 699/699.
+- CI equivalente en clon limpio en ef4b2a6: npm ci, tsc, lint, 699/699, build y diff-check en verde. Sin datos ficticios en src/ ni dist/.
+- N4 sigue en borrador, sin fusionar ni desplegar. Autorizado a continuación: solo preparar el plan de N5 (sin código).
+
 ## 2026-12-14 (20:16 →) — N4 · ETNARA Network en ETNARA Central (rama claude/n4-network-central, apilada sobre N3 b1c8c1a)
 
 - Plan aprobado por Rafa (20:16), con sus condiciones:
