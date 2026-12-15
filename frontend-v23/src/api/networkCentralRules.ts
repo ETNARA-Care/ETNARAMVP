@@ -152,8 +152,10 @@ export function reasonChoiceProblem(c: ReasonChoice, decision: ReasonDecision): 
   if (!c.code) out.code = "Elige una categoría.";
   else if (!REASON_CODES_FOR[decision].includes(c.code)) out.code = "Esta categoría no aplica a esta decisión.";
   const n = c.note.trim();
-  if (n.length > REASON_NOTE_MAX) out.note = `La nota no puede pasar de ${REASON_NOTE_MAX} caracteres.`;
-  else if (c.code === "OTRO" && n.length < 10) out.note = `Con «Otro motivo», explica en una nota de al menos 10 caracteres (llevas ${n.length}).`;
+  // Caracteres como los cuenta el servidor (char_length: puntos de código, no unidades UTF-16).
+  const len = [...n].length;
+  if (len > REASON_NOTE_MAX) out.note = `La nota no puede pasar de ${REASON_NOTE_MAX} caracteres.`;
+  else if (c.code === "OTRO" && len < 10) out.note = `Con «Otro motivo», explica en una nota de al menos 10 caracteres (llevas ${len}).`;
   else if (n) { const p = reasonContactProblem(n); if (p) out.note = p.replace("del motivo", "de la nota"); }
   return out;
 }
@@ -405,6 +407,7 @@ export const CENTRAL_MESSAGES: Record<string, string> = {
   NETWORK_REASON_NOT_ALLOWED: "El motivo no puede llevar teléfonos, correos, enlaces, usuarios, direcciones, datos de salud ni nombres de personas. Escríbelo sin datos de contacto ni personales.",
   SETTINGS_VERSION_REQUIRED: "Vuelve a cargar los límites antes de guardar (el servidor exige la versión que leíste).",
   NETWORK_AUDIT_REQUIRED: "El servidor no permite decisiones sin su registro con motivo. No se cambió nada.",
+  NETWORK_AUDIT_CURSOR_EXPIRED: "Pasó más de media hora desde que abriste la auditoría: la volvimos a cargar desde el principio para que no falte nada.",
   NETWORK_REASON_CODE_INVALID: "Esa categoría de motivo no aplica a esta decisión. Elige otra; no se cambió nada.",
   NETWORK_SETTINGS_CHANGED: "Otra persona de Central cambió los límites mientras confirmabas. No se guardó nada: revisa los valores actuales.",
   NETWORK_IDENTITY_EVIDENCE_INVALID: "Revisa las evidencias: el Registro de Comerciante y la identificación del representante son obligatorios, con emisor y, como mucho, los últimos 4 caracteres.",

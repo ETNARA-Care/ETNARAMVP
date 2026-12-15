@@ -170,6 +170,11 @@ class Backend:
                 self.base_audit.append({"occurredAt": f"2026-09-{1 + i % 28:02d}T{10 + i % 10:02d}:00:00.000000Z", "src": 3, "key": f"{1000 + i:020d}", "source": "EVENT",
                                         "kind": "OFFER_PUBLISHED", "action": None, "result": None, "dayOnly": False, "organizationId": ORG_B, "organizationName": NAME[ORG_B],
                                         "offerId": uid(104), "offerTitle": "Relevo de fin de semana en Guaynabo", "actorEmail": "admin.hogar@example.invalid"})
+        if self.s.get("manyReports"):
+            # N5B: 120 reportes pendientes intercalados en 4 ofertas (la página 2 trae reportes de ofertas ya cargadas).
+            for i in range(120):
+                self.reports.append({"id": uid(5000 + i), "offerId": uid(100 + (1, 2, 3, 4)[i % 4]), "reason": "OTHER", "status": "PENDING", "countsForPause": True,
+                                     "_reporter": f"m{i}", "createdAt": f"2026-12-{1 + i % 13:02d}T{10 + i % 9:02d}:{i % 60:02d}:00Z", "note": None})
         if self.s.get("oldOffer"):
             # A10: una oferta antigua fuera de las 200 más recientes (con un reporte nuevo).
             self.offers.append(offer(13, ORG_A, "PUBLISHED", title="Oferta antigua para moderar", publishedAt="2026-06-01T12:00:00Z"))
@@ -549,6 +554,9 @@ class Backend:
                 self.base_audit.append({"occurredAt": "2026-12-14T22:59:59.000001Z", "src": 3, "key": "00000000000000000999", "source": "EVENT", "kind": "OFFER_EXPIRED",
                                         "action": None, "result": None, "dayOnly": False, "organizationId": ORG_A, "organizationName": NAME[ORG_A],
                                         "offerId": uid(102), "offerTitle": "Acompañante de tarde en Juana Díaz", "actorEmail": None})
+            if self.n5b and self.s.get("auditExpired") and qs.get("cursor") and not self.s.get("_expiredDone"):
+                self.s["_expiredDone"] = True
+                return err("NETWORK_AUDIT_CURSOR_EXPIRED", 409)
             if set(qs) - {"organizationId", "offerId", "sources", "from", "to", "cursor", "limit"}:
                 return err("INVALID_PAYLOAD", 400)
             limit = int(qs.get("limit", "50"))

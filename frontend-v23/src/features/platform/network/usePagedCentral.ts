@@ -18,17 +18,17 @@ export function usePagedCentral<T>(loadPage: (cursor: string | null, token: stri
   const extra = base && more && more.base === base ? more : null;
   const items = base ? [...base.items, ...(extra?.items ?? [])] : null;
   const cursor = base ? (extra ? extra.cursor : base.nextCursor) : null;
-  async function loadMore(): Promise<number | null> {
+  /** Devuelve el primer elemento nuevo (para llevar el foco a él por su id), o null si no llegó ninguno. */
+  async function loadMore(): Promise<T | null> {
     const token = getToken();
     if (!token) { setMoreError(centralErrorMessage(NO_SESSION)); return null; }
     if (!cursor || !base) return null;
     setLoadingMore(true); setMoreError(null);
-    const before = items?.length ?? 0;
     try {
       const r = await loadPage(cursor, token);
       setMore({ base, items: [...(extra?.items ?? []), ...r.items], cursor: r.nextCursor });
       setAnnounce(`Se cargaron ${r.items.length} más${r.nextCursor ? "" : "; no hay más"}.`);
-      return before;
+      return r.items[0] ?? null;
     } catch (e) { setMoreError(centralErrorMessage(e)); return null; } finally { setLoadingMore(false); }
   }
   return { items, error: first.error, reload: first.reload, cursor, loadMore, loadingMore, moreError, announce };

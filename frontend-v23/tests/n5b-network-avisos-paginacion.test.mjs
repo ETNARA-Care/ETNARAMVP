@@ -78,8 +78,19 @@ test("auditoría: aviso de filas tardías cuando el conteo del servidor no coinc
   assert.match(pages, /typeof base\.countThroughLast === "number" && base\.countThroughLast !== base\.items\.length/);
   assert.match(pages, /const nowLate = late \|\| \(typeof r\.countThroughLast === "number" && r\.countThroughLast !== total\)/);
   assert.match(pages, /data-testid="audit-late-bottom"|testId="audit-late-bottom"/);
-  assert.match(pages, /data-testid="audit-late-reload"[^>]*onClick=\{\(\) => \{ setMore\(null\); void first\.reload\(\); \}\}/);
+  assert.match(pages, /data-testid="audit-late-reload"[^>]*onClick=\{\(\) => void restart\(\)\}/);
+  // R2: recargar lleva el foco a la primera fila y lo anuncia; un cursor caducado vuelve al principio con su explicación.
+  assert.match(pages, /setAnnounce\(message\);\n\s+requestAnimationFrame\(\(\) => \(listRef\.current\?\.children\[0\]/);
+  assert.match(pages, /code === "NETWORK_AUDIT_CURSOR_EXPIRED"\) \{ void restart\(CENTRAL_MESSAGES\.NETWORK_AUDIT_CURSOR_EXPIRED\)/);
   assert.match(r.AUDIT_LATE_ROWS, /Recarga desde el principio/);
+});
+
+test("R2: foco por id en el primer elemento nuevo; reportes enfocables; nota contada como el servidor", () => {
+  assert.match(pages, /focusNew\(listRef\.current, r \? `\[data-report-id="\$\{r\.id\}"\]` : null\)/);
+  assert.match(pages, /tabIndex=\{-1\} data-testid="report-item" data-report-id=\{r\.id\}/);
+  assert.match(paged, /return r\.items\[0\] \?\? null;/);
+  assert.equal(r.reasonChoiceProblem({ code: "OTRO", note: "😀😀😀😀😀😀😀😀😀😀" }, "PAUSE").note, undefined, "10 emojis = 10 caracteres (no 20)");
+  assert.ok(r.reasonChoiceProblem({ code: "OTRO", note: "😀😀😀😀😀" }, "PAUSE").note, "5 emojis = 5 caracteres (< 10)");
 });
 
 test("quien reporta sigue sin pedirse ni mostrarse en N5B", () => {

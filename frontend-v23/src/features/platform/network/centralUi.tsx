@@ -105,7 +105,7 @@ export function CentralConfirm({ title, effect, conditional, confirmLabel, dange
             <Textarea data-testid="confirm-reason-note" label={choice.code === "OTRO" ? "Nota (obligatoria con «Otro motivo»)" : "Nota (opcional)"} rows={2}
               required={choice.code === "OTRO"} maxLength={REASON_NOTE_MAX + 50} value={choice.note}
               onChange={(e) => setChoice({ ...choice, note: e.target.value })} onBlur={() => setTouched(true)}
-              error={touched && choiceErrors.note ? choiceErrors.note : undefined} hint={`${choice.note.trim().length}/${REASON_NOTE_MAX} caracteres`} />
+              error={touched && choiceErrors.note ? choiceErrors.note : undefined} hint={`${[...choice.note.trim()].length}/${REASON_NOTE_MAX} caracteres`} />
           </>
         )}
         {reason && !reasonCodes && (

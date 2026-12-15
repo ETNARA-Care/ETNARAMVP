@@ -12,7 +12,7 @@ import { listPlatformOrganizations } from "@/api/platformOrganizations";
 import {
   CENTRAL_OFFER_STATUSES, NO_SESSION, NOTE_WARNING, STORED_STATE_NOTICE, validUuid, OFFER_REASON_NOT_STORED, SETTINGS_RANGES, SWITCH_NOTICE, REPORT_STATUS_LABELS,
   centralIndicators, centralOfferAction, centralOfferActions, centralPayLabel, dismissedEffect, formatInstant, formatReportDay,
-  getCentralSettings, groupReports, isTruncated, listCentralOffers, listCentralReports, offerStatusLabel, pausedLabel,
+  getCentralSettings, groupReports, CENTRAL_MESSAGES, isTruncated, listCentralOffers, listCentralReports, offerStatusLabel, pausedLabel,
   OFFER_TONE, putCentralSettings, redactReporterNote, reportReasonLabel, reportStatusLabel, reviewCentralReport, settingsPayload, settingsProblems,
   upheldEffect, centralErrorMessage, getCentralSettingsFull, getCentralOffer, listCentralAudit, REASON_STORED, reasonContactProblem, NO_CAPABILITIES,
   auditTitle, auditReasonText, settingsChangeText, closedByLabel, AUDIT_SOURCES, formatDay, listCentralOffersPage, listCentralReportsPage, listIdentityExpiring,
@@ -85,9 +85,12 @@ const LoadMore = ({ cursor, loading, error, announce, onClick, testId }: { curso
     {cursor && <Button variant="secondary" data-testid={testId} loading={loading} onClick={onClick}>Cargar más</Button>}
   </div>
 );
-const focusRow = (list: HTMLElement | null, index: number | null, selector: string) => {
-  if (index === null) return;
-  requestAnimationFrame(() => (list?.querySelectorAll<HTMLElement>(selector)[index])?.focus());
+/** Lleva el foco al primer elemento nuevo, buscado por su id (no por posición: los reportes se agrupan por oferta). */
+const focusNew = (list: HTMLElement | null, selector: string | null, fallback?: HTMLElement | null) => {
+  requestAnimationFrame(() => {
+    const visible = selector ? [...(list?.querySelectorAll<HTMLElement>(selector) ?? [])].find((e) => e.offsetParent !== null) : undefined;
+    (visible ?? fallback ?? undefined)?.focus();
+  });
 };
 const RefreshButton = ({ onClick }: { onClick: () => void }) => <Button variant="secondary" icon={<RefreshCw size={16} />} onClick={onClick}>Actualizar</Button>;
 
@@ -213,7 +216,7 @@ export function NetworkCentralOffersPage() {
               <ul className="grid gap-3 lg:hidden" data-testid="offer-cards">
                 {data.map((o) => (
                   <li key={o.id}>
-                    <Link to={detailHref(o)} data-testid="offer-card" className="block rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-card)]">
+                    <Link to={detailHref(o)} data-testid="offer-card" data-offer-id={o.id} className="block rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-card)]">
                       <div className="flex flex-wrap items-center gap-2"><Chip tone={OFFER_TONE[o.status] ?? "muted"}>{offerStatusLabel(o.status)}</Chip><ReportsChip n={o.pendingReports} /></div>
                       <p className="mt-2 font-semibold text-[var(--color-text-primary)]">{o.title}</p>
                       <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">{o.organizationName}</p>
@@ -229,7 +232,7 @@ export function NetworkCentralOffersPage() {
                   <tbody className="divide-y divide-[var(--color-border)]">
                     {data.map((o) => (
                       <tr key={o.id} className={o.pendingReports > 0 ? "bg-[var(--color-danger-100)]/30" : ""}>
-                        <td className="px-3 py-2.5"><Link to={detailHref(o)} className="inline-flex min-h-11 items-center font-semibold text-[var(--color-navy-800)] underline-offset-2 hover:underline">{o.title}</Link><span className="block text-[var(--color-text-secondary)]">{o.municipality}</span></td>
+                        <td className="px-3 py-2.5"><Link to={detailHref(o)} data-offer-id={o.id} className="inline-flex min-h-11 items-center font-semibold text-[var(--color-navy-800)] underline-offset-2 hover:underline">{o.title}</Link><span className="block text-[var(--color-text-secondary)]">{o.municipality}</span></td>
                         <td className="px-3 py-2.5">{o.organizationName}</td>
                         <td className="px-3 py-2.5"><Chip tone={OFFER_TONE[o.status] ?? "muted"}>{offerStatusLabel(o.status)}</Chip>{o.pausedReason && <span className="mt-1 block text-[length:var(--text-caption)] text-[var(--color-text-secondary)]">{pausedLabel(o.pausedReason)}</span>}</td>
                         <td className="px-3 py-2.5 whitespace-nowrap">{formatMoment(o.startsAt)}</td>
@@ -242,7 +245,7 @@ export function NetworkCentralOffersPage() {
                 </table>
               </div>
               {caps.pagedLists && <LoadMore testId="offers-more" cursor={paged.cursor} loading={paged.loadingMore} error={paged.moreError} announce={paged.announce}
-                onClick={() => void paged.loadMore().then((i) => focusRow(listRef.current, i, window.matchMedia("(min-width: 1024px)").matches ? "[data-testid=offer-table] tbody tr a" : "[data-testid=offer-card]"))} />}
+                onClick={() => void paged.loadMore().then((o) => focusNew(listRef.current, o ? `[data-offer-id="${o.id}"]` : null))} />}
             </div>
           )}
         </>
@@ -344,7 +347,7 @@ const REPORT_TABS: ReadonlyArray<{ id: ReportStatus; label: string }> = [
 function ReportItem({ r, onDecide }: { r: CentralReport; onDecide?: (r: CentralReport, d: "UPHELD" | "DISMISSED") => void }) {
   const note = redactReporterNote(r.note);
   return (
-    <li className="space-y-2 py-3" data-testid="report-item">
+    <li className="space-y-2 py-3 outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-navy-700)]" tabIndex={-1} data-testid="report-item" data-report-id={r.id}>
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-medium">{reportReasonLabel(r.reason)}</span>
         <Chip tone={r.status === "PENDING" ? "action" : r.status === "UPHELD" ? "danger" : "muted"}>{reportStatusLabel(r.status)}</Chip>
@@ -401,7 +404,7 @@ export function NetworkCentralReportsPage() {
     if (!deciding) return;
     await reviewCentralReport(deciding.r.id, deciding.d, token, choice ?? (caps.auditV2 ? reason : undefined));
     await reload();
-    toast.show(deciding.d === "UPHELD" ? "Reporte mantenido. Revisa el estado de la oferta en «Ofertas»." : "Reporte descartado.", "success");
+    toast.show(`${deciding.d === "UPHELD" ? "Reporte mantenido. Revisa el estado de la oferta en «Ofertas»." : "Reporte descartado."}${caps.pagedLists && paged.cursor !== undefined && (paged.items?.length ?? 0) > 50 ? " La lista se actualizó desde el principio." : ""}`, "success");
   }
   return (
     <div className="space-y-4">
@@ -418,9 +421,9 @@ export function NetworkCentralReportsPage() {
         <>
           {!caps.pagedLists && isTruncated(data) && <TruncatedNotice what={`reportes ${REPORT_STATUS_LABELS[status].toLowerCase()}s`} />}
           <div ref={listRef} className="space-y-4">
-          {groups.length === 0 ? <Card className="py-8 text-center text-[length:var(--text-small)] text-[var(--color-text-secondary)]" data-testid="reports-empty">{offerId && isTruncated(data) ? "Esta oferta no aparece entre los 200 reportes más recientes." : "No hay reportes aquí."}</Card> : groups.map((g) => (
+          {groups.length === 0 ? <Card className="py-8 text-center text-[length:var(--text-small)] text-[var(--color-text-secondary)]" data-testid="reports-empty">{offerId && !caps.pagedLists && isTruncated(data) ? "Esta oferta no aparece entre los 200 reportes más recientes." : "No hay reportes aquí."}</Card> : groups.map((g) => (
             <Card key={g.offerId} className="space-y-1" data-testid="report-group">
-              <div className="flex flex-wrap items-center gap-2"><Chip tone={OFFER_TONE[g.offerStatus] ?? "muted"}>{offerStatusLabel(g.offerStatus)}</Chip>{status === "PENDING" && <span className="text-[length:var(--text-caption)] text-[var(--color-text-secondary)]">{g.reports[0].pendingForOffer} {g.reports[0].pendingForOffer === 1 ? "pendiente" : "pendientes"} · {g.countsForPause} {g.countsForPause === 1 ? "cuenta" : "cuentan"} para retener{settings.data ? ` (umbral: ${settings.data.reportPauseThreshold} personas)` : ""}{isTruncated(data) || (caps.pagedLists && paged.cursor) ? " en lo cargado" : ""}</span>}</div>
+              <div className="flex flex-wrap items-center gap-2"><Chip tone={OFFER_TONE[g.offerStatus] ?? "muted"}>{offerStatusLabel(g.offerStatus)}</Chip>{status === "PENDING" && <span className="text-[length:var(--text-caption)] text-[var(--color-text-secondary)]">{g.reports[0].pendingForOffer} {g.reports[0].pendingForOffer === 1 ? "pendiente" : "pendientes"} · {g.countsForPause} {g.countsForPause === 1 ? "cuenta" : "cuentan"} para retener{settings.data ? ` (umbral: ${settings.data.reportPauseThreshold} personas)` : ""}{(caps.pagedLists ? paged.cursor : isTruncated(data)) ? " en lo cargado" : ""}</span>}</div>
               <h3 className="font-semibold text-[var(--color-text-primary)]">{g.offerTitle}</h3>
               <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">{g.organizationName}</p>
               {caps.offerById && <Link data-testid="report-offer-link" to={`${BASE}/ofertas/${encodeURIComponent(g.offerId)}`} className="inline-flex min-h-11 items-center gap-1 text-[length:var(--text-small)] font-semibold text-[var(--color-navy-800)]">Abrir la oferta <ChevronRight size={16} aria-hidden /></Link>}
@@ -429,7 +432,7 @@ export function NetworkCentralReportsPage() {
           ))}
           </div>
           {caps.pagedLists && <LoadMore testId="reports-more" cursor={paged.cursor} loading={paged.loadingMore} error={paged.moreError} announce={paged.announce}
-            onClick={() => void paged.loadMore().then((i) => focusRow(listRef.current, i, "[data-testid=report-item]"))} />}
+            onClick={() => void paged.loadMore().then((r) => focusNew(listRef.current, r ? `[data-report-id="${r.id}"]` : null))} />}
           {status !== "PENDING" && !caps.auditV2 && <p className="text-[length:var(--text-caption)] text-[var(--color-text-secondary)]">El servidor no devuelve cuándo ni quién decidió cada reporte, ni un motivo (ampliaciones A2 y A3).</p>}
         </>
       )}
@@ -629,13 +632,24 @@ function AuditList({ filters, compact = false }: { filters: { organizationId?: s
       setAnnounce(`Se cargaron ${r.items.length} registros más${r.nextCursor ? "" : "; no hay más"}.${nowLate && !late ? ` ${AUDIT_LATE_ROWS}` : ""}`);
       // El foco pasa a la primera fila nueva (el botón puede desaparecer en la última página).
       requestAnimationFrame(() => (listRef.current?.children[before] as HTMLElement | undefined)?.focus());
-    } catch (e) { setMoreError(centralErrorMessage(e)); } finally { setLoadingMore(false); }
+    } catch (e) {
+      // 214: el «hasta» solo vale 30 minutos: se vuelve a la primera página y se dice por qué.
+      if ((e as { code?: string })?.code === "NETWORK_AUDIT_CURSOR_EXPIRED") { void restart(CENTRAL_MESSAGES.NETWORK_AUDIT_CURSOR_EXPIRED); return; }
+      setMoreError(centralErrorMessage(e));
+    } finally { setLoadingMore(false); }
+  }
+  /** Recarga desde el principio y lleva el foco a la primera fila (el botón pulsado desaparece). */
+  async function restart(message = "Lista recargada desde el principio.") {
+    setMore(null); setMoreError(null);
+    await first.reload();
+    setAnnounce(message);
+    requestAnimationFrame(() => (listRef.current?.children[0] as HTMLElement | undefined)?.focus());
   }
   return (
     <div className="space-y-2" data-testid="audit-list">
       {late && (
         <Notice tone="warning" testId="audit-late">{AUDIT_LATE_ROWS}{" "}
-          <button type="button" data-testid="audit-late-reload" className="min-h-11 font-semibold text-[var(--color-navy-800)] underline" onClick={() => { setMore(null); void first.reload(); }}>Recargar desde el principio</button>
+          <button type="button" data-testid="audit-late-reload" className="min-h-11 font-semibold text-[var(--color-navy-800)] underline" onClick={() => void restart()}>Recargar desde el principio</button>
         </Notice>
       )}
       {items.length === 0 ? <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]" data-testid="audit-empty">No hay registros con estos filtros.</p> : (
@@ -646,7 +660,7 @@ function AuditList({ filters, compact = false }: { filters: { organizationId?: s
       {/* Repetido junto al botón: quien acaba de cargar más está aquí abajo, no arriba. */}
       {late && extra && (
         <Notice tone="warning" testId="audit-late-bottom">Llegaron registros a lo que ya viste.{" "}
-          <button type="button" className="min-h-11 font-semibold text-[var(--color-navy-800)] underline" onClick={() => { setMore(null); void first.reload(); window.scrollTo(0, 0); }}>Recargar desde el principio</button>
+          <button type="button" className="min-h-11 font-semibold text-[var(--color-navy-800)] underline" onClick={() => void restart()}>Recargar desde el principio</button>
         </Notice>
       )}
       {cursor && <Button variant="secondary" data-testid="audit-more" loading={loadingMore} onClick={() => void loadMore()}>Cargar más</Button>}

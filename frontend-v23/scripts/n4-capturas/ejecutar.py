@@ -720,6 +720,35 @@ def interaccion():
         assert not errs, errs
         return ["sin aviso mientras cuadra", "aviso al detectar una fila tardía", "recargar desde el principio la muestra en su lugar", "el cursor lleva asOf"]
 
+    def f26(b):
+        """N5B · revisión R2: foco en el primer reporte nuevo (por id, aunque se agrupe en una oferta ya cargada); auditoría: recargar
+        lleva el foco a la primera fila y lo anuncia; un cursor caducado (más de 30 min) vuelve al principio con su explicación."""
+        ctx, pg, be, errs = open_page(b, "/platform/network/reportes", {"manyReports": True})
+        expect(pg.get_by_test_id("report-item")).to_have_count(50)
+        pg.get_by_test_id("reports-more").click()
+        expect(pg.get_by_test_id("report-item")).to_have_count(100)
+        page2_first = [r for r in sorted([r for r in be.reports if r["status"] == "PENDING"], key=lambda r: (r["createdAt"], r["id"]), reverse=True)][50]["id"]
+        pg.wait_for_function(f"document.activeElement && document.activeElement.dataset.reportId === '{page2_first}'")
+        shot(pg, "i26_reportes_foco", full=False)
+        ctx.close()
+        ctx, pg, be, errs2 = open_page(b, "/platform/network/auditoria", {"manyAudit": True, "lateRow": True})
+        pg.get_by_test_id("audit-more").click()
+        expect(pg.get_by_test_id("audit-late-bottom")).to_be_visible()
+        pg.get_by_test_id("audit-late-bottom").get_by_role("button").click()
+        expect(pg.get_by_test_id("audit-item")).to_have_count(50)
+        pg.wait_for_function("document.activeElement && document.activeElement.dataset.testid === 'audit-item'")
+        expect(pg.get_by_test_id("audit-announce")).to_have_text("Lista recargada desde el principio.")
+        ctx.close()
+        ctx, pg, be, errs3 = open_page(b, "/platform/network/auditoria", {"manyAudit": True, "auditExpired": True})
+        pg.get_by_test_id("audit-more").click()
+        expect(pg.get_by_test_id("audit-announce")).to_contain_text("Pasó más de media hora")
+        expect(pg.get_by_test_id("audit-item")).to_have_count(50)
+        pg.get_by_test_id("audit-more").click()
+        expect(pg.get_by_test_id("audit-item")).to_have_count(100)
+        ctx.close()
+        assert not errs and not errs2 and not errs3, errs + errs2 + errs3
+        return ["foco en el primer reporte nuevo por id", "recargar auditoría: foco en la primera fila y anuncio", "cursor caducado: vuelve al principio y lo explica"]
+
     def f25(b):
         """N5B · compatibilidad: el frontend N5B con un backend de N5A (sin 214) se comporta como N5A."""
         ctx, pg, be, errs = open_page(b, f"/platform/network/ofertas/{O[1]}?organizacion={ORG_A}", {"n5b": False})
@@ -751,7 +780,7 @@ def interaccion():
                     + ([("F17 auditoría y oferta antigua A10 (N5A)", f17), ("F20 error de capacidades (R2 N5A)", f20)] if AUDIT else [])
                     + ([("F16 moderación con motivo (N5A)", f16), ("F18 límites con motivo (N5A)", f18)] if AUDIT and not N5B else [])
                     + ([("F21 motivo por categoría (N5B)", f21), ("F22 ofertas paginadas (N5B)", f22), ("F23 identidades por vencer (N5B)", f23),
-                        ("F24 auditoría: filas tardías (N5B)", f24), ("F25 compatibilidad con backend de N5A (N5B)", f25)] if N5B else [])
+                        ("F24 auditoría: filas tardías (N5B)", f24), ("F25 compatibilidad con backend de N5A (N5B)", f25), ("F26 foco y cursor caducado (R2 N5B)", f26)] if N5B else [])
                     + ([] if AUDIT else [("F19 compatibilidad con backend sin 212 (N5A)", f19)])):
         flow(name, fn)
     # Comprobaciones sobre TODAS las peticiones de todas las pruebas.
