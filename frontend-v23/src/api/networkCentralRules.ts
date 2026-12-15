@@ -1,0 +1,325 @@
+/**
+ * N4 · ETNARA Network en ETNARA Central — reglas puras (sin React ni red), para poder probarlas directamente.
+ *
+ * Contratos: backend N1 (migración 198, commit 84aeac1) y migración 197 (productos), leídos en solo lectura.
+ * - Las rutas de Central NO dependen de SHIFT_BOARD: funcionan con Network apagado. Ese interruptor no protege nada de
+ *   lo que se hace aquí (verificar identidad, límites, pausar, cerrar o moderar tienen efecto inmediato en la base).
+ * - La interfaz no usa el reloj del dispositivo para decidir: «vigente» y «vencida» llegan del servidor.
+ * - Nada se simula: lo que el backend no guarda o no deja leer se dice tal cual (ver ampliaciones A1–A8).
+ */
+import { REPORT_REASONS, formatMoney } from "./networkRules.ts";
+import { OFFER_STATUS_LABELS } from "./networkAdminRules.ts";
+
+// ------------------------------------------------------------------------------------------------ tipos (contratos 198)
+export type CentralOfferStatus = "PUBLISHED" | "PAUSED" | "FILLED" | "CLOSED" | "EXPIRED";
+export type CentralPausedReason = "REPORTS" | "CENTRAL" | "IDENTITY" | "NETWORK_OFF" | "SUSPENDED";
+export type ReportStatus = "PENDING" | "UPHELD" | "DISMISSED";
+export type EvidenceType = "MERCHANT_REGISTRY" | "LEGAL_ENTITY_REGISTRY" | "LICENSE" | "REPRESENTATIVE_ID";
+
+/** app_platform_network_offers (máximo 200 filas, más recientes primero; nunca borradores). */
+export interface CentralOffer {
+  id: string; organizationId: string; organizationName: string; status: CentralOfferStatus | string; title: string; municipality: string;
+  startsAt: string; payType: "HOURLY" | "PER_SHIFT"; payAmountCents: number; seats: number; applications: number; pendingReports: number;
+  pausedReason: CentralPausedReason | string | null; publishedAt: string | null; expiresAt: string | null;
+}
+/** app_platform_network_reports (máximo 200; NUNCA trae quién reportó). */
+export interface CentralReport {
+  id: string; offerId: string; organizationName: string; offerTitle: string; offerStatus: string; reason: string; note: string | null;
+  status: ReportStatus | string; createdAt: string; pendingForOffer: number; countsForPause: boolean;
+}
+export interface CentralSettings { maxActiveOffersPerOrg: number; maxActiveApplicationsPerCaregiver: number; reportPauseThreshold: number; updatedAt: string | null }
+export interface IdentityEvidence { type: EvidenceType | string; issuer: string; refLast4: string | null; expiresOn: string | null }
+/** app_platform_network_identity (hasta 20, la más reciente primero). `current` lo calcula el servidor. */
+export interface IdentityRecord {
+  id: string; evidence: IdentityEvidence[]; expiresOn: string | null; verifiedAt: string; verifiedByEmail: string | null;
+  revokedAt: string | null; revokedByEmail: string | null; revokeReason: string | null; current: boolean;
+}
+/** GET /platform/organizations/:id/products (197). En N4 solo se LEE: los cambios no están habilitados. */
+export interface OrganizationProducts {
+  care: boolean; network: boolean; networkAvailable: boolean; carePendingOperations: Record<string, number> | null;
+  history: { product: string; enabled: boolean; reason: string; occurredAt: string; actorEmail: string | null }[];
+}
+
+/** Tope de filas de las listas de Central (198: LIMIT 200). */
+export const LIST_CAP = 200;
+export const isTruncated = (rows: readonly unknown[] | null | undefined) => (rows?.length ?? 0) >= LIST_CAP;
+
+// ------------------------------------------------------------------------------------------------ etiquetas
+export const CENTRAL_OFFER_STATUSES: readonly CentralOfferStatus[] = ["PUBLISHED", "PAUSED", "FILLED", "CLOSED", "EXPIRED"];
+export type Tone = "info" | "action" | "success" | "muted" | "danger";
+export const OFFER_TONE: Record<string, Tone> = { PUBLISHED: "info", PAUSED: "action", FILLED: "success", CLOSED: "muted", EXPIRED: "muted" };
+export const offerStatusLabel = (s: string) => (OFFER_STATUS_LABELS as Record<string, string>)[s] ?? "Estado desconocido";
+export const CENTRAL_PAUSED_LABELS: Record<CentralPausedReason, string> = {
+  REPORTS: "Retenida por reportes",
+  CENTRAL: "Retenida por ETNARA Central",
+  IDENTITY: "Identidad de la organización no vigente",
+  NETWORK_OFF: "Network desactivado para la organización",
+  SUSPENDED: "Organización suspendida",
+};
+export const pausedLabel = (r: string | null | undefined) => (r ? (CENTRAL_PAUSED_LABELS as Record<string, string>)[r] ?? "Motivo desconocido" : null);
+export const reportReasonLabel = (r: string) => REPORT_REASONS.find((x) => x.value === r)?.label ?? "Motivo desconocido";
+export const REPORT_STATUS_LABELS: Record<ReportStatus, string> = { PENDING: "Pendiente", UPHELD: "Mantenido", DISMISSED: "Descartado" };
+export const reportStatusLabel = (s: string) => (REPORT_STATUS_LABELS as Record<string, string>)[s] ?? "Estado desconocido";
+export const EVIDENCE_TYPES: ReadonlyArray<{ value: EvidenceType; label: string; required: boolean }> = [
+  { value: "MERCHANT_REGISTRY", label: "Registro de Comerciante", required: true },
+  { value: "REPRESENTATIVE_ID", label: "Identificación del representante autorizado", required: true },
+  { value: "LEGAL_ENTITY_REGISTRY", label: "Registro de la entidad (Departamento de Estado)", required: false },
+  { value: "LICENSE", label: "Licencia de operación", required: false },
+];
+export const evidenceLabel = (t: string) => EVIDENCE_TYPES.find((e) => e.value === t)?.label ?? "Evidencia desconocida";
+
+const TZ = "America/Puerto_Rico";
+/** Fecha sin hora del servidor («2027-03-01»): se muestra tal cual, sin pasar por la zona del dispositivo. */
+export function formatDay(day: string | null | undefined): string {
+  if (!day || !/^\d{4}-\d{2}-\d{2}/.test(day)) return "—";
+  const [y, m, d] = day.slice(0, 10).split("-").map(Number);
+  return new Intl.DateTimeFormat("es-PR", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, d)));
+}
+export function formatInstant(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  return new Intl.DateTimeFormat("es-PR", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: TZ }).format(new Date(iso));
+}
+/** Reportes: solo el día (sin hora), para no facilitar cruces de horas que acerquen a quien reportó. */
+export function formatReportDay(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  return new Intl.DateTimeFormat("es-PR", { day: "numeric", month: "short", year: "numeric", timeZone: TZ }).format(new Date(iso));
+}
+export const centralPayLabel = (o: Pick<CentralOffer, "payType" | "payAmountCents">) => `${formatMoney(o.payAmountCents)} ${o.payType === "HOURLY" ? "por hora" : "por turno"}`;
+
+// ------------------------------------------------------------------------------------------------ motivos
+export const REASON_MIN = 10;
+export const REASON_MAX = 300;
+/** Motivo de Central (pausar, reanudar, cerrar, revocar): 10–300 caracteres tras recortar, como exige el servidor. */
+export function reasonProblem(reason: string): string | null {
+  const n = reason.trim().length;
+  if (n < REASON_MIN) return `Escribe el motivo (mínimo ${REASON_MIN} caracteres; llevas ${n}).`;
+  if (n > REASON_MAX) return `El motivo no puede pasar de ${REASON_MAX} caracteres.`;
+  return null;
+}
+/** A1: el servidor exige el motivo de las acciones sobre ofertas, pero hoy NO lo guarda. Se dice siempre, sin maquillarlo. */
+export const OFFER_REASON_NOT_STORED =
+  "El servidor exige este motivo, pero hoy no lo guarda: solo queda registrado qué acción se hizo y quién la hizo (ampliación A1 pendiente). Si necesitas conservarlo, anótalo en el registro interno de ETNARA.";
+
+// ------------------------------------------------------------------------------------------------ acciones sobre ofertas (§4)
+export type OfferAction = "PAUSE" | "RESUME" | "CLOSE";
+export interface OfferActionOption {
+  action: OfferAction;
+  label: string;
+  /** Efecto exacto según app_platform_network_offer_action, para la confirmación. */
+  effect: string;
+  /** El servidor puede rechazarla por datos que la lista no trae (se explica antes de confirmar). */
+  conditional?: string;
+  danger?: boolean;
+}
+
+/**
+ * Acciones que Central puede pedir para una fila de la lista, según app_platform_network_offer_action (198).
+ * - PAUSE: PUBLISHED; PAUSED por IDENTITY / NETWORK_OFF / SUSPENDED (pasa a retenida por Central); EXPIRED con alguna
+ *   solicitud ACCEPTED (la lista solo trae el total de solicitudes: si no hay ninguna aceptada, el servidor lo rechaza).
+ * - RESUME: solo PAUSED por CENTRAL o REPORTS. Si sigue vigente y la organización está en regla, vuelve a publicarse;
+ *   si ya venció o comenzó, VENCE; si la organización no está en regla y sigue vigente, el servidor la rechaza.
+ * - CLOSE: PUBLISHED, PAUSED, FILLED, EXPIRED; CLOSED solo si la cerró la organización (la lista no dice quién la cerró).
+ */
+export function centralOfferActions(o: Pick<CentralOffer, "status" | "pausedReason" | "applications">): OfferActionOption[] {
+  const out: OfferActionOption[] = [];
+  const s = o.status, r = o.pausedReason ?? "";
+  if (s === "PUBLISHED" || (s === "PAUSED" && ["IDENTITY", "NETWORK_OFF", "SUSPENDED"].includes(r))) {
+    out.push({ action: "PAUSE", label: "Retener (pausar)", effect: s === "PUBLISHED"
+      ? "La oferta deja de verse y nadie puede solicitarla. Queda «retenida por ETNARA Central»: la organización no puede reanudarla; solo Central. Se avisa a la organización."
+      : "La oferta ya estaba en pausa por un motivo que la organización podría resolver. Pasa a «retenida por ETNARA Central»: la organización ya no podrá reanudarla; solo Central. Se avisa a la organización." });
+  } else if (s === "EXPIRED" && o.applications > 0) {
+    out.push({ action: "PAUSE", label: "Retener (pausar)", effect: "La oferta vencida queda «retenida por ETNARA Central» y sus contrataciones pendientes no se pueden confirmar mientras siga retenida. Se avisa a la organización.",
+      conditional: "Solo se puede si tiene alguna solicitud aceptada por la cuidadora. Esta lista solo muestra el total de solicitudes: si ninguna está aceptada, el servidor lo rechazará." });
+  }
+  if (s === "PAUSED" && (r === "CENTRAL" || r === "REPORTS")) {
+    out.push({ action: "RESUME", label: "Liberar (reanudar)", effect: "El servidor decide el resultado:\n• Si la oferta sigue vigente y la organización está activa, con Network y con la identidad vigente, vuelve a publicarse.\n• Si ya venció o el turno ya comenzó, pasa a «Vencida» (no se reabre).",
+      conditional: "Si sigue vigente pero la organización no está en regla (suspendida, sin Network o sin identidad vigente), el servidor lo rechazará y la oferta seguirá retenida." });
+  }
+  if (["PUBLISHED", "PAUSED", "FILLED", "EXPIRED"].includes(s)) {
+    out.push({ action: "CLOSE", label: "Cerrar por ETNARA", danger: true,
+      effect: "La oferta queda «cerrada por ETNARA» y no se puede reabrir. Terminan las solicitudes abiertas, se bloquean los contactos compartidos y se avisa a la organización." });
+  } else if (s === "CLOSED") {
+    out.push({ action: "CLOSE", label: "Cerrar por ETNARA (bloquear contactos)", danger: true,
+      effect: "La oferta pasa de «cerrada por la organización» a «cerrada por ETNARA»: se bloquean los contactos compartidos de sus contrataciones y se avisa a la organización.",
+      conditional: "Solo se puede si la cerró la organización. La lista no dice quién la cerró: si ya la cerró ETNARA, el servidor lo rechazará." });
+  }
+  return out;
+}
+
+// ------------------------------------------------------------------------------------------------ moderación (§4)
+export function upheldEffect(r: Pick<CentralReport, "offerTitle" | "offerStatus" | "pendingForOffer">): string {
+  const others = Math.max(0, r.pendingForOffer - 1);
+  const close = r.offerStatus === "CLOSED"
+    ? "Si la oferta la había cerrado la organización, pasa a «cerrada por ETNARA» y se bloquean sus contactos; si ya la cerró ETNARA, no cambia."
+    : "La oferta se cierra («cerrada por ETNARA»): terminan sus solicitudes abiertas, se bloquean los contactos y se avisa a la organización. No se puede reabrir.";
+  return `${close} ${others > 0 ? `También se marcan como mantenidos los otros ${others} reportes pendientes de esta oferta.` : "Es el único reporte pendiente de esta oferta."}`;
+}
+export function dismissedEffect(r: Pick<CentralReport, "offerStatus">, threshold: number | null): string {
+  const base = "Se descarta solo este reporte. Los demás reportes de la oferta siguen pendientes.";
+  if (r.offerStatus !== "PAUSED") return `${base} La oferta no cambia.`;
+  return `${base} Si la oferta está retenida por reportes y las personas distintas que la reportaron (con reportes que cuentan para la pausa) quedan por debajo del umbral${threshold ? ` (${threshold})` : ""}, el servidor la vuelve a publicar si sigue vigente y la organización está en regla, o la pasa a «Vencida» si su plazo ya pasó. Si no, sigue retenida.`;
+}
+export interface ReportGroup { offerId: string; offerTitle: string; organizationName: string; offerStatus: string; reports: CentralReport[]; countsForPause: number }
+/** Agrupa los reportes por oferta (orden de la lista del servidor: el más reciente primero). */
+export function groupReports(list: readonly CentralReport[]): ReportGroup[] {
+  const map = new Map<string, ReportGroup>();
+  for (const r of list) {
+    const g = map.get(r.offerId) ?? { offerId: r.offerId, offerTitle: r.offerTitle, organizationName: r.organizationName, offerStatus: r.offerStatus, reports: [], countsForPause: 0 };
+    g.reports.push(r);
+    if (r.countsForPause) g.countsForPause += 1;
+    map.set(r.offerId, g);
+  }
+  return [...map.values()];
+}
+
+// ------------------------------------------------------------------------------------------------ protección de quien reporta (§5)
+export const REDACTED = "[dato oculto]";
+/**
+ * Nota del reporte: la escribió quien reportó y puede identificarle. Se ocultan correos, enlaces, usuarios (@…),
+ * teléfonos, números largos (licencias, seguro social, cuentas) y el nombre tras «me llamo / soy / mi nombre es».
+ * Es un filtro de la pantalla: no garantiza que no quede ningún dato (un nombre suelto no se puede detectar).
+ */
+export function redactReporterNote(note: string | null | undefined): { text: string | null; redacted: boolean } {
+  if (!note) return { text: null, redacted: false };
+  let t = note;
+  t = t
+    .replace(/[\w.%+-]+@[\w-]+(?:\.[\w-]+)+/g, REDACTED)                    // correo
+    .replace(/\b(?:https?:\/\/|www\.)\S+/gi, REDACTED)                      // enlace
+    .replace(/(^|[^\w])@[\w_.]{2,}/g, (_m, lead: string) => `${lead}${REDACTED}`) // usuario de red social
+    .replace(/\+?\d[\d\s().-]{5,}\d/g, REDACTED)                              // teléfono o número largo (7+ caracteres)
+    .replace(/\b[A-Za-z]{0,3}\d{5,}[A-Za-z]{0,3}\b/g, REDACTED);             // licencia, cuenta o referencia (5+ dígitos)
+  t = t.replace(/\b(me llamo|mi nombre es|soy(?:\s+(?:la|el))?|firmado|att\.?|atentamente,?)\s+([A-ZÁÉÍÓÚÑ][\wáéíóúñ]+(?:\s+[A-ZÁÉÍÓÚÑ][\wáéíóúñ]+){0,2})/gi,
+    (_m, lead: string) => `${lead} ${REDACTED}`);
+  return { text: t, redacted: t !== note };
+}
+export const NOTE_WARNING =
+  "Texto escrito por quien reportó: puede contener opiniones y datos que le identifiquen. Ocultamos correos, enlaces, usuarios, teléfonos y números largos, pero no todo se puede detectar. No lo copies ni lo compartas con la organización.";
+
+// ------------------------------------------------------------------------------------------------ identidad (§2, C4)
+export interface EvidenceDraft { type: EvidenceType | ""; issuer: string; refLast4: string; expiresOn: string }
+export const EMPTY_EVIDENCE: EvidenceDraft = { type: "", issuer: "", refLast4: "", expiresOn: "" };
+export const initialEvidence = (): EvidenceDraft[] => [
+  { ...EMPTY_EVIDENCE, type: "MERCHANT_REGISTRY" }, { ...EMPTY_EVIDENCE, type: "REPRESENTATIVE_ID" },
+];
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+/**
+ * Validación fija del formulario (la misma forma que exige evidenceSchema y app_platform_network_verify_identity).
+ * Lo que depende del día (vencida o a más de 5 años) lo decide el servidor: aquí no se usa el reloj del dispositivo.
+ */
+export function identityProblems(rows: readonly EvidenceDraft[], expiresOn: string): string[] {
+  const p: string[] = [];
+  if (rows.length < 1 || rows.length > 6) p.push("Incluye entre 1 y 6 evidencias.");
+  rows.forEach((r, i) => {
+    const n = `Evidencia ${i + 1}`;
+    if (!r.type) p.push(`${n}: elige el tipo.`);
+    const issuer = r.issuer.trim().length;
+    if (issuer < 2 || issuer > 120) p.push(`${n}: escribe quién la emite (2 a 120 caracteres).`);
+    if (!/^[A-Za-z0-9]{0,4}$/.test(r.refLast4)) p.push(`${n}: solo los últimos 4 caracteres (letras o números), nunca el número completo.`);
+    if (r.expiresOn && !DAY.test(r.expiresOn)) p.push(`${n}: la fecha de vencimiento no es válida.`);
+  });
+  if (!rows.some((r) => r.type === "MERCHANT_REGISTRY")) p.push("Falta el Registro de Comerciante (obligatorio).");
+  if (!rows.some((r) => r.type === "REPRESENTATIVE_ID")) p.push("Falta la identificación del representante autorizado (obligatoria).");
+  if (expiresOn && !DAY.test(expiresOn)) p.push("La fecha de vencimiento de la verificación no es válida.");
+  if (!expiresOn && !rows.some((r) => r.expiresOn)) p.push("Indica cuándo vence la verificación o el vencimiento de alguna evidencia: toda verificación tiene que vencer (como máximo a 5 años).");
+  return p;
+}
+/** Cuerpo exacto para POST …/network-identity (sin campos vacíos que el servidor rechazaría). */
+export function identityPayload(rows: readonly EvidenceDraft[], expiresOn: string) {
+  return {
+    evidence: rows.map((r) => ({ type: r.type, issuer: r.issuer.trim(), refLast4: r.refLast4 || null, expiresOn: r.expiresOn || null })),
+    expiresOn: expiresOn || null,
+  };
+}
+export const currentIdentity = (items: readonly IdentityRecord[] | null) => items?.find((i) => i.current) ?? null;
+
+// ------------------------------------------------------------------------------------------------ límites (C6)
+export const SETTINGS_RANGES = {
+  maxActiveOffersPerOrg: { min: 1, max: 500, label: "Ofertas activas por organización", help: "Publicadas o en pausa. Se comprueba al publicar: bajarlo no cierra ni pausa las ofertas que ya hay; solo impide publicar más hasta quedar por debajo." },
+  maxActiveApplicationsPerCaregiver: { min: 1, max: 200, label: "Solicitudes activas por cuidadora", help: "Enviadas, en revisión, seleccionadas o aceptadas. Se comprueba al solicitar: bajarlo no retira solicitudes existentes." },
+  reportPauseThreshold: { min: 1, max: 20, label: "Reportes para retener una oferta", help: "Personas distintas con cuentas de más de 48 h. Se aplica en el próximo reporte: bajarlo no retiene ofertas por sí solo y subirlo no libera las que ya están retenidas." },
+} as const;
+export type SettingsKey = keyof typeof SETTINGS_RANGES;
+export function settingsProblems(v: Record<SettingsKey, string>): string[] {
+  return (Object.keys(SETTINGS_RANGES) as SettingsKey[]).flatMap((k) => {
+    const { min, max, label } = SETTINGS_RANGES[k];
+    const n = Number(v[k]);
+    return /^\d+$/.test(v[k].trim()) && n >= min && n <= max ? [] : [`${label}: un número entero entre ${min} y ${max}.`];
+  });
+}
+export const settingsPayload = (v: Record<SettingsKey, string>) => ({
+  maxActiveOffersPerOrg: Number(v.maxActiveOffersPerOrg), maxActiveApplicationsPerCaregiver: Number(v.maxActiveApplicationsPerCaregiver), reportPauseThreshold: Number(v.reportPauseThreshold),
+});
+
+// ------------------------------------------------------------------------------------------------ indicadores (§6)
+export interface Indicator { label: string; value: number; partial: boolean; text: string }
+/**
+ * Indicadores calculados en la pantalla con las listas existentes. Si una lista llega a 200 filas está truncada:
+ * el número se marca «200 o más» o «al menos N» y no se extrapola.
+ */
+export function centralIndicators(offers: readonly CentralOffer[], pending: readonly CentralReport[]) {
+  const offersCut = isTruncated(offers), reportsCut = isTruncated(pending);
+  const ind = (label: string, value: number, partial: boolean, total = false): Indicator =>
+    ({ label, value, partial, text: partial ? (total ? `${LIST_CAP} o más` : `al menos ${value}`) : String(value) });
+  const byStatus = CENTRAL_OFFER_STATUSES.map((s) => ind(offerStatusLabel(s), offers.filter((o) => o.status === s).length, offersCut));
+  const pausedBy = (Object.keys(CENTRAL_PAUSED_LABELS) as CentralPausedReason[])
+    .map((r) => ind(CENTRAL_PAUSED_LABELS[r], offers.filter((o) => o.status === "PAUSED" && o.pausedReason === r).length, offersCut))
+    .filter((i) => i.value > 0);
+  const reasons = REPORT_REASONS.map((r) => ind(r.label, pending.filter((p) => p.reason === r.value).length, reportsCut)).filter((i) => i.value > 0);
+  return {
+    offersCut, reportsCut,
+    totalOffers: ind("Ofertas visibles (sin borradores)", offers.length, offersCut, true),
+    byStatus, pausedBy, reasons,
+    offersWithReports: ind("Ofertas con reportes pendientes", new Set(pending.map((p) => p.offerId)).size, reportsCut),
+    pendingReports: ind("Reportes pendientes", pending.length, reportsCut, true),
+    countingReports: ind("Pendientes que cuentan para retener", pending.filter((p) => p.countsForPause).length, reportsCut),
+    organizations: ind("Organizaciones con ofertas en la lista", new Set(offers.map((o) => o.organizationId)).size, offersCut),
+    applications: ind("Solicitudes en esas ofertas (total)", offers.reduce((n, o) => n + (o.applications || 0), 0), offersCut),
+  };
+}
+
+// ------------------------------------------------------------------------------------------------ errores
+export const CENTRAL_MESSAGES: Record<string, string> = {
+  PLATFORM_ADMIN_REQUIRED: "Esta sección es solo para ETNARA Central.",
+  NOT_AVAILABLE: "ETNARA Network (N1) no está disponible en este servidor.",
+  NETWORK_ACTION_INVALID: "Esta acción ya no aplica al estado actual de la oferta. Actualizamos la información para que veas su estado real.",
+  REASON_REQUIRED: `Escribe un motivo de ${REASON_MIN} a ${REASON_MAX} caracteres.`,
+  NETWORK_OFFER_NOT_FOUND: "No encontramos esta oferta.",
+  NETWORK_REPORT_NOT_FOUND: "No encontramos este reporte.",
+  NETWORK_REPORT_ALREADY_REVIEWED: "Este reporte ya fue revisado (quizá al mantener otro reporte de la misma oferta). Actualizamos la lista.",
+  NETWORK_IDENTITY_EVIDENCE_INVALID: "Revisa las evidencias: el Registro de Comerciante y la identificación del representante son obligatorios, con emisor y, como mucho, los últimos 4 caracteres.",
+  NETWORK_IDENTITY_EXPIRY_REQUIRED: "La verificación necesita un vencimiento, como máximo a 5 años desde hoy.",
+  NETWORK_IDENTITY_EXPIRED: "La fecha de vencimiento ya pasó: la verificación nacería vencida.",
+  NETWORK_IDENTITY_NOT_FOUND: "Esta organización no tiene una verificación vigente que revocar. Actualizamos el historial.",
+  PRODUCT_NOT_AVAILABLE_FOR_MODALITY: "ETNARA Network no está disponible para cuidadores independientes.",
+  ORGANIZATION_NOT_FOUND: "No encontramos esta organización.",
+  INVALID_PAYLOAD: "El servidor rechazó los datos. Revisa el formulario.",
+  INVALID_ID: "El enlace no es válido.",
+};
+export function centralErrorMessage(e: unknown, fallback = "Algo no salió bien. Inténtalo de nuevo."): string {
+  const err = e as { status?: number; code?: string } | undefined;
+  if (err?.status === 0) return "Sin conexión. No se cambió nada; inténtalo de nuevo.";
+  if (err?.code && CENTRAL_MESSAGES[err.code]) return CENTRAL_MESSAGES[err.code];
+  if (err?.status === 404) return CENTRAL_MESSAGES.NOT_AVAILABLE;
+  if (err?.status === 403) return CENTRAL_MESSAGES.PLATFORM_ADMIN_REQUIRED;
+  return fallback;
+}
+/** Estado de carga de una lista de Central (C8). */
+export type LoadProblem = "forbidden" | "unavailable" | "offline" | "error";
+export function loadProblemOf(e: unknown): LoadProblem {
+  const s = (e as { status?: number } | undefined)?.status;
+  return s === 0 ? "offline" : s === 403 ? "forbidden" : s === 404 ? "unavailable" : "error";
+}
+
+// ------------------------------------------------------------------------------------------------ aviso a Central
+export const NETWORK_CENTRAL_SUMMARIES: Record<string, string> = {
+  NETWORK_REPORT_PENDING: "Nuevo reporte de una oferta de trabajo en ETNARA Network",
+};
+export const isNetworkCentralNotice = (type: string) => Object.prototype.hasOwnProperty.call(NETWORK_CENTRAL_SUMMARIES, type);
+/** El aviso trae la oferta (network_offer): abre los reportes pendientes de esa oferta. Nunca trae quién reportó. */
+export function networkCentralNoticeTarget(entityType: string | null | undefined, entityId: string | null | undefined): string {
+  return entityType === "network_offer" && entityId ? `/platform/network/reportes?oferta=${encodeURIComponent(entityId)}` : "/platform/network/reportes";
+}
+
+/** Recordatorio honesto: el interruptor SHIFT_BOARD no protege las operaciones de Central. */
+export const SWITCH_NOTICE =
+  "Estas acciones no dependen del interruptor de ETNARA Network (SHIFT_BOARD): funcionan aunque Network esté apagado y tienen efecto inmediato. El interruptor no es una protección para lo que se hace aquí.";

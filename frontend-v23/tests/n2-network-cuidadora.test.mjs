@@ -239,7 +239,7 @@ test("avisos de Network para la cuidadora: texto propio y abren «Mis solicitude
   assert.match(bell, /if \(type === "NETWORK_OFFER_MATCH"\) \{\n\s+navigate\(entityType === "network_offer" && entityId \? `\/profesional\/ofertas\/\$\{encodeURIComponent\(entityId\)\}`/);
   assert.match(notifications, /const network = NETWORK_SUMMARIES\[type\];/);
   // N3 añadió los avisos de administración a la misma línea (cambio aprobado el 14-dic, 18:34).
-  assert.match(notifications, /NETWORK_SUMMARIES\[n\.type\] (\|\| NETWORK_ADMIN_SUMMARIES\[n\.type\] )?\? \{ \.\.\.n, summary: notificationSummary\(n\.type\) \}/);
+  assert.match(notifications, /NETWORK_SUMMARIES\[n\.type\] (\|\| NETWORK_ADMIN_SUMMARIES\[n\.type\] )?(\|\| NETWORK_CENTRAL_SUMMARIES\[n\.type\] )?\? \{ \.\.\.n, summary: notificationSummary\(n\.type\) \}/);
   for (const text of Object.values(rules.NETWORK_SUMMARIES)) assert.doesNotMatch(text, /\$\{|dirección|teléfono/);
 });
 

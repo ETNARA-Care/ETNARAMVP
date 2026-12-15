@@ -1,0 +1,443 @@
+/**
+ * N4 · ETNARA Network en ETNARA Central (C1–C3, C6–C8). Solo administradores de plataforma (PlatformGuard en la ruta y
+ * 403 PLATFORM_ADMIN_REQUIRED en el servidor). Decisiones siempre individuales, con su efecto y confirmación explícita.
+ * Las rutas de Central no dependen de SHIFT_BOARD: el interruptor no protege nada de lo que se hace aquí.
+ */
+import { useMemo, useState, type ReactNode } from "react";
+import { Link, NavLink, Outlet, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { ArrowLeft, Briefcase, CalendarClock, ChevronRight, Flag, Gauge, History, MapPin, RefreshCw, ShieldCheck, Users, Wallet } from "lucide-react";
+import { Button, Card, Input, Select, useToast } from "@/components/ui";
+import { getToken } from "@/auth/token";
+import { listPlatformOrganizations } from "@/api/platformOrganizations";
+import {
+  CENTRAL_OFFER_STATUSES, NOTE_WARNING, OFFER_REASON_NOT_STORED, SETTINGS_RANGES, SWITCH_NOTICE, REPORT_STATUS_LABELS,
+  centralIndicators, centralOfferAction, centralOfferActions, centralPayLabel, dismissedEffect, formatInstant, formatReportDay,
+  getCentralSettings, groupReports, isTruncated, listCentralOffers, listCentralReports, offerStatusLabel, pausedLabel,
+  OFFER_TONE, putCentralSettings, redactReporterNote, reportReasonLabel, reportStatusLabel, reviewCentralReport, settingsPayload, settingsProblems,
+  upheldEffect, type CentralOffer, type CentralReport, type CentralSettings, type Indicator, type OfferActionOption, type ReportStatus, type SettingsKey,
+} from "@/api/networkCentral";
+import { formatMoment } from "@/api/networkRules";
+import { CentralConfirm, Chip, InlineError, LoadError, Loading, Notice, TruncatedNotice } from "@/features/platform/network/centralUi";
+import { useCentralLoad } from "@/features/platform/network/useCentralLoad";
+
+const BASE = "/platform/network";
+const TABS = [
+  { to: BASE, end: true, label: "Resumen", icon: Gauge },
+  { to: `${BASE}/ofertas`, end: false, label: "Ofertas", icon: Briefcase },
+  { to: `${BASE}/reportes`, end: false, label: "Reportes", icon: Flag },
+  { to: `${BASE}/limites`, end: false, label: "Límites", icon: ShieldCheck },
+  { to: `${BASE}/auditoria`, end: false, label: "Auditoría", icon: History },
+] as const;
+
+// ------------------------------------------------------------------------------------------------ marco de la sección
+export function NetworkCentralLayout() {
+  return (
+    <div className="min-w-0 space-y-4 md:space-y-5" data-portal-section="central-network">
+      <section className="rounded-[var(--radius-xl)] bg-[var(--color-navy-950)] px-5 py-5 text-white md:px-8 md:py-6">
+        <p className="text-[11px] font-semibold uppercase tracking-[.18em] text-[var(--color-sage-300)]">ETNARA Central</p>
+        <h1 className="mt-1.5 font-display text-[length:1.875rem] leading-none md:mt-2 md:text-[length:clamp(2rem,5vw,3.25rem)]">ETNARA Network</h1>
+        <p className="mt-2 max-w-[46rem] text-[length:var(--text-small)] leading-5 text-white/70 md:mt-3 md:text-sm md:leading-6">Supervisión de ofertas de trabajo, reportes y límites. La verificación de identidad y los productos de cada organización están en su ficha, en Organizaciones.</p>
+      </section>
+      <nav aria-label="Secciones de ETNARA Network" className="-mx-4 flex gap-1 overflow-x-auto px-4 [scrollbar-width:thin] sm:mx-0 sm:px-0">
+        {TABS.map(({ to, end, label, icon: Icon }) => (
+          <NavLink key={to} to={to} end={end} className={({ isActive }) => `inline-flex min-h-11 shrink-0 items-center gap-2 rounded-[var(--radius-pill)] border px-4 text-[length:var(--text-small)] font-semibold ${isActive ? "border-[var(--color-navy-950)] bg-[var(--color-navy-950)] text-white" : "border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-primary)]"}`}>
+            <Icon size={16} aria-hidden />{label}
+          </NavLink>
+        ))}
+      </nav>
+      <Notice testId="switch-notice">{SWITCH_NOTICE}</Notice>
+      <Outlet />
+    </div>
+  );
+}
+
+function SectionTitle({ title, action, children }: { title: string; action?: ReactNode; children?: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-2">
+      <div className="min-w-0"><h2 className="font-display text-[var(--text-h3)] text-[var(--color-text-primary)]">{title}</h2>{children && <p className="mt-1 text-[length:var(--text-small)] text-[var(--color-text-secondary)]">{children}</p>}</div>
+      {action}
+    </div>
+  );
+}
+const RefreshButton = ({ onClick }: { onClick: () => void }) => <Button variant="secondary" icon={<RefreshCw size={16} />} onClick={onClick}>Actualizar</Button>;
+
+// ------------------------------------------------------------------------------------------------ C1 · Resumen
+function IndicatorTile({ i, to, testId }: { i: Indicator; to?: string; testId?: string }) {
+  const body = (
+    <>
+      <span className="block text-[length:var(--text-caption)] font-semibold uppercase tracking-wide text-[var(--color-text-secondary)]">{i.label}</span>
+      <strong data-testid={testId ? `${testId}-value` : undefined} className="mt-1.5 block font-display text-2xl leading-none text-[var(--color-text-primary)]">{i.text}</strong>
+      {i.partial && <span className="mt-1.5 block text-[length:var(--text-caption)] font-semibold text-[var(--color-warning-700)]">Parcial: lista truncada</span>}
+    </>
+  );
+  const cls = "block min-w-0 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] p-3 shadow-[var(--shadow-card)] md:p-4";
+  return to ? <Link to={to} data-testid={testId} className={`${cls} hover:border-[var(--color-navy-700)]`}>{body}</Link> : <div data-testid={testId} className={cls}>{body}</div>;
+}
+
+export function NetworkCentralSummaryPage() {
+  const { data, error, reload } = useCentralLoad(async (t) => {
+    const [offers, pending] = await Promise.all([listCentralOffers({}, t), listCentralReports("PENDING", t)]);
+    return { offers, pending };
+  }, []);
+  if (error) return <LoadError error={error} onRetry={() => void reload()} />;
+  if (!data) return <Loading />;
+  const ind = centralIndicators(data.offers, data.pending);
+  return (
+    <div className="space-y-4">
+      <SectionTitle title="Resumen" action={<RefreshButton onClick={() => void reload()} />}>Calculado en esta pantalla con las listas que ya da el servidor (sin endpoint de indicadores; ampliación A7).</SectionTitle>
+      {ind.offersCut && <TruncatedNotice what="ofertas" />}
+      {ind.reportsCut && <TruncatedNotice what="reportes pendientes" />}
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-4 md:gap-3">
+        <IndicatorTile i={ind.pendingReports} to={`${BASE}/reportes`} testId="ind-pending" />
+        <IndicatorTile i={ind.offersWithReports} to={`${BASE}/reportes`} testId="ind-offers-reported" />
+        <IndicatorTile i={ind.countingReports} testId="ind-counting" />
+        <IndicatorTile i={ind.totalOffers} to={`${BASE}/ofertas`} testId="ind-offers" />
+      </div>
+      <Card className="space-y-3">
+        <h3 className="font-sans text-[length:0.9375rem] font-semibold">Ofertas por estado</h3>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+          {ind.byStatus.map((i, n) => <IndicatorTile key={i.label} i={i} to={`${BASE}/ofertas?estado=${CENTRAL_OFFER_STATUSES[n]}`} testId={`ind-status-${CENTRAL_OFFER_STATUSES[n]}`} />)}
+        </div>
+        {ind.pausedBy.length > 0 && (
+          <div>
+            <p className="mb-1.5 text-[length:var(--text-small)] font-medium">En pausa, por motivo</p>
+            <ul className="divide-y divide-[var(--color-border)] rounded-[var(--radius-md)] border border-[var(--color-border)]">
+              {ind.pausedBy.map((i) => <li key={i.label} className="flex items-center justify-between gap-3 px-3 py-2 text-[length:var(--text-small)]"><span>{i.label}</span><strong>{i.text}</strong></li>)}
+            </ul>
+          </div>
+        )}
+      </Card>
+      <div className="grid gap-3 md:grid-cols-2">
+        <Card className="space-y-2">
+          <h3 className="font-sans text-[length:0.9375rem] font-semibold">Reportes pendientes por motivo</h3>
+          {ind.reasons.length === 0 ? <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">No hay reportes pendientes.</p> : (
+            <ul className="divide-y divide-[var(--color-border)]">{ind.reasons.map((i) => <li key={i.label} className="flex items-center justify-between gap-3 py-2 text-[length:var(--text-small)]"><span>{i.label}</span><strong>{i.text}</strong></li>)}</ul>
+          )}
+        </Card>
+        <Card className="space-y-2">
+          <h3 className="font-sans text-[length:0.9375rem] font-semibold">Actividad visible</h3>
+          <ul className="divide-y divide-[var(--color-border)]">
+            {[ind.organizations, ind.applications].map((i) => <li key={i.label} className="flex items-center justify-between gap-3 py-2 text-[length:var(--text-small)]"><span>{i.label}</span><strong>{i.text}</strong></li>)}
+          </ul>
+          <p className="text-[length:var(--text-caption)] text-[var(--color-text-muted)]">No se muestran organizaciones con Network ni identidades por vencer: exigiría consultar cada organización (ampliaciones A4 y A5). Se consultan en la ficha de cada una.</p>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------------------------------------ C2 · Ofertas
+function OfferRowMeta({ o }: { o: CentralOffer }) {
+  return (
+    <div className="flex flex-wrap gap-x-4 gap-y-1 text-[length:var(--text-small)] text-[var(--color-text-secondary)]">
+      <span className="inline-flex items-center gap-1"><MapPin size={14} aria-hidden />{o.municipality}</span>
+      <span className="inline-flex items-center gap-1"><CalendarClock size={14} aria-hidden />{formatMoment(o.startsAt)}</span>
+      <span className="inline-flex items-center gap-1"><Wallet size={14} aria-hidden />{centralPayLabel(o)}</span>
+      <span className="inline-flex items-center gap-1"><Users size={14} aria-hidden />{o.applications} solicitudes · {o.seats} {o.seats === 1 ? "plaza" : "plazas"}</span>
+    </div>
+  );
+}
+const ReportsChip = ({ n }: { n: number }) => n > 0 ? <Chip tone="danger" testId="offer-reports">{n} {n === 1 ? "reporte pendiente" : "reportes pendientes"}</Chip> : null;
+const detailHref = (o: Pick<CentralOffer, "id" | "organizationId">) => `${BASE}/ofertas/${encodeURIComponent(o.id)}?organizacion=${encodeURIComponent(o.organizationId)}`;
+
+export function NetworkCentralOffersPage() {
+  const [params, setParams] = useSearchParams();
+  const status = CENTRAL_OFFER_STATUSES.includes(params.get("estado") as never) ? params.get("estado") : null;
+  const organizationId = params.get("organizacion");
+  const { data, error, reload } = useCentralLoad((t) => listCentralOffers({ status, organizationId }, t), [status, organizationId]);
+  const orgs = useCentralLoad((t) => listPlatformOrganizations(t), []);
+  const set = (k: string, v: string) => { const p = new URLSearchParams(params); if (v) p.set(k, v); else p.delete(k); setParams(p, { replace: true }); };
+  return (
+    <div className="space-y-4">
+      <SectionTitle title="Ofertas publicadas" action={<RefreshButton onClick={() => void reload()} />}>Todas las ofertas que no son borradores, de la más reciente a la más antigua. Abre una para ver sus acciones.</SectionTitle>
+      <Card className="grid gap-3 sm:grid-cols-2">
+        <Select data-testid="filter-status" label="Estado" value={status ?? ""} onChange={(e) => set("estado", e.target.value)}>
+          <option value="">Todos los estados</option>
+          {CENTRAL_OFFER_STATUSES.map((s) => <option key={s} value={s}>{offerStatusLabel(s)}</option>)}
+        </Select>
+        <Select data-testid="filter-org" label="Organización" value={organizationId ?? ""} onChange={(e) => set("organizacion", e.target.value)}>
+          <option value="">Todas las organizaciones</option>
+          {(orgs.data ?? []).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+        </Select>
+      </Card>
+      {error ? <LoadError error={error} onRetry={() => void reload()} /> : !data ? <Loading /> : (
+        <>
+          {isTruncated(data) && <TruncatedNotice what="ofertas" />}
+          {data.length === 0 ? <Card className="py-8 text-center text-[length:var(--text-small)] text-[var(--color-text-secondary)]" data-testid="offers-empty">No hay ofertas con estos filtros.</Card> : (
+            <>
+              <ul className="grid gap-3 lg:hidden" data-testid="offer-cards">
+                {data.map((o) => (
+                  <li key={o.id}>
+                    <Link to={detailHref(o)} data-testid="offer-card" className="block rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-card)]">
+                      <div className="flex flex-wrap items-center gap-2"><Chip tone={OFFER_TONE[o.status] ?? "muted"}>{offerStatusLabel(o.status)}</Chip><ReportsChip n={o.pendingReports} /></div>
+                      <p className="mt-2 font-semibold text-[var(--color-text-primary)]">{o.title}</p>
+                      <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">{o.organizationName}</p>
+                      {o.pausedReason && <p className="mt-1 text-[length:var(--text-small)] text-[var(--color-warning-700)]">{pausedLabel(o.pausedReason)}</p>}
+                      <div className="mt-2"><OfferRowMeta o={o} /></div>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              <div className="hidden overflow-x-auto rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-card)] lg:block">
+                <table className="w-full text-left text-[length:var(--text-small)]" data-testid="offer-table">
+                  <thead className="bg-[var(--color-ivory-50)] text-[var(--color-text-secondary)]"><tr>{["Oferta", "Organización", "Estado", "Inicio", "Paga", "Solicitudes", "Reportes"].map((h) => <th key={h} scope="col" className="px-3 py-2.5 font-semibold">{h}</th>)}</tr></thead>
+                  <tbody className="divide-y divide-[var(--color-border)]">
+                    {data.map((o) => (
+                      <tr key={o.id} className={o.pendingReports > 0 ? "bg-[var(--color-danger-100)]/30" : ""}>
+                        <td className="px-3 py-2.5"><Link to={detailHref(o)} className="font-semibold text-[var(--color-navy-800)] underline-offset-2 hover:underline">{o.title}</Link><span className="block text-[var(--color-text-secondary)]">{o.municipality}</span></td>
+                        <td className="px-3 py-2.5">{o.organizationName}</td>
+                        <td className="px-3 py-2.5"><Chip tone={OFFER_TONE[o.status] ?? "muted"}>{offerStatusLabel(o.status)}</Chip>{o.pausedReason && <span className="mt-1 block text-[length:var(--text-caption)] text-[var(--color-text-secondary)]">{pausedLabel(o.pausedReason)}</span>}</td>
+                        <td className="px-3 py-2.5 whitespace-nowrap">{formatMoment(o.startsAt)}</td>
+                        <td className="px-3 py-2.5 whitespace-nowrap">{centralPayLabel(o)}</td>
+                        <td className="px-3 py-2.5">{o.applications} · {o.seats} {o.seats === 1 ? "plaza" : "plazas"}</td>
+                        <td className="px-3 py-2.5">{o.pendingReports > 0 ? <ReportsChip n={o.pendingReports} /> : "—"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+export function NetworkCentralOfferPage() {
+  const { offerId = "" } = useParams();
+  const [params] = useSearchParams();
+  const organizationId = params.get("organizacion");
+  const toast = useToast();
+  const [acting, setActing] = useState<OfferActionOption | null>(null);
+  const { data, error, reload } = useCentralLoad((t) => listCentralOffers({ organizationId }, t), [organizationId]);
+  const offer = data?.find((o) => o.id === offerId) ?? null;
+  const back = <Link to={`${BASE}/ofertas`} className="inline-flex min-h-11 items-center gap-1.5 text-[length:var(--text-small)] text-[var(--color-text-secondary)]"><ArrowLeft size={16} aria-hidden /> Ofertas</Link>;
+  if (error) return <div className="space-y-3">{back}<LoadError error={error} onRetry={() => void reload()} /></div>;
+  if (!data) return <Loading />;
+  if (!offer) return (
+    <div className="space-y-3">{back}
+      <Card className="space-y-2 py-6 text-center" data-testid="offer-not-found">
+        <p className="font-medium">No encontramos esta oferta</p>
+        <p className="mx-auto max-w-[52ch] text-[length:var(--text-small)] text-[var(--color-text-secondary)]">{isTruncated(data)
+          ? "El servidor solo devuelve las 200 ofertas más recientes y esta no está entre ellas (ampliación A6, paginación). Búscala filtrando por su organización."
+          : "Puede ser un borrador (Central no ve borradores) o un enlace que ya no es válido."}</p>
+      </Card>
+    </div>
+  );
+  const actions = centralOfferActions(offer);
+  async function act(reason: string) {
+    const token = getToken();
+    if (!token || !acting) return;
+    await centralOfferAction(offer!.id, acting.action, reason, token);
+    const fresh = await listCentralOffers({ organizationId: offer!.organizationId }, token).catch(() => null);
+    const now = fresh?.find((o) => o.id === offer!.id);
+    await reload();
+    toast.show(now ? `Hecho. Estado actual según el servidor: ${offerStatusLabel(now.status)}${now.pausedReason ? ` (${pausedLabel(now.pausedReason)})` : ""}.` : "Hecho.", "success");
+  }
+  return (
+    <div className="space-y-4">
+      {back}
+      <Card className="space-y-3">
+        <div className="flex flex-wrap items-center gap-2"><Chip tone={OFFER_TONE[offer.status] ?? "muted"} testId="offer-status">{offerStatusLabel(offer.status)}</Chip><ReportsChip n={offer.pendingReports} /></div>
+        <div><h2 className="font-display text-[var(--text-h3)]">{offer.title}</h2><p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">{offer.organizationName}</p></div>
+        {offer.pausedReason && <Notice tone="warning" testId="offer-paused-reason">{pausedLabel(offer.pausedReason)}</Notice>}
+        <OfferRowMeta o={offer} />
+        <dl className="grid gap-x-4 gap-y-1 text-[length:var(--text-small)] sm:grid-cols-2">
+          <div><dt className="inline text-[var(--color-text-secondary)]">Publicada: </dt><dd className="inline">{formatInstant(offer.publishedAt)}</dd></div>
+          <div><dt className="inline text-[var(--color-text-secondary)]">Deja de recibir solicitudes: </dt><dd className="inline">{formatInstant(offer.expiresAt)}</dd></div>
+        </dl>
+        {offer.pendingReports > 0 && <Link data-testid="offer-reports-link" to={`${BASE}/reportes?oferta=${encodeURIComponent(offer.id)}`} className="inline-flex min-h-11 items-center gap-1 font-semibold text-[var(--color-navy-800)]">Ver sus reportes pendientes <ChevronRight size={16} aria-hidden /></Link>}
+      </Card>
+      <Card className="space-y-3">
+        <h3 className="font-sans text-[length:0.9375rem] font-semibold">Decisiones de ETNARA Central</h3>
+        {actions.length === 0 ? <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]" data-testid="no-actions">No hay acciones disponibles para una oferta en este estado.</p> : (
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+            {actions.map((a) => <Button key={a.action} data-testid={`action-${a.action}`} variant={a.danger ? "danger" : "secondary"} onClick={() => setActing(a)}>{a.label}</Button>)}
+          </div>
+        )}
+        <p className="text-[length:var(--text-caption)] text-[var(--color-text-muted)]">Una decisión cada vez, con motivo y confirmación. Si el estado cambió desde que cargaste la página, el servidor la rechaza y se muestra el estado real.</p>
+      </Card>
+      {acting && (
+        <CentralConfirm title={`${acting.label}: «${offer.title}»`} effect={acting.effect} conditional={acting.conditional} danger={acting.danger}
+          confirmLabel={acting.label} reason={{ label: "Motivo (10 a 300 caracteres)" }} reasonNote={OFFER_REASON_NOT_STORED}
+          onConfirm={act} onError={(e) => { if ((e as { code?: string })?.code === "NETWORK_ACTION_INVALID") void reload(); }} onClose={() => setActing(null)} />
+      )}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------------------------------------ C3 · Reportes
+const REPORT_TABS: ReadonlyArray<{ id: ReportStatus; label: string }> = [
+  { id: "PENDING", label: "Pendientes" }, { id: "UPHELD", label: "Mantenidos" }, { id: "DISMISSED", label: "Descartados" },
+];
+function ReportItem({ r, onDecide }: { r: CentralReport; onDecide?: (r: CentralReport, d: "UPHELD" | "DISMISSED") => void }) {
+  const note = redactReporterNote(r.note);
+  return (
+    <li className="space-y-2 py-3" data-testid="report-item">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-medium">{reportReasonLabel(r.reason)}</span>
+        <Chip tone={r.status === "PENDING" ? "action" : r.status === "UPHELD" ? "danger" : "muted"}>{reportStatusLabel(r.status)}</Chip>
+        <Chip tone={r.countsForPause ? "info" : "muted"} testId="counts-for-pause">{r.countsForPause ? "Cuenta para retener" : "No cuenta para retener"}</Chip>
+        <span className="text-[length:var(--text-caption)] text-[var(--color-text-secondary)]">{formatReportDay(r.createdAt)}</span>
+      </div>
+      {!r.countsForPause && <p className="text-[length:var(--text-caption)] text-[var(--color-text-secondary)]">Llega a Central igual, pero no suma para la retención automática (la cuenta tenía menos de 48 h al reportar).</p>}
+      {note.text && (
+        <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-ivory-50)] p-3" data-testid="report-note">
+          <p className="mb-1 text-[length:var(--text-caption)] font-semibold text-[var(--color-text-secondary)]">Nota de quien reportó{note.redacted ? " (con datos ocultos)" : ""}</p>
+          <p className="whitespace-pre-line break-words text-[length:var(--text-small)]">{note.text}</p>
+        </div>
+      )}
+      {onDecide && r.status === "PENDING" && (
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Button variant="danger" data-testid="uphold" onClick={() => onDecide(r, "UPHELD")}>Mantener (cierra la oferta)</Button>
+          <Button variant="secondary" data-testid="dismiss" onClick={() => onDecide(r, "DISMISSED")}>Descartar</Button>
+        </div>
+      )}
+    </li>
+  );
+}
+
+export function NetworkCentralReportsPage() {
+  const [params, setParams] = useSearchParams();
+  const status = (REPORT_TABS.find((t) => t.id === params.get("estado"))?.id ?? "PENDING") as ReportStatus;
+  const offerId = params.get("oferta");
+  const toast = useToast();
+  const [deciding, setDeciding] = useState<{ r: CentralReport; d: "UPHELD" | "DISMISSED" } | null>(null);
+  const { data, error, reload } = useCentralLoad((t) => listCentralReports(status, t), [status]);
+  const settings = useCentralLoad((t) => getCentralSettings(t), []);
+  const shown = useMemo(() => (data ?? []).filter((r) => !offerId || r.offerId === offerId), [data, offerId]);
+  const groups = useMemo(() => groupReports(shown), [shown]);
+  const setTab = (id: string) => { const p = new URLSearchParams(params); p.set("estado", id); setParams(p, { replace: true }); };
+  const clearOffer = () => { const p = new URLSearchParams(params); p.delete("oferta"); setParams(p, { replace: true }); };
+  async function decide() {
+    const token = getToken();
+    if (!token || !deciding) return;
+    await reviewCentralReport(deciding.r.id, deciding.d, token);
+    await reload();
+    toast.show(deciding.d === "UPHELD" ? "Reporte mantenido. Revisa el estado de la oferta en «Ofertas»." : "Reporte descartado.", "success");
+  }
+  return (
+    <div className="space-y-4">
+      <SectionTitle title="Reportes" action={<RefreshButton onClick={() => void reload()} />}>Agrupados por oferta. Quien reportó nunca aparece: el servidor no lo envía y esta pantalla no lo pide.</SectionTitle>
+      <div role="tablist" aria-label="Estado de los reportes" className="flex gap-1 overflow-x-auto">
+        {REPORT_TABS.map((t) => (
+          <button key={t.id} role="tab" type="button" aria-selected={t.id === status} data-testid={`tab-${t.id}`} onClick={() => setTab(t.id)}
+            className={`min-h-11 shrink-0 rounded-[var(--radius-pill)] border px-4 text-[length:var(--text-small)] font-semibold ${t.id === status ? "border-[var(--color-navy-950)] bg-[var(--color-navy-950)] text-white" : "border-[var(--color-border)] bg-[var(--color-surface)]"}`}>{t.label}</button>
+        ))}
+      </div>
+      {offerId && <Notice testId="offer-filter">Solo los reportes de una oferta. <button type="button" className="min-h-11 font-semibold text-[var(--color-navy-800)] underline" onClick={clearOffer}>Ver todos</button></Notice>}
+      <Notice tone="warning" testId="note-warning">{NOTE_WARNING}</Notice>
+      {error ? <LoadError error={error} onRetry={() => void reload()} /> : !data ? <Loading /> : (
+        <>
+          {isTruncated(data) && <TruncatedNotice what={`reportes ${REPORT_STATUS_LABELS[status].toLowerCase()}s`} />}
+          {groups.length === 0 ? <Card className="py-8 text-center text-[length:var(--text-small)] text-[var(--color-text-secondary)]" data-testid="reports-empty">{offerId && isTruncated(data) ? "Esta oferta no aparece entre los 200 reportes más recientes." : "No hay reportes aquí."}</Card> : groups.map((g) => (
+            <Card key={g.offerId} className="space-y-1" data-testid="report-group">
+              <div className="flex flex-wrap items-center gap-2"><Chip tone={OFFER_TONE[g.offerStatus] ?? "muted"}>{offerStatusLabel(g.offerStatus)}</Chip>{status === "PENDING" && <span className="text-[length:var(--text-caption)] text-[var(--color-text-secondary)]">{g.reports.length} {g.reports.length === 1 ? "pendiente" : "pendientes"} · {g.countsForPause} {g.countsForPause === 1 ? "cuenta" : "cuentan"} para retener{settings.data ? ` (umbral: ${settings.data.reportPauseThreshold} personas)` : ""}</span>}</div>
+              <h3 className="font-semibold text-[var(--color-text-primary)]">{g.offerTitle}</h3>
+              <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">{g.organizationName}</p>
+              <ul className="divide-y divide-[var(--color-border)]">{g.reports.map((r) => <ReportItem key={r.id} r={r} onDecide={status === "PENDING" ? (rr, d) => setDeciding({ r: rr, d }) : undefined} />)}</ul>
+            </Card>
+          ))}
+          {status !== "PENDING" && <p className="text-[length:var(--text-caption)] text-[var(--color-text-muted)]">El servidor no devuelve cuándo ni quién decidió cada reporte, ni un motivo (ampliaciones A2 y A3).</p>}
+        </>
+      )}
+      {deciding && (
+        <CentralConfirm title={deciding.d === "UPHELD" ? "Mantener el reporte" : "Descartar el reporte"} danger={deciding.d === "UPHELD"}
+          confirmLabel={deciding.d === "UPHELD" ? "Mantener y cerrar la oferta" : "Descartar"}
+          effect={deciding.d === "UPHELD" ? upheldEffect(deciding.r) : dismissedEffect(deciding.r, settings.data?.reportPauseThreshold ?? null)}
+          reasonNote="El servidor registra quién decidió, pero hoy no admite un motivo ni deja consultar la decisión (ampliaciones A2 y A3)."
+          onConfirm={async () => decide()} onError={(e) => { if ((e as { code?: string })?.code === "NETWORK_REPORT_ALREADY_REVIEWED") void reload(); }} onClose={() => setDeciding(null)}>
+          <p className="text-[length:var(--text-small)]"><strong>{deciding.r.offerTitle}</strong> · {deciding.r.organizationName}<br />Motivo del reporte: {reportReasonLabel(deciding.r.reason)}</p>
+        </CentralConfirm>
+      )}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------------------------------------ C6 · Límites
+const KEYS = Object.keys(SETTINGS_RANGES) as SettingsKey[];
+const asForm = (s: CentralSettings) => Object.fromEntries(KEYS.map((k) => [k, String(s[k])])) as Record<SettingsKey, string>;
+
+export function NetworkCentralSettingsPage() {
+  const toast = useToast();
+  const { data, error, reload } = useCentralLoad((t) => getCentralSettings(t), []);
+  const [form, setForm] = useState<Record<SettingsKey, string> | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [problems, setProblems] = useState<string[]>([]);
+  if (error) return <LoadError error={error} onRetry={() => void reload()} />;
+  if (!data) return <Loading />;
+  const values = form ?? asForm(data);
+  const changed = KEYS.filter((k) => values[k].trim() !== String(data[k]));
+  function review() {
+    const p = settingsProblems(values);
+    setProblems(p);
+    if (p.length === 0 && changed.length > 0) setConfirming(true);
+  }
+  async function save() {
+    const token = getToken();
+    if (!token) return;
+    await putCentralSettings(settingsPayload(values), token);
+    setForm(null);
+    await reload();
+    toast.show("Límites actualizados.", "success");
+  }
+  return (
+    <div className="space-y-4">
+      <SectionTitle title="Límites operativos">Se aplican a todas las organizaciones y cuidadoras de Network.</SectionTitle>
+      <Card className="space-y-4">
+        {KEYS.map((k) => (
+          <Input key={k} data-testid={`limit-${k}`} label={`${SETTINGS_RANGES[k].label} (${SETTINGS_RANGES[k].min}–${SETTINGS_RANGES[k].max})`} inputMode="numeric"
+            value={values[k]} onChange={(e) => setForm({ ...values, [k]: e.target.value })} hint={SETTINGS_RANGES[k].help} />
+        ))}
+        {problems.length > 0 && <InlineError>{problems.join(" ")}</InlineError>}
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Button data-testid="limits-save" disabled={changed.length === 0} onClick={review}>Revisar y guardar</Button>
+          {form && <Button variant="ghost" onClick={() => { setForm(null); setProblems([]); }}>Deshacer cambios</Button>}
+        </div>
+        <p className="text-[length:var(--text-caption)] text-[var(--color-text-muted)]" data-testid="limits-updated">Último cambio: {formatInstant(data.updatedAt)}. El servidor guarda quién lo hizo, pero no lo muestra ni conserva los valores anteriores (ampliación A8).</p>
+      </Card>
+      {confirming && (
+        <CentralConfirm title="Cambiar límites operativos" confirmLabel="Guardar límites" onConfirm={async () => save()} onClose={() => setConfirming(false)}
+          effect={<ul className="list-disc space-y-2 pl-5">{changed.map((k) => <li key={k}><strong>{SETTINGS_RANGES[k].label}:</strong> {data[k]} → {values[k].trim()}. {SETTINGS_RANGES[k].help}</li>)}</ul>}
+          reasonNote="Este cambio no admite motivo y no queda historial de valores: solo el último valor, la fecha y quién lo hizo (ampliación A8)." />
+      )}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------------------------------------ C7 · Auditoría disponible
+const GAPS: ReadonlyArray<{ id: string; title: string; text: string }> = [
+  { id: "A1", title: "Motivo de pausar, reanudar o cerrar ofertas", text: "El servidor lo exige pero no lo guarda. Solo queda que la acción ocurrió y quién la hizo, en un registro que hoy no se puede leer." },
+  { id: "A2", title: "Motivo de la moderación de reportes", text: "Mantener o descartar un reporte no admite motivo." },
+  { id: "A3", title: "Registro de eventos de Network", text: "La tabla de eventos existe (publicaciones, pausas, cierres, decisiones de Central), pero no hay forma de consultarla." },
+  { id: "A8", title: "Historial de límites operativos", text: "Solo se conserva el último valor; no los anteriores ni el motivo del cambio." },
+];
+export function NetworkCentralAuditPage() {
+  const settings = useCentralLoad((t) => getCentralSettings(t), []);
+  const reports = useCentralLoad((t) => listCentralReports(null, t), []);
+  const navigate = useNavigate();
+  const counts = reports.data ? (["PENDING", "UPHELD", "DISMISSED"] as const).map((s) => ({ s, n: reports.data!.filter((r) => r.status === s).length })) : null;
+  return (
+    <div className="space-y-4">
+      <SectionTitle title="Auditoría disponible">Solo lo que hoy se puede leer. Nada de esta pantalla se reconstruye ni se completa por su cuenta.</SectionTitle>
+      <Card className="space-y-3" data-testid="audit-available">
+        <h3 className="font-sans text-[length:0.9375rem] font-semibold">Se puede consultar</h3>
+        <ul className="space-y-3 text-[length:var(--text-small)]">
+          <li><strong>Identidad de cada organización:</strong> quién verificó, quién revocó y con qué motivo (hasta 20 verificaciones). Está en la ficha de cada organización.
+            <div className="mt-1"><Button variant="secondary" onClick={() => navigate("/platform/organizations")}>Ir a Organizaciones</Button></div></li>
+          <li><strong>Productos de cada organización:</strong> cada cambio de Care y Network con quién lo hizo y su motivo (últimos 50). También en la ficha.</li>
+          <li><strong>Límites operativos:</strong> {settings.error ? "no se pudo cargar." : settings.data ? `último cambio el ${formatInstant(settings.data.updatedAt)}.` : "cargando…"}</li>
+          <li data-testid="audit-reports"><strong>Estado de los reportes:</strong> {reports.error ? "no se pudo cargar." : !counts ? "cargando…" : counts.map((c) => `${c.n}${isTruncated(reports.data) ? "+" : ""} ${REPORT_STATUS_LABELS[c.s].toLowerCase()}${c.n === 1 ? "" : "s"}`).join(" · ")}{isTruncated(reports.data) && " (parcial: la lista llegó a 200)"}. Sin fecha ni autor de cada decisión.</li>
+        </ul>
+      </Card>
+      <Card className="space-y-3" data-testid="audit-gaps">
+        <h3 className="font-sans text-[length:0.9375rem] font-semibold">No se puede consultar todavía</h3>
+        <ul className="space-y-3">
+          {GAPS.map((g) => <li key={g.id} className="text-[length:var(--text-small)]"><Chip tone="action">{g.id}</Chip> <strong>{g.title}.</strong> {g.text}</li>)}
+        </ul>
+        <p className="text-[length:var(--text-caption)] text-[var(--color-text-muted)]">Son requisitos obligatorios antes de la apertura comercial de Network. Ninguno se simula en esta pantalla.</p>
+      </Card>
+    </div>
+  );
+}

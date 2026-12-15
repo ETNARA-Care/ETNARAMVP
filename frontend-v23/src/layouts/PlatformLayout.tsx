@@ -1,7 +1,7 @@
 import { Link, NavLink, Outlet } from "react-router-dom";
 import { LanguageSwitcher } from "@/features/i18n/LanguageSwitcher";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, Building2, FileSignature, LayoutDashboard, LogOut, RadioTower } from "lucide-react";
+import { ArrowLeft, Briefcase, Building2, FileSignature, LayoutDashboard, LogOut, RadioTower } from "lucide-react";
 import { Avatar, IconButton } from "@/components/ui";
 import { useAuth } from "@/auth/AuthProvider";
 import { NotificationBell } from "@/features/notifications/NotificationBell";
@@ -13,6 +13,8 @@ const NAV = [
   { to: "/platform/tower", end: false, icon: RadioTower, labelKey: "tower", shortKey: "towerShort" },
   // Módulo contractual (Etapa 2): consulta de solo lectura; con el módulo apagado la página lo indica.
   { to: "/platform/contracts", end: false, icon: FileSignature, labelKey: "contracts", shortKey: "contractsShort" },
+  // N4 · ETNARA Network (198): supervisión de ofertas, reportes, límites y auditoría disponible. Solo Central.
+  { to: "/platform/network", end: false, icon: Briefcase, labelKey: "network", shortKey: "networkShort" },
 ] as const;
 
 // Tablet / desktop: tabs under the header (unchanged).
@@ -69,7 +71,7 @@ export function PlatformLayout() {
 
       <nav data-ui="platform-bottom-nav" aria-label={t("platform.nav")}
         className="fixed inset-x-0 bottom-0 z-[var(--z-header)] border-t border-white/10 bg-[var(--color-navy-950)]/95 px-2 pt-1.5 pb-[max(.5rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(12,24,48,.18)] backdrop-blur md:hidden">
-        <div className="mx-auto grid w-full max-w-[28rem] grid-cols-4 gap-1">
+        <div className="mx-auto grid w-full max-w-[30rem] grid-cols-5 gap-1">
           {NAV.map(({ to, end, icon: Icon, shortKey }) => (
             <NavLink key={to} to={to} end={end} className={bottomNavClass}>
               {({ isActive }) => (

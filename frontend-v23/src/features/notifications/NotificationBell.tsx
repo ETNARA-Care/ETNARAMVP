@@ -7,6 +7,7 @@ import { useNotifications } from "./useNotifications";
 import { notificationTime } from "./notificationTime";
 import { isNetworkCaregiverNotice } from "@/api/networkRules";
 import { isNetworkAdminNotice, networkAdminNoticeTarget } from "@/api/networkAdminRules";
+import { isNetworkCentralNotice, networkCentralNoticeTarget } from "@/api/networkCentralRules";
 import { AGENCY_NETWORK_BASE, canAdministerNetwork, isNetworkOnly, NETWORK_ONLY_BASE } from "@/auth/products";
 import { useAuth } from "@/auth/AuthProvider";
 
@@ -32,6 +33,8 @@ export function NotificationBell({ onDark = false }: { onDark?: boolean } = {}) 
     // (no puede restablecerla: lo hace ETNARA). Nunca menciona fotos ni retenciones.
     if (type === "PLATFORM_AGENCY_NO_ACTIVE_ADMIN") { navigate("/platform/organizations"); return; }
     if (type === "AGENCY_NO_ACTIVE_ADMIN") return;
+    // N4 · nuevo reporte de una oferta de Network: Central abre los reportes pendientes de esa oferta.
+    if (isNetworkCentralNotice(type)) { navigate(networkCentralNoticeTarget(entityType, entityId)); return; }
 
     // PR 5 · Wallet. La cuidadora abre su cartera (nunca un documento); la organización, su sección de credenciales.
     if (type === "WALLET_CREDENTIAL_EXPIRING" || type === "WALLET_CREDENTIAL_EXPIRED") {
