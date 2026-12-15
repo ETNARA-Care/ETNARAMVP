@@ -2,6 +2,7 @@
 
 - **Fecha:** 14-dic-2026.
 - **Autorizado (19:40):** solo preparar el plan. No se escribe código hasta que se apruebe.
+- **Aprobado (20:16)** con condiciones: productos en solo lectura **sin** variable de compilación (sustituye la propuesta de §10.1); A1, A2, A3 y A8 obligatorias antes de la apertura comercial, A5 y A6 de prioridad alta, y A4 y A7 de prioridad media. Implementado en la rama `claude/n4-network-central`.
 - **Rama:** `claude/n4-network-central-plan`, apilada sobre N3 (`b1c8c1a`) sin modificarlo. Solo contiene este plan.
 - **Contratos:** backend N1 en `84aeac1` (migración 198) y migración 197 (productos), leídos en solo lectura.
 - **Sin tocar:** N1, N2, N3, producción, staging, respaldos e interruptores.
