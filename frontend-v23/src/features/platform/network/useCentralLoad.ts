@@ -12,9 +12,10 @@ export function useCentralLoad<T>(load: (token: string) => Promise<T>, deps: unk
     const token = getToken();
     const mine = ++seq.current;
     setError(null);
-    if (!token) { setError({ status: 403 }); return; }
-    try { const r = await run(token); if (mine === seq.current) setData(r); }
-    catch (e) { if (mine === seq.current) { setError(e); setData(null); } }
+    if (!token) { setError({ status: 403 }); return false; }
+    // Devuelve si la recarga tuvo éxito (N5B: para no anunciar una recarga que falló).
+    try { const r = await run(token); if (mine === seq.current) setData(r); return true; }
+    catch (e) { if (mine === seq.current) { setError(e); setData(null); } return false; }
   }, [run]);
   useEffect(() => { setData(null); void reload(); }, [reload]);
   return { data, error, reload, setData };

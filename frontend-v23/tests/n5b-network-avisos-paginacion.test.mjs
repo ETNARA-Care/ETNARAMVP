@@ -80,8 +80,9 @@ test("auditoría: aviso de filas tardías cuando el conteo del servidor no coinc
   assert.match(pages, /data-testid="audit-late-bottom"|testId="audit-late-bottom"/);
   assert.match(pages, /data-testid="audit-late-reload"[^>]*onClick=\{\(\) => void restart\(\)\}/);
   // R2: recargar lleva el foco a la primera fila y lo anuncia; un cursor caducado vuelve al principio con su explicación.
-  assert.match(pages, /setAnnounce\(message\);\n\s+requestAnimationFrame\(\(\) => \(listRef\.current\?\.children\[0\]/);
-  assert.match(pages, /code === "NETWORK_AUDIT_CURSOR_EXPIRED"\) \{ void restart\(CENTRAL_MESSAGES\.NETWORK_AUDIT_CURSOR_EXPIRED\)/);
+  // Solo se anuncia (y se enfoca) si la recarga tuvo éxito; el cursor caducado se explica también de forma visible.
+  assert.match(pages, /if \(!\(await first\.reload\(\)\)\) return;\n\s+setAnnounce\(message\);\n\s+if \(visible\) setRestartNotice\(message\);\n\s+requestAnimationFrame\(\(\) => \(listRef\.current\?\.children\[0\]/);
+  assert.match(pages, /code === "NETWORK_AUDIT_CURSOR_EXPIRED"\) \{ void restart\(CENTRAL_MESSAGES\.NETWORK_AUDIT_CURSOR_EXPIRED, true\)/);
   assert.match(r.AUDIT_LATE_ROWS, /Recarga desde el principio/);
 });
 

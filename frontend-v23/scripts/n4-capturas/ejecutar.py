@@ -742,9 +742,11 @@ def interaccion():
         ctx, pg, be, errs3 = open_page(b, "/platform/network/auditoria", {"manyAudit": True, "auditExpired": True})
         pg.get_by_test_id("audit-more").click()
         expect(pg.get_by_test_id("audit-announce")).to_contain_text("Pasó más de media hora")
+        expect(pg.get_by_test_id("audit-restarted")).to_contain_text("Pasó más de media hora")
         expect(pg.get_by_test_id("audit-item")).to_have_count(50)
         pg.get_by_test_id("audit-more").click()
         expect(pg.get_by_test_id("audit-item")).to_have_count(100)
+        expect(pg.get_by_test_id("audit-restarted")).to_have_count(0)
         ctx.close()
         assert not errs and not errs2 and not errs3, errs + errs2 + errs3
         return ["foco en el primer reporte nuevo por id", "recargar auditoría: foco en la primera fila y anuncio", "cursor caducado: vuelve al principio y lo explica"]

@@ -404,7 +404,7 @@ export function NetworkCentralReportsPage() {
     if (!deciding) return;
     await reviewCentralReport(deciding.r.id, deciding.d, token, choice ?? (caps.auditV2 ? reason : undefined));
     await reload();
-    toast.show(`${deciding.d === "UPHELD" ? "Reporte mantenido. Revisa el estado de la oferta en «Ofertas»." : "Reporte descartado."}${caps.pagedLists && paged.cursor !== undefined && (paged.items?.length ?? 0) > 50 ? " La lista se actualizó desde el principio." : ""}`, "success");
+    toast.show(`${deciding.d === "UPHELD" ? "Reporte mantenido. Revisa el estado de la oferta en «Ofertas»." : "Reporte descartado."}${caps.pagedLists && (paged.items?.length ?? 0) > 50 ? " La lista se actualizó desde el principio." : ""}`, "success");
   }
   return (
     <div className="space-y-4">
@@ -609,6 +609,8 @@ function AuditList({ filters, compact = false }: { filters: { organizationId?: s
   const [loadingMore, setLoadingMore] = useState(false);
   const [moreError, setMoreError] = useState<string | null>(null);
   const [announce, setAnnounce] = useState("");
+  // 214: explicación visible de por qué la lista volvió al principio (cursor caducado); se quita en la siguiente acción.
+  const [restartNotice, setRestartNotice] = useState<string | null>(null);
   const listRef = useRef<HTMLUListElement>(null);
   if (first.error) return <LoadError compact error={first.error} onRetry={() => void first.reload()} />;
   if (!first.data) return <Loading className="h-24" />;
@@ -622,7 +624,7 @@ function AuditList({ filters, compact = false }: { filters: { organizationId?: s
     const token = getToken();
     if (!token) { setMoreError(centralErrorMessage(NO_SESSION)); return; }
     if (!cursor) return;
-    setLoadingMore(true); setMoreError(null);
+    setLoadingMore(true); setMoreError(null); setRestartNotice(null);
     const before = items.length;
     try {
       const r = await listCentralAudit({ ...filters, cursor, limit: compact ? 20 : 50 }, token);
@@ -634,19 +636,21 @@ function AuditList({ filters, compact = false }: { filters: { organizationId?: s
       requestAnimationFrame(() => (listRef.current?.children[before] as HTMLElement | undefined)?.focus());
     } catch (e) {
       // 214: el «hasta» solo vale 30 minutos: se vuelve a la primera página y se dice por qué.
-      if ((e as { code?: string })?.code === "NETWORK_AUDIT_CURSOR_EXPIRED") { void restart(CENTRAL_MESSAGES.NETWORK_AUDIT_CURSOR_EXPIRED); return; }
+      if ((e as { code?: string })?.code === "NETWORK_AUDIT_CURSOR_EXPIRED") { void restart(CENTRAL_MESSAGES.NETWORK_AUDIT_CURSOR_EXPIRED, true); return; }
       setMoreError(centralErrorMessage(e));
     } finally { setLoadingMore(false); }
   }
   /** Recarga desde el principio y lleva el foco a la primera fila (el botón pulsado desaparece). */
-  async function restart(message = "Lista recargada desde el principio.") {
-    setMore(null); setMoreError(null);
-    await first.reload();
+  async function restart(message = "Lista recargada desde el principio.", visible = false) {
+    setMore(null); setMoreError(null); setRestartNotice(null);
+    if (!(await first.reload())) return;
     setAnnounce(message);
+    if (visible) setRestartNotice(message);
     requestAnimationFrame(() => (listRef.current?.children[0] as HTMLElement | undefined)?.focus());
   }
   return (
     <div className="space-y-2" data-testid="audit-list">
+      {restartNotice && <Notice tone="warning" testId="audit-restarted">{restartNotice}</Notice>}
       {late && (
         <Notice tone="warning" testId="audit-late">{AUDIT_LATE_ROWS}{" "}
           <button type="button" data-testid="audit-late-reload" className="min-h-11 font-semibold text-[var(--color-navy-800)] underline" onClick={() => void restart()}>Recargar desde el principio</button>
