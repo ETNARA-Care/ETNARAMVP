@@ -20,6 +20,16 @@
 - **Pruebas de integración con el backend real (N1 · 198).** Las pruebas de navegador de N2 y N3 usan un backend ficticio, que no reproduce: el límite de ofertas activas, la modalidad, todos los formatos, end_application, el filtro de texto completo, los permisos reales (RLS y roles) ni los tiempos reales de la tarea periódica. Hay que hacerlas en staging, después de desplegar N1 allí con autorización, con datos ficticios, cubriendo los 14 flujos de N3 y los de N2. Son requisito para fusionar y, sobre todo, para encender SHIFT_BOARD.
 - **N4 (Central):** los mismos dos requisitos. Su PR apunta a la rama de N3, sin CI oficial hasta cambiar la base. La integración real tiene que cubrir los 14 flujos de N4 con un usuario de plataforma de prueba.
 
+### NETWORK-N5D-MOVIL — Observaciones de usabilidad móvil de ETNARA Central · Network (para N5D; sin autorizar)
+Registradas al cerrar N5B (15-dic), con las capturas de 320–390 px. No se corrigen fuera de N5D.
+1. Pestañas de la sección: con 6 pestañas, en 390 px «Límites», «Auditoría» e «Identidades» quedan fuera de la pantalla; solo se descubren deslizando. Evaluar un indicador de desplazamiento o un selector.
+2. El aviso fijo de SHIFT_BOARD ocupa unas 5 líneas arriba de cada pestaña en móvil: el contenido real empieza bajo el primer pliegue (Identidades, Límites). Evaluar plegarlo o mostrarlo una vez.
+3. Identidades: título, descripción, botón y dos avisos antes de la lista; en 390 px la primera identidad aparece tras desplazarse.
+4. «Renovar en Organizaciones» abre la lista general: la página de Organizaciones no admite abrir una ficha por enlace (cambio fuera de Network).
+5. Resumen: con la casilla de identidades, la fila de indicadores queda impar (5 casillas en 2 columnas).
+6. Reportes agrupados: con muchas ofertas, los grupos largos alejan «Cargar más»; evaluar un resumen por grupo plegable.
+7. Compartidos de #347 que siguen: «Marcar todas» de 32 px, enlaces sin nombre accesible en avisos de Central y contraste del texto atenuado en la ficha.
+
 ### NETWORK-N5B — Frontend de N5B (214): avisos de identidad, paginación, motivos por categoría, auditoría con asOf
 - Rama claude/n5b-network-avisos-paginacion (sobre N5A), PR en borrador. NO autorizado: merge ni despliegue. Depende del backend N5B (214) y de N5A.
 - Compatible con backends de N5A y N4 (todo depende de `capabilities`).

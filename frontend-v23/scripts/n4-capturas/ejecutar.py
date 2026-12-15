@@ -608,7 +608,8 @@ def interaccion():
         expect(pg.get_by_role("dialog")).to_contain_text("al menos 10")
         pg.get_by_test_id("confirm-reason-note").fill("Hablé con Zuleika sobre la oferta")
         pg.get_by_test_id("confirm-action").click()
-        expect(pg.get_by_role("dialog").get_by_role("alert")).to_contain_text("«Zuleika» coincide con el nombre de una persona registrada")
+        expect(pg.get_by_role("dialog").get_by_role("alert")).to_contain_text("«Zuleika» parece un nombre propio")
+        expect(pg.get_by_role("dialog").get_by_role("alert")).not_to_contain_text("registrad")
         shot(pg, "i21_motivo_categoria_nombre", full=False)
         assert not be.decisions
         pg.get_by_test_id("confirm-reason-code").select_option("PAGO_ENGANOSO")
@@ -687,7 +688,7 @@ def interaccion():
         expect(items).to_have_count(3)
         expect(items.nth(0).get_by_test_id("identity-days")).to_have_text("Venció hace 4 días")
         expect(items.nth(1).get_by_test_id("identity-days")).to_have_text("Vence en 5 días")
-        expect(items.nth(1).get_by_test_id("identity-alerts")).to_contain_text("Aviso a 30 días · Aviso a 7 días")
+        expect(items.nth(1).get_by_test_id("identity-alerts")).to_contain_text("Central: Aviso a 30 días · Aviso a 7 días · Organización: Aviso a 30 días · Aviso a 7 días")
         expect(items.nth(0).get_by_test_id("identity-alerts")).to_contain_text("1 oferta pausada por identidad")
         shot(pg, "i23_identidades_movil", full=False)
         pg.get_by_test_id("identity-window").select_option("60")

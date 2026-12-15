@@ -40,10 +40,12 @@ test("el diálogo usa categorías solo con reasonCodes y envía {reasonCode, rea
   assert.match(pages, /centralOfferAction\(offer!\.id, acting\.action, choice \?\? reason, token\)/);
 });
 
-test("nombre detectado: el mensaje dice qué palabra cambiar; la palabra solo pasa si es texto corto de letras", () => {
-  const m = r.centralErrorMessage({ status: 422, code: "NETWORK_REASON_NOT_ALLOWED", category: "PERSON", word: "Rosa" });
-  assert.match(m, /«Rosa» coincide con el nombre de una persona registrada/);
-  assert.doesNotMatch(m, /report/i, "no dice que sea quien reportó");
+test("nombre detectado: el mensaje dice qué palabra cambiar SIN afirmar que pertenece a alguien registrado", () => {
+  for (const category of ["NAME", "PERSON"]) {
+    const m = r.centralErrorMessage({ status: 422, code: "NETWORK_REASON_NOT_ALLOWED", category, word: "Rosa" });
+    assert.match(m, /«Rosa» parece un nombre propio/);
+    assert.doesNotMatch(m, /registrad|report|persona de ETNARA|existe/i, "no confirma registro ni a quien reportó");
+  }
   assert.match(r.centralErrorMessage({ status: 422, code: "NETWORK_REASON_NOT_ALLOWED", category: "PHONE" }), /teléfonos/);
   assert.match(client, /\/\^\[\\p\{L\}\]\+\( \[\\p\{L\}\]\+\)\?\$\/u\.test\(b\.word\)/);
   assert.match(client, /b\.word\.length<=60/);

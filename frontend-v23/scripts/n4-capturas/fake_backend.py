@@ -124,6 +124,7 @@ REASON_FOR = {"PAUSE": _OFF, "CLOSE": _OFF, "RESUME": ["REVISION_SIN_PROBLEMAS",
               "DISMISSED": ["SIN_EVIDENCIA", "NO_INCUMPLE", "REPORTE_DUPLICADO", "OTRO"], "SET": ["AJUSTE_OPERATIVO", "PREVENCION_ABUSO", "OTRO"]}
 # Nombres de cuidadoras registradas (ficticios): en un motivo se rechazan (PERSON) diciendo la palabra.
 WORKER_NAMES = ["Zuleika"]
+ALLOWED_CAPS = {"etnara", "central", "network", "care", "ponce", "diciembre", "enero", "pr"}
 ADMIN_EMAIL = "central.ficticia@example.invalid"
 
 
@@ -256,9 +257,17 @@ class Backend:
             text = text.strip()
         if contact_problem(text):
             return None, ("NETWORK_REASON_NOT_ALLOWED", 422, {"category": contact_problem(text)})
-        for w in WORKER_NAMES:
-            if re.search(rf"\b{w}\b", text):
-                return None, ("NETWORK_REASON_NOT_ALLOWED", 422, {"category": "PERSON", **({"word": w} if self.n5b else {})})
+        if self.n5b:
+            # 214: regla fija (sin consultar el registro): palabra con mayúscula a media frase que no está en la lista.
+            toks = list(re.finditer(r"([^\W\d_]+)", text))
+            for i, m in enumerate(toks):
+                w, before = m.group(1), text[:m.start()]
+                if i > 0 and len(w) >= 3 and w[0].isupper() and not re.search(r"[.!?¡¿:;]\s*$", before) and w.lower() not in ALLOWED_CAPS:
+                    return None, ("NETWORK_REASON_NOT_ALLOWED", 422, {"category": "NAME", "word": w})
+        else:
+            for w in WORKER_NAMES:
+                if re.search(rf"\b{w}\b", text):
+                    return None, ("NETWORK_REASON_NOT_ALLOWED", 422, {"category": "PERSON"})
         return text, None
 
     def offer_action(self, oid, action, reason):
@@ -591,8 +600,8 @@ class Backend:
                 return err("NOT_FOUND", 404)
             days = int(qs.get("days", "30"))
             items = [
-                {"organizationId": ORG_C, "organizationName": NAME[ORG_C], "verificationId": uid(403), "expiresOn": "2026-12-10", "daysLeft": -4, "alerts": ["D30", "D7", "EXPIRED"], "offersPausedIdentity": 1},
-                {"organizationId": ORG_B, "organizationName": NAME[ORG_B], "verificationId": uid(402), "expiresOn": "2026-12-19", "daysLeft": 5, "alerts": ["D30", "D7"], "offersPausedIdentity": 0},
+                {"organizationId": ORG_C, "organizationName": NAME[ORG_C], "verificationId": uid(403), "expiresOn": "2026-12-10", "daysLeft": -4, "alerts": ["D30", "D7", "EXPIRED"], "orgAlerts": ["D30", "D7"], "offersPausedIdentity": 1},
+                {"organizationId": ORG_B, "organizationName": NAME[ORG_B], "verificationId": uid(402), "expiresOn": "2026-12-19", "daysLeft": 5, "alerts": ["D30", "D7"], "orgAlerts": ["D30", "D7"], "offersPausedIdentity": 0},
                 {"organizationId": ORG_A, "organizationName": NAME[ORG_A], "verificationId": uid(401), "expiresOn": "2027-01-08", "daysLeft": 25, "alerts": ["D30"], "offersPausedIdentity": 0},
                 {"organizationId": ORG_K, "organizationName": NAME[ORG_K], "verificationId": uid(404), "expiresOn": "2027-02-02", "daysLeft": 50, "alerts": [], "offersPausedIdentity": 0},
             ]

@@ -422,9 +422,10 @@ export const CENTRAL_MESSAGES: Record<string, string> = {
 export function centralErrorMessage(e: unknown, fallback = "Algo no salió bien. Inténtalo de nuevo."): string {
   const err = e as { status?: number; code?: string; category?: string; word?: string } | undefined;
   if (err?.status === 0) return "Sin conexión. No se cambió nada; inténtalo de nuevo.";
-  // 214: el servidor dice qué palabra coincide con el nombre de una persona registrada (de toda la plataforma: no revela quién reportó).
-  if (err?.code === "NETWORK_REASON_NOT_ALLOWED" && err.category === "PERSON" && err.word)
-    return `«${err.word}» coincide con el nombre de una persona registrada en ETNARA. Quítalo o reescribe la frase; no se cambió nada.`;
+  // 214: el servidor señala la palabra que PARECE un nombre propio con una regla fija (mayúscula a media frase), sin consultar
+  // quién está registrado. El mensaje nunca afirma que la palabra pertenezca a alguien.
+  if (err?.code === "NETWORK_REASON_NOT_ALLOWED" && (err.category === "NAME" || err.category === "PERSON") && err.word)
+    return `«${err.word}» parece un nombre propio. El motivo no puede llevar nombres de personas ni de organizaciones: quítalo o reescribe la frase (los municipios y los meses sí se admiten). No se cambió nada.`;
   if (err?.code && CENTRAL_MESSAGES[err.code]) return CENTRAL_MESSAGES[err.code];
   if (err?.status === 404 && (!err.code || err.code === "NOT_FOUND")) return CENTRAL_MESSAGES.NOT_AVAILABLE;
   if (err?.status === 403) return CENTRAL_MESSAGES.PLATFORM_ADMIN_REQUIRED;
@@ -517,7 +518,9 @@ export const closedByLabel = (r: string | null | undefined) =>
 // ------------------------------------------------------------------------------------------------ 214 · A5 identidades por vencer
 export interface IdentityExpiring {
   organizationId: string; organizationName: string; verificationId: string; expiresOn: string; daysLeft: number;
-  alerts: string[]; offersPausedIdentity: number;
+  alerts: string[];
+  /** Avisos a la organización: D30 (lo envía 198) y D7. */
+  orgAlerts?: string[]; offersPausedIdentity: number;
 }
 export const IDENTITY_ALERT_LABELS: Record<string, string> = { D30: "Aviso a 30 días", D7: "Aviso a 7 días", EXPIRED: "Aviso de vencida" };
 /** Días contados en la fecha de Puerto Rico (los calcula el servidor). */
