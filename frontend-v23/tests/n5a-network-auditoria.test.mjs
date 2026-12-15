@@ -12,9 +12,11 @@ const ui = read("src/features/platform/network/centralUi.tsx");
 const acts = (o) => r.centralOfferActions({ status: "PUBLISHED", pausedReason: null, applications: 0, ...o });
 
 test("capacidades: ausentes = backend anterior (todo como N4); solo `true` explícito activa", () => {
-  assert.deepEqual(r.capabilitiesOf(undefined), { auditV2: false, offerById: false, reasonRequired: false });
-  assert.deepEqual(r.capabilitiesOf({ auditV2: "true", offerById: 1 }), { auditV2: false, offerById: false, reasonRequired: false });
-  assert.deepEqual(r.capabilitiesOf({ auditV2: true, offerById: true, reasonRequired: true }), { auditV2: true, offerById: true, reasonRequired: true });
+  const off = { auditV2: false, offerById: false, reasonRequired: false, reasonCodes: false, pagedLists: false, identityExpiring: false, auditAsOf: false };
+  assert.deepEqual(r.capabilitiesOf(undefined), off);
+  assert.deepEqual(r.capabilitiesOf({ auditV2: "true", offerById: 1, pagedLists: "yes" }), off);
+  // Backend de N5A (sin las de N5B): las de N5B quedan apagadas.
+  assert.deepEqual(r.capabilitiesOf({ auditV2: true, offerById: true, reasonRequired: true }), { ...off, auditV2: true, offerById: true, reasonRequired: true });
 });
 
 test("A9: con closedReason y aceptadas no se ofrece lo que el servidor rechaza ni hace falta avisar", () => {
@@ -63,12 +65,16 @@ test("auditoría: títulos, motivo oculto, transición y anteriores a la 212 dic
 
 test("compatibilidad: con un backend anterior no se envía nada que su contrato estricto rechace", () => {
   assert.match(pages, /listCentralReports\(status, t, caps\.auditV2 \? offerId : null\)/);
-  assert.match(pages, /reviewCentralReport\(deciding\.r\.id, deciding\.d, token, caps\.auditV2 \? reason : undefined\)/);
-  assert.match(pages, /putCentralSettings\(settingsPayload\(values\), token, caps\.auditV2 \? \{ reason, expectedUpdatedAt: data!\.updatedAt \} : undefined\)/);
-  assert.match(api, /audit \? \{ \.\.\.body, reason: audit\.reason\.trim\(\)/);
+  // N5B: la categoría (choice) solo existe con reasonCodes; sin ella, como en N5A.
+  assert.match(pages, /reviewCentralReport\(deciding\.r\.id, deciding\.d, token, choice \?\? \(caps\.auditV2 \? reason : undefined\)\)/);
+  assert.match(pages, /putCentralSettings\(settingsPayload\(values\), token, caps\.auditV2 \? \{ reason: choice \?\? reason, expectedUpdatedAt: data!\.updatedAt \} : undefined\)/);
+  assert.match(api, /audit \? \{ \.\.\.body, \.\.\.reasonBody\(audit\.reason\)/);
   assert.match(pages, /if \(caps\.offerById\) \{\n\s+try \{ return \[await getCentralOffer\(offerId, t\)\]; \}/);
   assert.match(pages, /return caps\.auditV2 \? <NetworkCentralAuditLog \/> : <NetworkCentralAuditGaps \/>/);
-  assert.match(pages, /reason=\{caps\.auditV2 \? reasonField\(true\) : undefined\}/);
+  // Reportes y límites: sin auditV2 no hay campo de motivo (withReason = caps.auditV2); categorías solo con reasonCodes.
+  assert.match(pages, /\{\.\.\.reasonProps\(caps, deciding\.d, caps\.auditV2\)\}/);
+  assert.match(pages, /\{\.\.\.reasonProps\(caps, "SET", caps\.auditV2\)\}/);
+  assert.match(pages, /caps\.reasonCodes \? \{ reasonCodes: \{ decision \} \} : withReason \? \{ reason: reasonField\(caps\.auditV2\) \} : \{\}/);
 });
 
 test("quien reporta: la auditoría nunca lo pide ni lo muestra; los motivos se muestran con datos ocultos", () => {

@@ -106,7 +106,24 @@ def notifs():
 
 # N5A: con N5A_AUDIT=1 el backend ficticio imita 212/213 (auditV2, fase 2: motivo obligatorio). Sin él, el contrato
 # estricto de 198 (lo que ve N4): rechaza `reason` en moderación y límites y parámetros desconocidos.
-DEFAULT_AUDIT = os.environ.get("N5A_AUDIT") == "1"
+DEFAULT_AUDIT = os.environ.get("N5A_AUDIT") == "1" or os.environ.get("N5B_PAGED") == "1"
+# N5B: con N5B_PAGED=1 imita además 214: categorías de motivo, listas paginadas, identidades por vencer y auditoría con asOf.
+DEFAULT_N5B = os.environ.get("N5B_PAGED") == "1"
+REASON_LABELS = {
+    "PAGO_ENGANOSO": "Pago o condiciones engañosas", "CONTENIDO_INAPROPIADO": "Contenido inapropiado o discriminatorio",
+    "DATOS_CONTACTO": "Datos de contacto fuera de la plataforma", "INFORMACION_FALSA": "Información falsa o incompleta",
+    "IDENTIDAD_EN_REVISION": "Identidad de la organización en revisión", "A_PETICION_ORGANIZACION": "A petición de la organización",
+    "REVISION_SIN_PROBLEMAS": "Revisión completada sin problemas", "CORREGIDA_POR_ORGANIZACION": "La organización corrigió la oferta",
+    "SIN_EVIDENCIA": "Sin evidencia suficiente tras revisar", "NO_INCUMPLE": "La oferta no incumple las normas",
+    "REPORTE_DUPLICADO": "Reporte duplicado de otro ya revisado", "AJUSTE_OPERATIVO": "Ajuste operativo de los límites",
+    "PREVENCION_ABUSO": "Prevención de abuso o uso indebido", "OTRO": "Otro motivo",
+}
+_OFF = ["PAGO_ENGANOSO", "CONTENIDO_INAPROPIADO", "DATOS_CONTACTO", "INFORMACION_FALSA", "IDENTIDAD_EN_REVISION", "A_PETICION_ORGANIZACION", "OTRO"]
+REASON_FOR = {"PAUSE": _OFF, "CLOSE": _OFF, "RESUME": ["REVISION_SIN_PROBLEMAS", "CORREGIDA_POR_ORGANIZACION", "A_PETICION_ORGANIZACION", "OTRO"],
+              "UPHELD": ["PAGO_ENGANOSO", "CONTENIDO_INAPROPIADO", "DATOS_CONTACTO", "INFORMACION_FALSA", "OTRO"],
+              "DISMISSED": ["SIN_EVIDENCIA", "NO_INCUMPLE", "REPORTE_DUPLICADO", "OTRO"], "SET": ["AJUSTE_OPERATIVO", "PREVENCION_ABUSO", "OTRO"]}
+# Nombres de cuidadoras registradas (ficticios): en un motivo se rechazan (PERSON) diciendo la palabra.
+WORKER_NAMES = ["Zuleika"]
 ADMIN_EMAIL = "central.ficticia@example.invalid"
 
 
@@ -122,7 +139,9 @@ def contact_problem(t):
 class Backend:
     def __init__(self, scenario=None):
         self.s = dict(scenario or {})
-        self.audit_v2 = self.s.get("auditV2", DEFAULT_AUDIT)
+        self.n5b = self.s.get("n5b", DEFAULT_N5B)
+        self.audit_v2 = self.s.get("auditV2", DEFAULT_AUDIT) or self.n5b
+        self.audit_pages = 0
         self.decisions = []   # registro de decisiones (212)
         self.seq = 0
         self._reason = None
@@ -213,6 +232,29 @@ class Backend:
         return {**extra, "id": r["id"], "offerId": r["offerId"], "organizationName": o["organizationName"], "offerTitle": o["title"], "offerStatus": o["status"],
                 "reason": r["reason"], "note": r["note"], "status": r["status"], "createdAt": r["createdAt"], "pendingForOffer": len(self._pending(o["id"])),
                 "countsForPause": r["countsForPause"]}
+
+    def reason_of(self, body, decision):
+        """Motivo de una decisión: texto (212) o, con N5B, categoría + nota. Devuelve (texto, None) o (None, (código, estado, extra))."""
+        if self.n5b and "reasonCode" in body:
+            if "reason" in body:
+                return None, ("REASON_REQUIRED", 400, {})
+            code, note = body["reasonCode"], (body.get("reasonNote") or "").strip()
+            if code not in REASON_FOR[decision]:
+                return None, ("NETWORK_REASON_CODE_INVALID", 400, {})
+            if len(note) > 200 or (code == "OTRO" and len(note) < 10):
+                return None, ("REASON_REQUIRED", 400, {})
+            text = REASON_LABELS[code] + (f". {note}" if note else "")
+        else:
+            text = body.get("reason")
+            if not isinstance(text, str) or not 10 <= len(text.strip()) <= 300:
+                return None, ("REASON_REQUIRED", 400, {})
+            text = text.strip()
+        if contact_problem(text):
+            return None, ("NETWORK_REASON_NOT_ALLOWED", 422, {"category": contact_problem(text)})
+        for w in WORKER_NAMES:
+            if re.search(rf"\b{w}\b", text):
+                return None, ("NETWORK_REASON_NOT_ALLOWED", 422, {"category": "PERSON", **({"word": w} if self.n5b else {})})
+        return text, None
 
     def offer_action(self, oid, action, reason):
         if not isinstance(reason, str) or not 10 <= len(reason.strip()) <= 300:
@@ -397,38 +439,61 @@ class Backend:
                 code, status, n = self.revoke(org, body)
                 return err(code, status) if code else ok({"offersPaused": n})
         caps = {"auditV2": True, "offerById": True, "reasonRequired": True} if self.audit_v2 else None
+        if caps and self.n5b:
+            caps.update({"reasonCodes": True, "pagedLists": True, "identityExpiring": True, "auditAsOf": True})
+
+        def reject(e):
+            return route.fulfill(status=e[1], content_type="application/json", headers=CORS, body=json.dumps({"error": e[0], **e[2]}))
+
+        def page_of(rows, ts_key):
+            limit = int(qs.get("limit", "50"))
+            if not 1 <= limit <= 100:
+                return None
+            if qs.get("cursor"):
+                try:
+                    c = json.loads(base64.urlsafe_b64decode(qs["cursor"] + "=" * (-len(qs["cursor"]) % 4)))
+                except ValueError:
+                    return None
+                rows = [r for r in rows if (r[ts_key], r["id"]) < (c["ts"], c["id"])]
+            pg, nxt = rows[:limit], None
+            if len(rows) > limit:
+                nxt = base64.urlsafe_b64encode(json.dumps({"ts": pg[-1][ts_key], "id": pg[-1]["id"]}).encode()).decode().rstrip("=")
+            return pg, nxt
         if path == "/platform/network/settings" and method == "GET" and self.s.get("settings500", 0) > 0:
             self.s["settings500"] -= 1
             return err("INTERNAL_ERROR", 500)
         if path == "/platform/network/settings":
             if method == "PUT":
                 keys = {"maxActiveOffersPerOrg": (1, 500), "maxActiveApplicationsPerCaregiver": (1, 200), "reportPauseThreshold": (1, 20)}
-                extra = {"reason", "expectedUpdatedAt"} if self.audit_v2 else set()
+                extra = ({"reason", "expectedUpdatedAt"} | ({"reasonCode", "reasonNote"} if self.n5b else set())) if self.audit_v2 else set()
                 if not isinstance(body, dict) or not set(keys) <= set(body) or set(body) - set(keys) - extra \
                         or any(not isinstance(body[k], int) or not lo <= body[k] <= hi for k, (lo, hi) in keys.items()):
                     return err("INVALID_PAYLOAD", 400)
                 if self.audit_v2:
-                    reason = body.get("reason")
-                    if not isinstance(reason, str) or not 10 <= len(reason.strip()) <= 300:
-                        return err("REASON_REQUIRED", 400)
-                    if contact_problem(reason):
-                        return route.fulfill(status=422, content_type="application/json", headers=CORS, body=json.dumps({"error": "NETWORK_REASON_NOT_ALLOWED", "category": contact_problem(reason)}))
+                    reason, e = self.reason_of(body, "SET")
+                    if e:
+                        return reject(e)
                     if body.get("expectedUpdatedAt") and body["expectedUpdatedAt"][:23] != self.settings["updatedAt"][:23]:
                         return err("NETWORK_SETTINGS_CHANGED", 409)
                     before = {k: self.settings[k] for k in keys}
                     self.settings.update({k: body[k] for k in keys})
                     self.seq += 1
                     self.settings["updatedAt"] = f"2026-12-14T23:30:{self.seq % 60:02d}.000Z"
-                    self._decide("SETTINGS_CHANGE", "SET", reason.strip(), before=before, after={k: self.settings[k] for k in keys})
+                    self._decide("SETTINGS_CHANGE", "SET", reason, before=before, after={k: self.settings[k] for k in keys})
                 else:
                     self.settings.update(body)
                     self.settings["updatedAt"] = "2026-12-14T23:00:00Z"
             return ok({"settings": self.settings, **({"capabilities": caps} if caps else {})})
         if path == "/platform/network/offers" and method == "GET":
-            if set(qs) - {"organizationId", "status"}:
+            if set(qs) - ({"organizationId", "status"} | ({"cursor", "limit"} if self.n5b else set())):
                 return err("INVALID_PAYLOAD", 400)
             rows = [o for o in self.offers if (not qs.get("organizationId") or o["organizationId"] == qs["organizationId"]) and (not qs.get("status") or o["status"] == qs["status"])]
-            rows.sort(key=lambda o: o["publishedAt"] or "", reverse=True)
+            rows.sort(key=lambda o: (o["publishedAt"] or "", o["id"]), reverse=True)
+            if self.n5b and ("limit" in qs or "cursor" in qs):
+                r = page_of(rows, "publishedAt")
+                if r is None:
+                    return err("INVALID_PAYLOAD", 400)
+                return ok({"items": [self._view(o) for o in r[0]], "nextCursor": r[1]})
             return ok({"items": [self._view(o) for o in rows[:200]]})
         m = re.match(r"^/platform/network/offers/([0-9a-f-]{36})$", path)
         if m and method == "GET":
@@ -438,39 +503,52 @@ class Backend:
             return ok({"offer": self._view(o)}) if o else err("NETWORK_OFFER_NOT_FOUND", 404)
         m = re.match(r"^/platform/network/offers/([^/]+)/action$", path)
         if m and method == "POST":
-            if not isinstance(body, dict) or set(body) != {"action", "reason"} or body["action"] not in ("PAUSE", "RESUME", "CLOSE"):
+            keys_ok = isinstance(body, dict) and (set(body) == {"action", "reason"} or (self.n5b and {"action", "reasonCode"} <= set(body) <= {"action", "reasonCode", "reasonNote"}))
+            if not keys_ok or body["action"] not in ("PAUSE", "RESUME", "CLOSE"):
                 return err("INVALID_PAYLOAD", 400)
-            if self.audit_v2 and contact_problem(body["reason"]):
-                return route.fulfill(status=422, content_type="application/json", headers=CORS, body=json.dumps({"error": "NETWORK_REASON_NOT_ALLOWED", "category": contact_problem(body["reason"])}))
-            code, status = self.offer_action(m.group(1), body["action"], body["reason"])
+            reason = body.get("reason")
+            if self.audit_v2:
+                reason, e = self.reason_of(body, body["action"])
+                if e:
+                    return reject(e)
+            code, status = self.offer_action(m.group(1), body["action"], reason)
             if code:
                 return err(code, status)
             o = next(x for x in self.offers if x["id"] == m.group(1))
             return ok({"ok": True, **({"status": o["status"]} if self.audit_v2 else {})})
         if path == "/platform/network/flags" and method == "GET":
-            if set(qs) - ({"status", "offerId"} if self.audit_v2 else {"status"}):
+            if set(qs) - (({"status", "offerId"} | ({"organizationId", "cursor", "limit"} if self.n5b else set())) if self.audit_v2 else {"status"}):
                 return err("INVALID_PAYLOAD", 400)
             rows = [r for r in self.reports if (not qs.get("status") or r["status"] == qs["status"]) and (not qs.get("offerId") or r["offerId"] == qs["offerId"])]
-            rows.sort(key=lambda r: r["createdAt"], reverse=True)
+            rows.sort(key=lambda r: (r["createdAt"], r["id"]), reverse=True)
+            if self.n5b and ("limit" in qs or "cursor" in qs):
+                r = page_of(rows, "createdAt")
+                if r is None:
+                    return err("INVALID_PAYLOAD", 400)
+                return ok({"items": [self._report_view(x) for x in r[0]], "nextCursor": r[1]})
             return ok({"items": [self._report_view(r) for r in rows[:200]]})
         m = re.match(r"^/platform/network/flags/([^/]+)/review$", path)
         if m and method == "POST":
-            allowed = {"decision", "reason"} if self.audit_v2 else {"decision"}
+            allowed = ({"decision", "reason"} | ({"reasonCode", "reasonNote"} if self.n5b else set())) if self.audit_v2 else {"decision"}
             if not isinstance(body, dict) or "decision" not in body or set(body) - allowed or body["decision"] not in ("UPHELD", "DISMISSED"):
                 return err("INVALID_PAYLOAD", 400)
             self._reason = None
             if self.audit_v2:
-                reason = body.get("reason")
-                if not isinstance(reason, str) or not 10 <= len(reason.strip()) <= 300:
-                    return err("REASON_REQUIRED", 400)
-                if contact_problem(reason):
-                    return route.fulfill(status=422, content_type="application/json", headers=CORS, body=json.dumps({"error": "NETWORK_REASON_NOT_ALLOWED", "category": contact_problem(reason)}))
-                self._reason = reason.strip()
+                reason, e = self.reason_of(body, body["decision"])
+                if e:
+                    return reject(e)
+                self._reason = reason
             code, status = self.review(m.group(1), body["decision"])
             return err(code, status) if code else ok({"ok": True})
         if path == "/platform/network/audit" and method == "GET":
             if not self.audit_v2:
                 return err("NOT_FOUND", 404)
+            if path == "/platform/network/audit" and self.n5b and self.s.get("lateRow") and qs.get("cursor") and not self.s.get("_lateDone"):
+                # Transacción larga (ficticia): una decisión con hora anterior a lo ya visto se confirma tras la primera página.
+                self.s["_lateDone"] = True
+                self.base_audit.append({"occurredAt": "2026-12-14T22:59:59.000001Z", "src": 3, "key": "00000000000000000999", "source": "EVENT", "kind": "OFFER_EXPIRED",
+                                        "action": None, "result": None, "dayOnly": False, "organizationId": ORG_A, "organizationName": NAME[ORG_A],
+                                        "offerId": uid(102), "offerTitle": "Acompañante de tarde en Juana Díaz", "actorEmail": None})
             if set(qs) - {"organizationId", "offerId", "sources", "from", "to", "cursor", "limit"}:
                 return err("INVALID_PAYLOAD", 400)
             limit = int(qs.get("limit", "50"))
@@ -486,13 +564,31 @@ class Backend:
                     c = json.loads(base64.urlsafe_b64decode(qs["cursor"] + "=" * (-len(qs["cursor"]) % 4)))
                 except ValueError:
                     return err("INVALID_PAYLOAD", 400)
+            all_items = list(items)
+            if qs.get("cursor"):
                 items = [x for x in items if (x["occurredAt"], x["src"], x["key"]) < (c["ts"], c["src"], c["key"])]
             page = items[:limit]
             nxt = None
+            as_of = (c.get("asOf") if qs.get("cursor") else None) or "2026-12-14T23:59:59.000000Z"
             if len(items) > limit:
                 last = page[-1]
-                nxt = base64.urlsafe_b64encode(json.dumps({"ts": last["occurredAt"], "src": last["src"], "key": last["key"]}).encode()).decode().rstrip("=")
+                nxt = base64.urlsafe_b64encode(json.dumps({"ts": last["occurredAt"], "src": last["src"], "key": last["key"], **({"asOf": as_of} if self.n5b else {})}).encode()).decode().rstrip("=")
+            if self.n5b:
+                last = page[-1] if page else None
+                count = len([x for x in all_items if (x["occurredAt"], x["src"], x["key"]) >= (last["occurredAt"], last["src"], last["key"])]) if last else None
+                return ok({"items": page, "nextCursor": nxt, "asOf": as_of, "countThroughLast": count})
             return ok({"items": page, "nextCursor": nxt})
+        if path == "/platform/network/identity-expiring" and method == "GET":
+            if not self.n5b:
+                return err("NOT_FOUND", 404)
+            days = int(qs.get("days", "30"))
+            items = [
+                {"organizationId": ORG_C, "organizationName": NAME[ORG_C], "verificationId": uid(403), "expiresOn": "2026-12-10", "daysLeft": -4, "alerts": ["D30", "D7", "EXPIRED"], "offersPausedIdentity": 1},
+                {"organizationId": ORG_B, "organizationName": NAME[ORG_B], "verificationId": uid(402), "expiresOn": "2026-12-19", "daysLeft": 5, "alerts": ["D30", "D7"], "offersPausedIdentity": 0},
+                {"organizationId": ORG_A, "organizationName": NAME[ORG_A], "verificationId": uid(401), "expiresOn": "2027-01-08", "daysLeft": 25, "alerts": ["D30"], "offersPausedIdentity": 0},
+                {"organizationId": ORG_K, "organizationName": NAME[ORG_K], "verificationId": uid(404), "expiresOn": "2027-02-02", "daysLeft": 50, "alerts": [], "offersPausedIdentity": 0},
+            ]
+            return ok({"items": [x for x in items if x["daysLeft"] <= days]})
         if method == "GET":
             return ok({"items": []})
         return ok({})

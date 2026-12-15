@@ -5,7 +5,7 @@
  */
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, NavLink, Outlet, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Briefcase, CalendarClock, ChevronRight, Flag, Gauge, History, MapPin, RefreshCw, ShieldCheck, Users, Wallet } from "lucide-react";
+import { ArrowLeft, BadgeCheck, Briefcase, CalendarClock, ChevronRight, Flag, Gauge, History, MapPin, RefreshCw, ShieldCheck, Users, Wallet } from "lucide-react";
 import { Button, Card, Input, Select, useToast } from "@/components/ui";
 import { getToken } from "@/auth/token";
 import { listPlatformOrganizations } from "@/api/platformOrganizations";
@@ -15,12 +15,14 @@ import {
   getCentralSettings, groupReports, isTruncated, listCentralOffers, listCentralReports, offerStatusLabel, pausedLabel,
   OFFER_TONE, putCentralSettings, redactReporterNote, reportReasonLabel, reportStatusLabel, reviewCentralReport, settingsPayload, settingsProblems,
   upheldEffect, centralErrorMessage, getCentralSettingsFull, getCentralOffer, listCentralAudit, REASON_STORED, reasonContactProblem, NO_CAPABILITIES,
-  auditTitle, auditReasonText, settingsChangeText, closedByLabel, AUDIT_SOURCES, formatDay, type AuditItem, type CentralOffer, type CentralReport, type CentralSettings, type Indicator, type OfferActionOption, type ReportStatus, type SettingsKey,
+  auditTitle, auditReasonText, settingsChangeText, closedByLabel, AUDIT_SOURCES, formatDay, listCentralOffersPage, listCentralReportsPage, listIdentityExpiring,
+  REASON_CODES_NOTE, IDENTITY_ALERT_LABELS, daysLeftText, daysLeftTone, AUDIT_LATE_ROWS, type ReasonChoice, type ReasonDecision, type AuditItem, type CentralOffer, type CentralReport, type CentralSettings, type Indicator, type OfferActionOption, type ReportStatus, type SettingsKey,
 } from "@/api/networkCentral";
 import { formatMoment } from "@/api/networkRules";
 import { CentralConfirm, Chip, InlineError, LoadError, Loading, Notice, TruncatedNotice } from "@/features/platform/network/centralUi";
 import { CentralCapabilitiesContext, CentralCapabilitiesReloadContext, useCentralCapabilities, useReloadCentralCapabilities } from "@/features/platform/network/centralCapabilities";
 import { useCentralLoad } from "@/features/platform/network/useCentralLoad";
+import { usePagedCentral } from "@/features/platform/network/usePagedCentral";
 
 const BASE = "/platform/network";
 const TABS = [
@@ -29,6 +31,8 @@ const TABS = [
   { to: `${BASE}/reportes`, end: false, label: "Reportes", icon: Flag },
   { to: `${BASE}/limites`, end: false, label: "Límites", icon: ShieldCheck },
   { to: `${BASE}/auditoria`, end: false, label: "Auditoría", icon: History },
+  // 214 (A5): solo si el backend lo admite.
+  { to: `${BASE}/identidades`, end: false, label: "Identidades", icon: BadgeCheck, needs: "identityExpiring" },
 ] as const;
 
 // ------------------------------------------------------------------------------------------------ marco de la sección
@@ -46,7 +50,7 @@ export function NetworkCentralLayout() {
         <p className="mt-2 hidden max-w-[46rem] text-[length:var(--text-small)] leading-5 text-white/70 sm:block md:mt-3 md:text-sm md:leading-6">Supervisión de ofertas de trabajo, reportes y límites. La verificación de identidad y los productos de cada organización están en su ficha, en Organizaciones.</p>
       </section>
       <nav aria-label="Secciones de ETNARA Network" className="-mx-4 flex gap-1 overflow-x-auto px-4 [scrollbar-width:thin] sm:mx-0 sm:px-0">
-        {TABS.map(({ to, end, label, icon: Icon }) => (
+        {TABS.filter((t) => !("needs" in t) || caps.data?.[t.needs]).map(({ to, end, label, icon: Icon }) => (
           <NavLink key={to} to={to} end={end} className={({ isActive }) => `inline-flex min-h-11 shrink-0 items-center gap-2 rounded-[var(--radius-pill)] border px-4 text-[length:var(--text-small)] font-semibold ${isActive ? "border-[var(--color-navy-950)] bg-[var(--color-navy-950)] text-white" : "border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-primary)]"}`}>
             <Icon size={16} aria-hidden />{label}
           </NavLink>
@@ -71,6 +75,20 @@ function SectionTitle({ title, action, children }: { title: string; action?: Rea
 /** Motivo de una decisión: 10–300; con auditV2 además sin datos de contacto (lo comprueba también el servidor). */
 // La advertencia sobre datos personales va en la nota del diálogo; la pista muestra el contador.
 const reasonField = (auditV2: boolean) => ({ label: "Motivo (10 a 300 caracteres)", check: auditV2 ? reasonContactProblem : undefined });
+/** Props de motivo del diálogo: categorías (214) si el backend las admite; si no, el texto libre de N5A/N4. */
+const reasonProps = (caps: { auditV2: boolean; reasonCodes: boolean }, decision: ReasonDecision, withReason = true) =>
+  caps.reasonCodes ? { reasonCodes: { decision } } : withReason ? { reason: reasonField(caps.auditV2) } : {};
+const LoadMore = ({ cursor, loading, error, announce, onClick, testId }: { cursor: string | null; loading: boolean; error: string | null; announce: string; onClick: () => void; testId: string }) => (
+  <div className="space-y-2">
+    <p className="sr-only" aria-live="polite" data-testid={`${testId}-announce`}>{announce}</p>
+    {error && <InlineError>{error}</InlineError>}
+    {cursor && <Button variant="secondary" data-testid={testId} loading={loading} onClick={onClick}>Cargar más</Button>}
+  </div>
+);
+const focusRow = (list: HTMLElement | null, index: number | null, selector: string) => {
+  if (index === null) return;
+  requestAnimationFrame(() => (list?.querySelectorAll<HTMLElement>(selector)[index])?.focus());
+};
 const RefreshButton = ({ onClick }: { onClick: () => void }) => <Button variant="secondary" icon={<RefreshCw size={16} />} onClick={onClick}>Actualizar</Button>;
 
 // ------------------------------------------------------------------------------------------------ C1 · Resumen
@@ -87,10 +105,12 @@ function IndicatorTile({ i, to, testId }: { i: Indicator; to?: string; testId?: 
 }
 
 export function NetworkCentralSummaryPage() {
+  const caps = useCentralCapabilities();
   const { data, error, reload } = useCentralLoad(async (t) => {
-    const [offers, pending] = await Promise.all([listCentralOffers({}, t), listCentralReports("PENDING", t)]);
-    return { offers, pending };
-  }, []);
+    const [offers, pending, expiring] = await Promise.all([listCentralOffers({}, t), listCentralReports("PENDING", t),
+      caps.identityExpiring ? listIdentityExpiring(30, t) : Promise.resolve(null)]);
+    return { offers, pending, expiring };
+  }, [caps.identityExpiring]);
   if (error) return <LoadError error={error} onRetry={() => void reload()} />;
   if (!data) return <Loading />;
   const ind = centralIndicators(data.offers, data.pending);
@@ -105,6 +125,7 @@ export function NetworkCentralSummaryPage() {
         <IndicatorTile i={ind.offersWithReports} to={`${BASE}/reportes`} testId="ind-offers-reported" />
         <IndicatorTile i={ind.countingReports} testId="ind-counting" />
         <IndicatorTile i={ind.totalOffers} to={`${BASE}/ofertas`} testId="ind-offers" />
+        {data.expiring && <IndicatorTile i={{ label: "Identidades por vencer o vencidas", value: data.expiring.length, text: String(data.expiring.length), partial: data.expiring.length >= 200 }} to={`${BASE}/identidades`} testId="ind-identity-expiring" />}
       </div>
       <Card className="space-y-3">
         <h3 className="font-sans text-[length:0.9375rem] font-semibold">Ofertas por estado</h3>
@@ -132,7 +153,9 @@ export function NetworkCentralSummaryPage() {
           <ul className="divide-y divide-[var(--color-border)]">
             {[ind.organizations, ind.applications].map((i) => <li key={i.label} className="flex items-center justify-between gap-3 py-2 text-[length:var(--text-small)]"><span>{i.label}</span><strong>{i.text}</strong></li>)}
           </ul>
-          <p className="text-[length:var(--text-caption)] text-[var(--color-text-secondary)]">No se muestran organizaciones con Network ni identidades por vencer: exigiría consultar cada organización (ampliaciones A4 y A5). Se consultan en la ficha de cada una.</p>
+          <p className="text-[length:var(--text-caption)] text-[var(--color-text-secondary)]">{data.expiring
+            ? "No se muestran organizaciones con Network: exigiría consultar cada organización (ampliación A4). Las identidades por vencer están en «Identidades»."
+            : "No se muestran organizaciones con Network ni identidades por vencer: exigiría consultar cada organización (ampliaciones A4 y A5). Se consultan en la ficha de cada una."}</p>
         </Card>
       </div>
     </div>
@@ -157,12 +180,19 @@ export function NetworkCentralOffersPage() {
   const [params, setParams] = useSearchParams();
   const status = CENTRAL_OFFER_STATUSES.includes(params.get("estado") as never) ? params.get("estado") : null;
   const organizationId = validUuid(params.get("organizacion"));
-  const { data, error, reload } = useCentralLoad((t) => listCentralOffers({ status, organizationId }, t), [status, organizationId]);
+  const caps = useCentralCapabilities();
+  // A6 (214): con pagedLists, páginas de 50 con «Cargar más» (todas las ofertas, también las antiguas); si no, la lista de 200.
+  const legacy = useCentralLoad(async (t) => (caps.pagedLists ? null : listCentralOffers({ status, organizationId }, t)), [status, organizationId, caps.pagedLists]);
+  const paged = usePagedCentral((c, t) => listCentralOffersPage({ status, organizationId }, c, t), [status, organizationId], caps.pagedLists);
+  const data = caps.pagedLists ? paged.items : legacy.data;
+  const error = caps.pagedLists ? paged.error : legacy.error;
+  const reload = caps.pagedLists ? paged.reload : legacy.reload;
+  const listRef = useRef<HTMLDivElement>(null);
   const orgs = useCentralLoad((t) => listPlatformOrganizations(t), []);
   const set = (k: string, v: string) => { const p = new URLSearchParams(params); if (v) p.set(k, v); else p.delete(k); setParams(p, { replace: true }); };
   return (
     <div className="space-y-4">
-      <SectionTitle title="Ofertas publicadas" action={<RefreshButton onClick={() => void reload()} />}>Todas las ofertas que no son borradores, de la más reciente a la más antigua. Abre una para ver sus acciones.</SectionTitle>
+      <SectionTitle title="Ofertas publicadas" action={<RefreshButton onClick={() => void reload()} />}>Todas las ofertas que no son borradores, de la más reciente a la más antigua{caps.pagedLists ? ", de 50 en 50" : ""}. Abre una para ver sus acciones.</SectionTitle>
       <Notice testId="stored-state">{STORED_STATE_NOTICE}</Notice>
       <Card className="grid gap-3 sm:grid-cols-2">
         <Select data-testid="filter-status" label="Estado" value={status ?? ""} onChange={(e) => set("estado", e.target.value)}>
@@ -177,9 +207,9 @@ export function NetworkCentralOffersPage() {
       </Card>
       {error ? <LoadError error={error} onRetry={() => void reload()} /> : !data ? <Loading /> : (
         <>
-          {isTruncated(data) && <TruncatedNotice what="ofertas" />}
+          {!caps.pagedLists && isTruncated(data) && <TruncatedNotice what="ofertas" />}
           {data.length === 0 ? <Card className="py-8 text-center text-[length:var(--text-small)] text-[var(--color-text-secondary)]" data-testid="offers-empty">No hay ofertas con estos filtros.</Card> : (
-            <>
+            <div ref={listRef} className="space-y-3">
               <ul className="grid gap-3 lg:hidden" data-testid="offer-cards">
                 {data.map((o) => (
                   <li key={o.id}>
@@ -194,7 +224,7 @@ export function NetworkCentralOffersPage() {
                 ))}
               </ul>
               <div className="hidden overflow-x-auto rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-card)] lg:block">
-                <table className="w-full text-left text-[length:var(--text-small)]" data-testid="offer-table">
+                <table className="w-full text-left text-[length:var(--text-small)]" data-testid="offer-table" data-rows={data.length}>
                   <thead className="bg-[var(--color-ivory-50)] text-[var(--color-text-secondary)]"><tr>{["Oferta", "Organización", "Estado", "Inicio", "Paga", "Solicitudes", "Reportes"].map((h) => <th key={h} scope="col" className="px-3 py-2.5 font-semibold">{h}</th>)}</tr></thead>
                   <tbody className="divide-y divide-[var(--color-border)]">
                     {data.map((o) => (
@@ -211,7 +241,9 @@ export function NetworkCentralOffersPage() {
                   </tbody>
                 </table>
               </div>
-            </>
+              {caps.pagedLists && <LoadMore testId="offers-more" cursor={paged.cursor} loading={paged.loadingMore} error={paged.moreError} announce={paged.announce}
+                onClick={() => void paged.loadMore().then((i) => focusRow(listRef.current, i, window.matchMedia("(min-width: 1024px)").matches ? "[data-testid=offer-table] tbody tr a" : "[data-testid=offer-card]"))} />}
+            </div>
           )}
         </>
       )}
@@ -253,11 +285,11 @@ export function NetworkCentralOfferPage() {
     </div>
   );
   const actions = centralOfferActions(offer);
-  async function act(reason: string) {
+  async function act(reason: string, choice?: ReasonChoice) {
     const token = getToken();
     if (!token) throw NO_SESSION;
     if (!acting) return;
-    await centralOfferAction(offer!.id, acting.action, reason, token);
+    await centralOfferAction(offer!.id, acting.action, choice ?? reason, token);
     const fresh = caps.offerById ? await getCentralOffer(offer!.id, token).then((o) => [o]).catch(() => null)
       : await listCentralOffers({ organizationId: offer!.organizationId }, token).catch(() => null);
     const now = fresh?.find((o) => o.id === offer!.id);
@@ -292,7 +324,7 @@ export function NetworkCentralOfferPage() {
       </Card>
       {acting && (
         <CentralConfirm title={`${acting.label}: «${offer.title}»`} effect={acting.effect} conditional={acting.conditional} danger={acting.danger}
-          confirmLabel={acting.label} reason={reasonField(caps.auditV2)} reasonNote={caps.auditV2 ? REASON_STORED : OFFER_REASON_NOT_STORED}
+          confirmLabel={acting.label} {...reasonProps(caps, acting.action)} reasonNote={caps.reasonCodes ? REASON_CODES_NOTE : caps.auditV2 ? REASON_STORED : OFFER_REASON_NOT_STORED}
           onConfirm={act} onError={(e) => { if ((e as { code?: string })?.code === "NETWORK_ACTION_INVALID") void reload(); }} onClose={() => setActing(null)} />
       )}
       {caps.auditV2 && (
@@ -351,17 +383,23 @@ export function NetworkCentralReportsPage() {
   const [deciding, setDeciding] = useState<{ r: CentralReport; d: "UPHELD" | "DISMISSED" } | null>(null);
   const caps = useCentralCapabilities();
   // Con auditV2 el filtro por oferta lo hace el servidor (también ofertas antiguas); si no, se filtra la lista.
-  const { data, error, reload } = useCentralLoad((t) => listCentralReports(status, t, caps.auditV2 ? offerId : null), [status, caps.auditV2, offerId]);
+  // A6 (214): con pagedLists, páginas de 50 con «Cargar más».
+  const legacy = useCentralLoad(async (t) => (caps.pagedLists ? null : listCentralReports(status, t, caps.auditV2 ? offerId : null)), [status, caps.auditV2, caps.pagedLists, offerId]);
+  const paged = usePagedCentral((c, t) => listCentralReportsPage({ status, offerId }, c, t), [status, offerId], caps.pagedLists);
+  const data = caps.pagedLists ? paged.items : legacy.data;
+  const error = caps.pagedLists ? paged.error : legacy.error;
+  const reload = caps.pagedLists ? paged.reload : legacy.reload;
+  const listRef = useRef<HTMLDivElement>(null);
   const settings = useCentralLoad((t) => getCentralSettings(t), []);
   const shown = useMemo(() => (data ?? []).filter((r) => !offerId || r.offerId === offerId), [data, offerId]);
   const groups = useMemo(() => groupReports(shown), [shown]);
   const setTab = (id: string) => { const p = new URLSearchParams(params); p.set("estado", id); setParams(p, { replace: true }); };
   const clearOffer = () => { const p = new URLSearchParams(params); p.delete("oferta"); setParams(p, { replace: true }); };
-  async function decide(reason: string) {
+  async function decide(reason: string, choice?: ReasonChoice) {
     const token = getToken();
     if (!token) throw NO_SESSION;
     if (!deciding) return;
-    await reviewCentralReport(deciding.r.id, deciding.d, token, caps.auditV2 ? reason : undefined);
+    await reviewCentralReport(deciding.r.id, deciding.d, token, choice ?? (caps.auditV2 ? reason : undefined));
     await reload();
     toast.show(deciding.d === "UPHELD" ? "Reporte mantenido. Revisa el estado de la oferta en «Ofertas»." : "Reporte descartado.", "success");
   }
@@ -378,16 +416,20 @@ export function NetworkCentralReportsPage() {
       <Notice tone="warning" testId="note-warning">{NOTE_WARNING}</Notice>
       {error ? <LoadError error={error} onRetry={() => void reload()} /> : !data ? <Loading /> : (
         <>
-          {isTruncated(data) && <TruncatedNotice what={`reportes ${REPORT_STATUS_LABELS[status].toLowerCase()}s`} />}
+          {!caps.pagedLists && isTruncated(data) && <TruncatedNotice what={`reportes ${REPORT_STATUS_LABELS[status].toLowerCase()}s`} />}
+          <div ref={listRef} className="space-y-4">
           {groups.length === 0 ? <Card className="py-8 text-center text-[length:var(--text-small)] text-[var(--color-text-secondary)]" data-testid="reports-empty">{offerId && isTruncated(data) ? "Esta oferta no aparece entre los 200 reportes más recientes." : "No hay reportes aquí."}</Card> : groups.map((g) => (
             <Card key={g.offerId} className="space-y-1" data-testid="report-group">
-              <div className="flex flex-wrap items-center gap-2"><Chip tone={OFFER_TONE[g.offerStatus] ?? "muted"}>{offerStatusLabel(g.offerStatus)}</Chip>{status === "PENDING" && <span className="text-[length:var(--text-caption)] text-[var(--color-text-secondary)]">{g.reports[0].pendingForOffer} {g.reports[0].pendingForOffer === 1 ? "pendiente" : "pendientes"} · {g.countsForPause} {g.countsForPause === 1 ? "cuenta" : "cuentan"} para retener{settings.data ? ` (umbral: ${settings.data.reportPauseThreshold} personas)` : ""}{isTruncated(data) ? " en esta lista" : ""}</span>}</div>
+              <div className="flex flex-wrap items-center gap-2"><Chip tone={OFFER_TONE[g.offerStatus] ?? "muted"}>{offerStatusLabel(g.offerStatus)}</Chip>{status === "PENDING" && <span className="text-[length:var(--text-caption)] text-[var(--color-text-secondary)]">{g.reports[0].pendingForOffer} {g.reports[0].pendingForOffer === 1 ? "pendiente" : "pendientes"} · {g.countsForPause} {g.countsForPause === 1 ? "cuenta" : "cuentan"} para retener{settings.data ? ` (umbral: ${settings.data.reportPauseThreshold} personas)` : ""}{isTruncated(data) || (caps.pagedLists && paged.cursor) ? " en lo cargado" : ""}</span>}</div>
               <h3 className="font-semibold text-[var(--color-text-primary)]">{g.offerTitle}</h3>
               <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">{g.organizationName}</p>
               {caps.offerById && <Link data-testid="report-offer-link" to={`${BASE}/ofertas/${encodeURIComponent(g.offerId)}`} className="inline-flex min-h-11 items-center gap-1 text-[length:var(--text-small)] font-semibold text-[var(--color-navy-800)]">Abrir la oferta <ChevronRight size={16} aria-hidden /></Link>}
               <ul className="divide-y divide-[var(--color-border)]">{g.reports.map((r) => <ReportItem key={r.id} r={r} onDecide={status === "PENDING" ? (rr, d) => setDeciding({ r: rr, d }) : undefined} />)}</ul>
             </Card>
           ))}
+          </div>
+          {caps.pagedLists && <LoadMore testId="reports-more" cursor={paged.cursor} loading={paged.loadingMore} error={paged.moreError} announce={paged.announce}
+            onClick={() => void paged.loadMore().then((i) => focusRow(listRef.current, i, "[data-testid=report-item]"))} />}
           {status !== "PENDING" && !caps.auditV2 && <p className="text-[length:var(--text-caption)] text-[var(--color-text-secondary)]">El servidor no devuelve cuándo ni quién decidió cada reporte, ni un motivo (ampliaciones A2 y A3).</p>}
         </>
       )}
@@ -395,8 +437,8 @@ export function NetworkCentralReportsPage() {
         <CentralConfirm title={deciding.d === "UPHELD" ? "Mantener el reporte" : "Descartar el reporte"} danger={deciding.d === "UPHELD"}
           confirmLabel={deciding.d === "DISMISSED" ? "Descartar" : deciding.r.offerStatus === "CLOSED" ? "Mantener" : "Mantener y cerrar la oferta"}
           effect={deciding.d === "UPHELD" ? upheldEffect(deciding.r) : dismissedEffect(deciding.r, settings.data?.reportPauseThreshold ?? null)}
-          reason={caps.auditV2 ? reasonField(true) : undefined}
-          reasonNote={caps.auditV2 ? REASON_STORED : "El servidor registra quién decidió, pero hoy no admite un motivo ni deja consultar la decisión (ampliaciones A2 y A3)."}
+          {...reasonProps(caps, deciding.d, caps.auditV2)}
+          reasonNote={caps.reasonCodes ? REASON_CODES_NOTE : caps.auditV2 ? REASON_STORED : "El servidor registra quién decidió, pero hoy no admite un motivo ni deja consultar la decisión (ampliaciones A2 y A3)."}
           onConfirm={decide} onError={(e) => { const c = (e as { code?: string })?.code; if (c === "NETWORK_REPORT_ALREADY_REVIEWED") void reload(); if (c === "REASON_REQUIRED") reloadCaps(); }} onClose={() => setDeciding(null)}>
           <p className="text-[length:var(--text-small)]"><strong>{deciding.r.offerTitle}</strong> · {deciding.r.organizationName}<br />Motivo del reporte: {reportReasonLabel(deciding.r.reason)}</p>
         </CentralConfirm>
@@ -442,7 +484,7 @@ export function NetworkCentralSettingsPage() {
     } catch (e) { setProblems([centralErrorMessage(e)]); return; }
     setConfirming(true);
   }
-  async function save(reason: string) {
+  async function save(reason: string, choice?: ReasonChoice) {
     const token = getToken();
     if (!token) throw NO_SESSION;
     // Segunda comprobación justo antes de guardar: el diálogo pudo quedar abierto mientras otra persona guardaba.
@@ -454,7 +496,7 @@ export function NetworkCentralSettingsPage() {
       throw { status: 409, code: "NETWORK_SETTINGS_CHANGED" };
     }
     // Con auditV2 el servidor también comprueba la versión (expectedUpdatedAt) y guarda antes, después y motivo.
-    await putCentralSettings(settingsPayload(values), token, caps.auditV2 ? { reason, expectedUpdatedAt: data!.updatedAt } : undefined);
+    await putCentralSettings(settingsPayload(values), token, caps.auditV2 ? { reason: choice ?? reason, expectedUpdatedAt: data!.updatedAt } : undefined);
     setForm(null);
     await reload();
     toast.show("Límites actualizados.", "success");
@@ -479,9 +521,9 @@ export function NetworkCentralSettingsPage() {
       {confirming && (
         <CentralConfirm title="Cambiar límites operativos" confirmLabel="Guardar límites" onConfirm={save} onClose={() => setConfirming(false)}
           onError={(e) => { if ((e as { code?: string })?.code === "REASON_REQUIRED") reloadCaps(); }}
-          reason={caps.auditV2 ? reasonField(true) : undefined}
+          {...reasonProps(caps, "SET", caps.auditV2)}
           effect={<ul className="list-disc space-y-2 pl-5">{changed.map((k) => <li key={k}><strong>{SETTINGS_RANGES[k].label}:</strong> {data[k]} → {values[k].trim()}. {SETTINGS_RANGES[k].help}</li>)}</ul>}
-          reasonNote={caps.auditV2 ? REASON_STORED : "Este cambio no admite motivo y no queda historial de valores: solo el último valor, la fecha y quién lo hizo (ampliación A8)."} />
+          reasonNote={caps.reasonCodes ? REASON_CODES_NOTE : caps.auditV2 ? REASON_STORED : "Este cambio no admite motivo y no queda historial de valores: solo el último valor, la fecha y quién lo hizo (ampliación A8)."} />
       )}
     </div>
   );
@@ -560,7 +602,7 @@ function AuditList({ filters, compact = false }: { filters: { organizationId?: s
   const first = useCentralLoad((t) => listCentralAudit({ ...filters, limit: compact ? 20 : 50 }, t), [key]);
   // Las páginas siguientes van unidas a la respuesta EXACTA de la primera: si la primera se vuelve a pedir (otro filtro,
   // volver al anterior o recargar), se descartan, para no pegar un cursor viejo a una lista nueva (omitiría registros).
-  const [more, setMore] = useState<{ base: unknown; items: AuditItem[]; cursor: string | null } | null>(null);
+  const [more, setMore] = useState<{ base: unknown; items: AuditItem[]; cursor: string | null; late: boolean } | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [moreError, setMoreError] = useState<string | null>(null);
   const [announce, setAnnounce] = useState("");
@@ -571,6 +613,8 @@ function AuditList({ filters, compact = false }: { filters: { organizationId?: s
   const extra = more && more.base === base ? more : null;
   const items = [...base.items, ...(extra?.items ?? [])];
   const cursor = extra ? extra.cursor : base.nextCursor;
+  // 214 (auditAsOf): si el servidor cuenta más filas hasta la última vista que las cargadas, llegó alguna tarde.
+  const late = extra ? extra.late : typeof base.countThroughLast === "number" && base.countThroughLast !== base.items.length;
   async function loadMore() {
     const token = getToken();
     if (!token) { setMoreError(centralErrorMessage(NO_SESSION)); return; }
@@ -579,21 +623,34 @@ function AuditList({ filters, compact = false }: { filters: { organizationId?: s
     const before = items.length;
     try {
       const r = await listCentralAudit({ ...filters, cursor, limit: compact ? 20 : 50 }, token);
-      setMore({ base, items: [...(extra?.items ?? []), ...r.items], cursor: r.nextCursor });
-      setAnnounce(`Se cargaron ${r.items.length} registros más${r.nextCursor ? "" : "; no hay más"}.`);
+      const total = before + r.items.length;
+      const nowLate = late || (typeof r.countThroughLast === "number" && r.countThroughLast !== total);
+      setMore({ base, items: [...(extra?.items ?? []), ...r.items], cursor: r.nextCursor, late: nowLate });
+      setAnnounce(`Se cargaron ${r.items.length} registros más${r.nextCursor ? "" : "; no hay más"}.${nowLate && !late ? ` ${AUDIT_LATE_ROWS}` : ""}`);
       // El foco pasa a la primera fila nueva (el botón puede desaparecer en la última página).
       requestAnimationFrame(() => (listRef.current?.children[before] as HTMLElement | undefined)?.focus());
     } catch (e) { setMoreError(centralErrorMessage(e)); } finally { setLoadingMore(false); }
   }
   return (
     <div className="space-y-2" data-testid="audit-list">
+      {late && (
+        <Notice tone="warning" testId="audit-late">{AUDIT_LATE_ROWS}{" "}
+          <button type="button" data-testid="audit-late-reload" className="min-h-11 font-semibold text-[var(--color-navy-800)] underline" onClick={() => { setMore(null); void first.reload(); }}>Recargar desde el principio</button>
+        </Notice>
+      )}
       {items.length === 0 ? <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]" data-testid="audit-empty">No hay registros con estos filtros.</p> : (
         <Card className={compact ? "border-0 p-0 shadow-none" : ""}><ul ref={listRef} className="divide-y divide-[var(--color-border)]">{items.map((i) => <AuditRow key={`${i.src}|${i.key}`} i={i} />)}</ul></Card>
       )}
       <p className="sr-only" aria-live="polite" data-testid="audit-announce">{announce}</p>
       {moreError && <InlineError>{moreError}</InlineError>}
+      {/* Repetido junto al botón: quien acaba de cargar más está aquí abajo, no arriba. */}
+      {late && extra && (
+        <Notice tone="warning" testId="audit-late-bottom">Llegaron registros a lo que ya viste.{" "}
+          <button type="button" className="min-h-11 font-semibold text-[var(--color-navy-800)] underline" onClick={() => { setMore(null); void first.reload(); window.scrollTo(0, 0); }}>Recargar desde el principio</button>
+        </Notice>
+      )}
       {cursor && <Button variant="secondary" data-testid="audit-more" loading={loadingMore} onClick={() => void loadMore()}>Cargar más</Button>}
-      <p className="text-[length:var(--text-caption)] text-[var(--color-text-secondary)]">Lo más reciente primero. Lo registrado mientras navegas aparece al actualizar la página.</p>
+      <p className="text-[length:var(--text-caption)] text-[var(--color-text-secondary)]">Lo más reciente primero. Lo registrado mientras navegas aparece al actualizar la página{base.asOf ? ` (esta lista llega hasta ${formatInstant(base.asOf)})` : ""}.</p>
     </div>
   );
 }
@@ -624,6 +681,50 @@ function NetworkCentralAuditGaps() {
         </ul>
         <p className="text-[length:var(--text-caption)] text-[var(--color-text-secondary)]">Son requisitos obligatorios antes de la apertura comercial de Network. Ninguno se simula en esta pantalla.</p>
       </Card>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------------------------------------ 214 · A5 Identidades por vencer
+const EXPIRY_WINDOWS = [7, 30, 60, 90] as const;
+export function NetworkCentralIdentitiesPage() {
+  const caps = useCentralCapabilities();
+  const [params, setParams] = useSearchParams();
+  const days = EXPIRY_WINDOWS.find((d) => String(d) === params.get("dias")) ?? 30;
+  const { data, error, reload } = useCentralLoad(async (t) => (caps.identityExpiring ? listIdentityExpiring(days, t) : null), [days, caps.identityExpiring]);
+  if (!caps.identityExpiring) return <Card className="py-8 text-center text-[length:var(--text-small)] text-[var(--color-text-secondary)]" data-testid="identities-unavailable">Este servidor todavía no tiene la lista de identidades por vencer (ampliación A5). Se consultan en la ficha de cada organización.</Card>;
+  const set = (v: string) => { const p = new URLSearchParams(params); p.set("dias", v); setParams(p, { replace: true }); };
+  return (
+    <div className="space-y-4">
+      <SectionTitle title="Identidades por vencer" action={<RefreshButton onClick={() => void reload()} />}>Verificaciones vigentes que vencen pronto y las vencidas en los últimos 30 días. Los días se cuentan en la fecha de Puerto Rico. Al vencer, las ofertas de la organización se pausan.</SectionTitle>
+      <Notice testId="identity-alerts-notice">ETNARA Central recibe un aviso a los 30 días, a los 7 días y al vencer; la organización, a los 30 y a los 7. Cada aviso se envía una sola vez por verificación. Para renovar, verifica de nuevo en la ficha de la organización.</Notice>
+      <Card className="grid gap-3 sm:grid-cols-2">
+        <Select data-testid="identity-window" label="Vencen en los próximos" value={String(days)} onChange={(e) => set(e.target.value)}>
+          {EXPIRY_WINDOWS.map((d) => <option key={d} value={d}>{d} días</option>)}
+        </Select>
+      </Card>
+      {error ? <LoadError error={error} onRetry={() => void reload()} /> : !data ? <Loading /> : data.length === 0
+        ? <Card className="py-8 text-center text-[length:var(--text-small)] text-[var(--color-text-secondary)]" data-testid="identities-empty">Ninguna identidad vence en los próximos {days} días ni venció en los últimos 30.</Card> : (
+        <Card>
+          {data.length >= 200 && <TruncatedNotice what="identidades" />}
+          <ul className="divide-y divide-[var(--color-border)]" data-testid="identity-list">
+            {data.map((i) => (
+              <li key={i.verificationId} className="space-y-1.5 py-3" data-testid="identity-item">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Chip tone={daysLeftTone(i.daysLeft)} testId="identity-days">{daysLeftText(i.daysLeft)}</Chip>
+                  <span className="text-[length:var(--text-caption)] text-[var(--color-text-secondary)]">Vigente hasta el {formatDay(i.expiresOn)}</span>
+                </div>
+                <p className="font-semibold text-[var(--color-text-primary)]">{i.organizationName}</p>
+                <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]" data-testid="identity-alerts">{i.alerts.length ? `Avisos enviados: ${i.alerts.map((a) => IDENTITY_ALERT_LABELS[a] ?? a).join(" · ")}` : "Todavía sin avisos (se envían con la tarea periódica)."}{i.offersPausedIdentity > 0 ? ` · ${i.offersPausedIdentity} ${i.offersPausedIdentity === 1 ? "oferta pausada" : "ofertas pausadas"} por identidad` : ""}</p>
+                <div className="flex flex-wrap gap-x-4">
+                  <Link to="/platform/organizations" className="inline-flex min-h-11 items-center gap-1 text-[length:var(--text-small)] font-semibold text-[var(--color-navy-800)]">Renovar en Organizaciones <ChevronRight size={16} aria-hidden /></Link>
+                  <Link to={`${BASE}/ofertas?organizacion=${encodeURIComponent(i.organizationId)}`} className="inline-flex min-h-11 items-center gap-1 text-[length:var(--text-small)] font-semibold text-[var(--color-navy-800)]">Ver sus ofertas <ChevronRight size={16} aria-hidden /></Link>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
     </div>
   );
 }

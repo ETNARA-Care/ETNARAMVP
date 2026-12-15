@@ -1,8 +1,9 @@
 /** N4 · piezas compartidas de las pantallas de ETNARA Network en Central (identidad visual del portal de Central). */
 import { useState, type ReactNode } from "react";
 import { AlertTriangle, Info, Lock, ServerOff, WifiOff } from "lucide-react";
-import { Button, Card, Modal, Skeleton, Textarea } from "@/components/ui";
-import { centralErrorMessage, loadProblemOf, LIST_CAP, REASON_MAX, reasonProblem, STALE_CODES, type LoadProblem } from "@/api/networkCentralRules";
+import { Button, Card, Modal, Select, Skeleton, Textarea } from "@/components/ui";
+import { centralErrorMessage, loadProblemOf, LIST_CAP, REASON_CODE_LABELS, REASON_CODES_FOR, REASON_MAX, REASON_NOTE_MAX, reasonChoiceProblem, reasonChoiceText, reasonProblem, STALE_CODES,
+  type LoadProblem, type ReasonChoice, type ReasonDecision } from "@/api/networkCentralRules";
 
 import type { Tone } from "@/api/networkCentralRules";
 export function Chip({ tone, children, testId }: { tone: Tone; children: ReactNode; testId?: string }) {
@@ -58,24 +59,28 @@ export function Loading({ className = "h-40" }: { className?: string }) {
  * Confirmación de una decisión de Central: siempre individual, con su efecto exacto y, si aplica, motivo obligatorio
  * (10–300). El error del servidor se muestra dentro del diálogo; `onError` permite recargar el estado real.
  */
-export function CentralConfirm({ title, effect, conditional, confirmLabel, danger = false, reason, reasonNote, onConfirm, onClose, onError, children }: {
+export function CentralConfirm({ title, effect, conditional, confirmLabel, danger = false, reason, reasonNote, reasonCodes, onConfirm, onClose, onError, children }: {
   title: string; effect: ReactNode; conditional?: ReactNode; confirmLabel: string; danger?: boolean;
   /** `check`: comprobación adicional del motivo (p. ej. sin datos de contacto, 212). */
   reason?: { label: string; hint?: string; check?: (text: string) => string | null }; reasonNote?: ReactNode;
-  onConfirm: (reason: string) => Promise<void>; onClose: () => void; onError?: (e: unknown) => void; children?: ReactNode;
+  /** 214 (reasonCodes): categoría obligatoria y nota limitada en lugar del texto libre. Tiene prioridad sobre `reason`. */
+  reasonCodes?: { decision: ReasonDecision };
+  onConfirm: (reason: string, choice?: ReasonChoice) => Promise<void>; onClose: () => void; onError?: (e: unknown) => void; children?: ReactNode;
 }) {
   const [text, setText] = useState("");
+  const [choice, setChoice] = useState<ReasonChoice>({ code: "", note: "" });
   const [touched, setTouched] = useState(false);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   // Si el servidor dice que la decisión ya no aplica, no se puede repetir con los datos viejos.
   const [stale, setStale] = useState(false);
-  const reasonError = reason ? reasonProblem(text) ?? reason.check?.(text) ?? null : null;
+  const choiceErrors = reasonCodes ? reasonChoiceProblem(choice, reasonCodes.decision) : {};
+  const reasonError = reasonCodes ? choiceErrors.code ?? choiceErrors.note ?? null : reason ? reasonProblem(text) ?? reason.check?.(text) ?? null : null;
   async function go() {
     setTouched(true);
     if (saving || stale || reasonError) return;
     setSaving(true); setProblem(null);
-    try { await onConfirm(text.trim()); onClose(); }
+    try { if (reasonCodes) await onConfirm(reasonChoiceText(choice), { code: choice.code, note: choice.note.trim() }); else await onConfirm(text.trim()); onClose(); }
     catch (e) {
       setProblem(centralErrorMessage(e));
       if (STALE_CODES.includes((e as { code?: string })?.code ?? "")) setStale(true);
@@ -90,7 +95,20 @@ export function CentralConfirm({ title, effect, conditional, confirmLabel, dange
         <div data-testid="confirm-effect" className="whitespace-pre-line text-[length:var(--text-small)] leading-5">{effect}</div>
         {conditional && <Notice tone="warning" testId="confirm-conditional">{conditional}</Notice>}
         {children}
-        {reason && (
+        {reasonCodes && (
+          <>
+            <Select data-testid="confirm-reason-code" label="Motivo" required value={choice.code} onChange={(e) => setChoice({ ...choice, code: e.target.value })}
+              onBlur={() => setTouched(true)} error={touched && choiceErrors.code ? choiceErrors.code : undefined}>
+              <option value="">Elige una categoría</option>
+              {REASON_CODES_FOR[reasonCodes.decision].map((c) => <option key={c} value={c}>{REASON_CODE_LABELS[c]}</option>)}
+            </Select>
+            <Textarea data-testid="confirm-reason-note" label={choice.code === "OTRO" ? "Nota (obligatoria con «Otro motivo»)" : "Nota (opcional)"} rows={2}
+              required={choice.code === "OTRO"} maxLength={REASON_NOTE_MAX + 50} value={choice.note}
+              onChange={(e) => setChoice({ ...choice, note: e.target.value })} onBlur={() => setTouched(true)}
+              error={touched && choiceErrors.note ? choiceErrors.note : undefined} hint={`${choice.note.trim().length}/${REASON_NOTE_MAX} caracteres`} />
+          </>
+        )}
+        {reason && !reasonCodes && (
           <Textarea data-testid="confirm-reason" label={reason.label} required rows={3} maxLength={REASON_MAX + 50} value={text}
             onChange={(e) => setText(e.target.value)} onBlur={() => setTouched(true)}
             error={touched && reasonError ? reasonError : undefined} hint={reason.hint ?? `${text.trim().length}/${REASON_MAX} caracteres`} />

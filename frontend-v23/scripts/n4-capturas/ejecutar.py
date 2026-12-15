@@ -16,18 +16,35 @@ from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 sys.path.insert(0, str(Path(__file__).parent))
-from fake_backend import DEFAULT_AUDIT, ORG_A, ORG_B, ORG_C, ORG_I, ORG_K, TOKEN, Backend, uid  # noqa: E402
+from fake_backend import DEFAULT_AUDIT, DEFAULT_N5B, ORG_A, ORG_B, ORG_C, ORG_I, ORG_K, TOKEN, Backend, uid  # noqa: E402
 
 AUDIT = DEFAULT_AUDIT  # N5A_AUDIT=1: backend con auditV2 (212/213, fase 2); si no, contrato de 198 (N4)
+N5B = DEFAULT_N5B  # N5B_PAGED=1: además 214 (categorías, listas paginadas, identidades por vencer, auditoría con asOf)
 REASON = "Revisión de ETNARA Central por reportes ficticios."
+
+
+def fill_reason(pg, text):
+    """Texto libre (N5A) o, con categorías (N5B), la primera categoría admitida y el texto como nota."""
+    code = pg.get_by_test_id("confirm-reason-code")
+    if code.count():
+        code.select_option(index=1)
+        pg.get_by_test_id("confirm-reason-note").fill(text[:200])
+        return True
+    f = pg.get_by_test_id("confirm-reason")
+    if f.count():
+        f.fill(text)
+        return True
+    return False
+
+
+def rbody(decision_first_code, text=REASON):
+    """Cuerpo del motivo esperado: texto (N5A) o primera categoría + nota (N5B)."""
+    return {"reasonCode": decision_first_code, "reasonNote": text} if N5B else {"reason": text}
 
 
 def maybe_reason(pg, text=REASON):
     """Con auditV2 la moderación y los límites piden motivo; sin él (N4) no hay campo."""
-    f = pg.get_by_test_id("confirm-reason")
-    if f.count():
-        f.fill(text)
-    return f.count() > 0
+    return fill_reason(pg, text)
 
 MODE, OUT, BASE = sys.argv[1], Path(sys.argv[2]), sys.argv[3]
 OUT.mkdir(parents=True, exist_ok=True)
@@ -76,7 +93,7 @@ def status_of(be, n):
 def act(pg, action, reason="Revisión de ETNARA Central por reportes ficticios."):
     pg.get_by_test_id(f"action-{action}").click()
     if reason is not None:
-        pg.get_by_test_id("confirm-reason").fill(reason)
+        fill_reason(pg, reason)
     pg.get_by_test_id("confirm-action").click()
 
 
@@ -166,7 +183,7 @@ def interaccion():
         pg.get_by_test_id("action-RESUME").click()
         expect(pg.get_by_test_id("confirm-effect")).to_contain_text("Vencida")
         expect(pg.get_by_test_id("confirm-conditional")).to_contain_text("rechazará")
-        pg.get_by_test_id("confirm-reason").fill("Revisión terminada sin problemas (ficticio).")
+        fill_reason(pg, "Revisión terminada sin problemas (ficticio).")
         pg.get_by_test_id("confirm-action").click()
         expect(pg.get_by_test_id("offer-status")).to_have_text("Publicada")
         pg.goto(BASE + f"/platform/network/ofertas/{O[5]}?organizacion={ORG_A}")
@@ -185,7 +202,7 @@ def interaccion():
         act(pg, "PAUSE")
         expect(pg.get_by_test_id("offer-paused-reason")).to_have_text("Retenida por ETNARA Central")
         pg.get_by_test_id("action-RESUME").click()
-        pg.get_by_test_id("confirm-reason").fill("Intento de liberar sin identidad (ficticio).")
+        fill_reason(pg, "Intento de liberar sin identidad (ficticio).")
         pg.get_by_test_id("confirm-action").click()
         expect(pg.get_by_role("dialog")).to_contain_text("ya no aplica al estado actual")
         shot(pg, "i06_liberar_rechazado", full=False)
@@ -202,7 +219,7 @@ def interaccion():
             expect(pg.get_by_test_id("confirm-conditional")).to_have_count(0)
         else:
             expect(pg.get_by_test_id("confirm-conditional")).to_contain_text("la cerró la organización")
-        pg.get_by_test_id("confirm-reason").fill("Bloquear contactos de una oferta ficticia.")
+        fill_reason(pg, "Bloquear contactos de una oferta ficticia.")
         pg.get_by_test_id("confirm-action").click()
         expect(pg.get_by_text(re.compile("Estado actual según el servidor: Cerrada"))).to_be_visible()
         assert status_of(be, 8) == ("CLOSED", None, "CENTRAL")
@@ -254,7 +271,7 @@ def interaccion():
         pg.get_by_test_id("confirm-action").click()
         expect(pg.get_by_test_id("report-group").filter(has_text="Acompañante de tarde")).to_have_count(0)
         assert status_of(be, 2) == ("CLOSED", None, "CENTRAL")
-        assert [r["body"] for r in posts(be, "/review")] == ([{"decision": "DISMISSED", "reason": REASON}, {"decision": "UPHELD", "reason": REASON}] if AUDIT
+        assert [r["body"] for r in posts(be, "/review")] == ([{"decision": "DISMISSED", **rbody("SIN_EVIDENCIA")}, {"decision": "UPHELD", **rbody("PAGO_ENGANOSO")}] if AUDIT
                                                              else [{"decision": "DISMISSED"}, {"decision": "UPHELD"}])
         pg.get_by_test_id("tab-UPHELD").click()
         expect(pg.get_by_test_id("report-item")).to_have_count(2)
@@ -318,7 +335,7 @@ def interaccion():
         expect(pg.get_by_text("Límites actualizados.")).to_be_visible()
         expected_put = {"maxActiveOffersPerOrg": 30, "maxActiveApplicationsPerCaregiver": 20, "reportPauseThreshold": 3}
         if AUDIT:
-            expected_put.update({"reason": REASON, "expectedUpdatedAt": "2026-12-01T13:00:00Z"})
+            expected_put.update({**rbody("AJUSTE_OPERATIVO"), "expectedUpdatedAt": "2026-12-01T13:00:00Z"})
         assert [r["body"] for r in be.log if r["method"] == "PUT"] == [expected_put], [r["body"] for r in be.log if r["method"] == "PUT"]
         expect(pg.get_by_test_id("limits-updated")).to_contain_text("ver en Auditoría" if AUDIT else "A8")
         ctx.close()
@@ -550,7 +567,7 @@ def interaccion():
         pg.get_by_role("button", name="Intentar de nuevo").click()
         expect(pg.get_by_test_id("report-group").first).to_be_visible()
         pg.get_by_test_id("report-group").filter(has_text="Acompañante en Caguas").get_by_test_id("dismiss").first.click()
-        expect(pg.get_by_test_id("confirm-reason")).to_be_visible()
+        expect(pg.get_by_test_id("confirm-reason-code" if N5B else "confirm-reason")).to_be_visible()
         ctx.close()
         assert not [e for e in errs if "500" not in e], errs
         return ["error de capacidades → «No pudimos cargar» con reintento, sin pantallas en modo N4", "al reintentar, el motivo vuelve a pedirse"]
@@ -574,12 +591,168 @@ def interaccion():
         assert not errs, errs
         return ["sin campo de motivo ni texto de «registrado»", "cuerpo estricto {decision}", "auditoría con los huecos de N4", "sin /audit, sin offerId ni oferta por id"]
 
-    for name, fn in ([("F1 permisos", f1), ("F2 resumen e indicadores", f2), ("F3 retener con motivo", f3), ("F4 liberar vigente y vencida", f4),
+    # ------------------------------------------------------------------------------------------ N5B (214)
+    def f21(b):
+        """N5B · motivo por categoría: obligatoria, «Otro» exige nota, categoría de la acción, cuerpo {reasonCode, reasonNote}; nombre detectado con su palabra."""
+        ctx, pg, be, errs = open_page(b, f"/platform/network/ofertas/{O[1]}?organizacion={ORG_A}")
+        pg.get_by_test_id("action-PAUSE").click()
+        opts = pg.get_by_test_id("confirm-reason-code").locator("option").all_inner_texts()
+        assert opts[1:] == ["Pago o condiciones engañosas", "Contenido inapropiado o discriminatorio", "Datos de contacto fuera de la plataforma",
+                            "Información falsa o incompleta", "Identidad de la organización en revisión", "A petición de la organización", "Otro motivo"], opts
+        expect(pg.get_by_test_id("confirm-reason")).to_have_count(0)
+        expect(pg.get_by_test_id("reason-note")).to_contain_text("la categoría y, si la escribes, tu nota")
+        pg.get_by_test_id("confirm-action").click()
+        expect(pg.get_by_role("dialog")).to_contain_text("Elige una categoría.")
+        pg.get_by_test_id("confirm-reason-code").select_option("OTRO")
+        pg.get_by_test_id("confirm-action").click()
+        expect(pg.get_by_role("dialog")).to_contain_text("al menos 10")
+        pg.get_by_test_id("confirm-reason-note").fill("Hablé con Zuleika sobre la oferta")
+        pg.get_by_test_id("confirm-action").click()
+        expect(pg.get_by_role("dialog").get_by_role("alert")).to_contain_text("«Zuleika» coincide con el nombre de una persona registrada")
+        shot(pg, "i21_motivo_categoria_nombre", full=False)
+        assert not be.decisions
+        pg.get_by_test_id("confirm-reason-code").select_option("PAGO_ENGANOSO")
+        pg.get_by_test_id("confirm-reason-note").fill("")
+        pg.get_by_test_id("confirm-action").click()
+        expect(pg.get_by_test_id("offer-status")).to_have_text("En pausa")
+        body = posts(be, "/action")[-1]["body"]
+        assert body == {"action": "PAUSE", "reasonCode": "PAGO_ENGANOSO"}, body
+        expect(pg.get_by_test_id("offer-history").get_by_test_id("audit-reason").first).to_contain_text("Pago o condiciones engañosas")
+        # Liberar solo ofrece categorías de liberar.
+        pg.get_by_test_id("action-RESUME").click()
+        opts2 = pg.get_by_test_id("confirm-reason-code").locator("option").all_inner_texts()
+        assert opts2[1:] == ["Revisión completada sin problemas", "La organización corrigió la oferta", "A petición de la organización", "Otro motivo"], opts2
+        pg.get_by_test_id("confirm-reason-code").select_option("OTRO")
+        pg.get_by_test_id("confirm-reason-note").fill("La organización envió aclaraciones por escrito")
+        pg.get_by_test_id("confirm-action").click()
+        expect(pg.get_by_test_id("offer-status")).to_have_text("Publicada")
+        assert posts(be, "/action")[-1]["body"] == {"action": "RESUME", "reasonCode": "OTRO", "reasonNote": "La organización envió aclaraciones por escrito"}
+        ctx.close()
+        # Reportes: descartar solo con categorías de descartar; mantener envía su categoría.
+        ctx, pg, be, errs2 = open_page(b, "/platform/network/reportes")
+        pg.get_by_test_id("report-group").filter(has_text="Acompañante en Caguas").get_by_test_id("dismiss").first.click()
+        assert pg.get_by_test_id("confirm-reason-code").locator("option").all_inner_texts()[1:] == ["Sin evidencia suficiente tras revisar", "La oferta no incumple las normas", "Reporte duplicado de otro ya revisado", "Otro motivo"]
+        pg.get_by_test_id("confirm-reason-code").select_option("SIN_EVIDENCIA")
+        pg.get_by_test_id("confirm-action").click()
+        expect(pg.get_by_text("Reporte descartado.")).to_be_visible()
+        assert posts(be, "/review")[-1]["body"]["reasonCode"] == "SIN_EVIDENCIA"
+        ctx.close()
+        assert not errs and not errs2, errs + errs2
+        return ["categorías propias de cada decisión", "sin categoría / «Otro» sin nota: bloqueado antes del servidor",
+                "nombre de una cuidadora: el servidor lo rechaza y la pantalla dice qué palabra", "POST {action, reasonCode[, reasonNote]} y historial con la categoría"]
+
+    def f22(b):
+        """N5B · A6: ofertas de 50 en 50 hasta el final, sin repetir; foco y anuncio; sin aviso de truncado; filtro en cada página."""
+        ctx, pg, be, errs = open_page(b, "/platform/network/ofertas", {"truncated": True})
+        rows = pg.get_by_test_id("offer-table").locator("tbody tr")
+        expect(rows).to_have_count(50)
+        expect(pg.get_by_test_id("truncated")).to_have_count(0)
+        total = len([o for o in be.offers if o["status"] != "DRAFT"])
+        loaded = 50
+        while pg.get_by_test_id("offers-more").count():
+            pg.get_by_test_id("offers-more").click()
+            loaded = min(loaded + 50, total)
+            expect(rows).to_have_count(loaded)
+        assert loaded == total > 200, (loaded, total)
+        titles = rows.locator("td:first-child a").all_inner_texts()
+        assert len(titles) == len(set(titles)) == total
+        focused = pg.evaluate("document.activeElement && document.activeElement.innerText")
+        assert focused == titles[200], (focused, titles[200])
+        expect(pg.get_by_test_id("offers-more-announce")).to_contain_text("no hay más")
+        reqs = [r["query"] for r in be.log if r["path"] == "/platform/network/offers"]
+        assert all(q.get("limit") == "50" for q in reqs) and len([q for q in reqs if q.get("cursor")]) == len(reqs) - 1, reqs
+        shot(pg, "i22_ofertas_paginadas", full=False)
+        pg.get_by_test_id("filter-status").select_option("PAUSED")
+        expect(rows).to_have_count(len([o for o in be.offers if o["status"] == "PAUSED"]))
+        expect(pg.get_by_test_id("offers-more")).to_have_count(0)
+        ctx.close()
+        ctx, pg, be, errs2 = open_page(b, "/platform/network/ofertas", {"truncated": True}, viewport=MOBILE, scale=2)
+        expect(pg.get_by_test_id("offer-card")).to_have_count(50)
+        pg.get_by_test_id("offers-more").click()
+        expect(pg.get_by_test_id("offer-card")).to_have_count(100)
+        shot(pg, "i22m_ofertas_paginadas_movil", full=False)
+        ctx.close()
+        assert not errs and not errs2, errs + errs2
+        return [f"{total} ofertas cargadas de 50 en 50, sin repetir", "foco en la primera nueva y anuncio", "sin aviso de lista truncada", "filtros con paginación nueva"]
+
+    def f23(b):
+        """N5B · A5: pestaña Identidades, días en fecha de PR y avisos enviados; el aviso de la campana abre la lista; tile en el resumen."""
+        scen = {"notifs": {"items": [{"id": "n9", "type": "NETWORK_IDENTITY_EXPIRING_CENTRAL", "summary": "x", "relatedEntityType": "organization", "relatedEntityId": ORG_B,
+                                       "careRecipientId": None, "shiftId": None, "workerMembershipId": None, "createdAt": "2026-12-14T10:00:00Z", "readAt": None}], "nextCursor": None}}
+        ctx, pg, be, errs = open_page(b, "/platform", scen, viewport=MOBILE, scale=2)
+        pg.get_by_role("button", name=re.compile("otificaci", re.I)).first.click()
+        pg.get_by_text("La identidad verificada de una organización de Network está por vencer").click()
+        expect(pg).to_have_url(re.compile(r"/platform/network/identidades$"))
+        items = pg.get_by_test_id("identity-item")
+        expect(items).to_have_count(3)
+        expect(items.nth(0).get_by_test_id("identity-days")).to_have_text("Venció hace 4 días")
+        expect(items.nth(1).get_by_test_id("identity-days")).to_have_text("Vence en 5 días")
+        expect(items.nth(1).get_by_test_id("identity-alerts")).to_contain_text("Aviso a 30 días · Aviso a 7 días")
+        expect(items.nth(0).get_by_test_id("identity-alerts")).to_contain_text("1 oferta pausada por identidad")
+        shot(pg, "i23_identidades_movil", full=False)
+        pg.get_by_test_id("identity-window").select_option("60")
+        expect(items).to_have_count(4)
+        assert any(r["query"].get("days") == "60" for r in be.log if r["path"] == "/platform/network/identity-expiring")
+        pg.goto(BASE + "/platform/network")
+        expect(pg.get_by_test_id("ind-identity-expiring-value")).to_have_text("3")
+        ctx.close()
+        assert not errs, errs
+        return ["aviso de la campana → Identidades", "vencida / días restantes / avisos enviados", "ventana de días enviada al servidor", "indicador en el resumen"]
+
+    def f24(b):
+        """N5B · auditoría: una fila que llega tarde (transacción larga) se señala con aviso y se recarga desde el principio."""
+        ctx, pg, be, errs = open_page(b, "/platform/network/auditoria", {"manyAudit": True, "lateRow": True})
+        expect(pg.get_by_test_id("audit-item")).to_have_count(50)
+        expect(pg.get_by_test_id("audit-late")).to_have_count(0)
+        pg.get_by_test_id("audit-more").click()
+        expect(pg.get_by_test_id("audit-item")).to_have_count(100)
+        expect(pg.get_by_test_id("audit-late")).to_be_visible()
+        expect(pg.get_by_test_id("audit-late-bottom")).to_be_visible()
+        expect(pg.get_by_test_id("audit-announce")).to_contain_text("Recarga desde el principio")
+        shot(pg, "i24_auditoria_tardia", full=False)
+        pg.get_by_test_id("audit-late-reload").click()
+        expect(pg.get_by_test_id("audit-item")).to_have_count(50)
+        expect(pg.get_by_test_id("audit-late")).to_have_count(0)
+        expect(pg.get_by_test_id("audit-item").first).to_contain_text("Oferta vencida")
+        asof = [json.loads(__import__("base64").urlsafe_b64decode(r["query"]["cursor"] + "==")) for r in be.log if r["path"] == "/platform/network/audit" and r["query"].get("cursor")]
+        assert asof and all("asOf" in c for c in asof), asof
+        ctx.close()
+        assert not errs, errs
+        return ["sin aviso mientras cuadra", "aviso al detectar una fila tardía", "recargar desde el principio la muestra en su lugar", "el cursor lleva asOf"]
+
+    def f25(b):
+        """N5B · compatibilidad: el frontend N5B con un backend de N5A (sin 214) se comporta como N5A."""
+        ctx, pg, be, errs = open_page(b, f"/platform/network/ofertas/{O[1]}?organizacion={ORG_A}", {"n5b": False})
+        pg.get_by_test_id("action-PAUSE").click()
+        expect(pg.get_by_test_id("confirm-reason-code")).to_have_count(0)
+        pg.get_by_test_id("confirm-reason").fill(REASON)
+        pg.get_by_test_id("confirm-action").click()
+        expect(pg.get_by_test_id("offer-status")).to_have_text("En pausa")
+        assert posts(be, "/action")[-1]["body"] == {"action": "PAUSE", "reason": REASON}
+        expect(pg.get_by_role("link", name="Identidades")).to_have_count(0)
+        pg.goto(BASE + "/platform/network/ofertas")
+        expect(pg.get_by_test_id("offer-table").locator("tbody tr").first).to_be_visible()
+        pg.goto(BASE + "/platform/network/identidades")
+        expect(pg.get_by_test_id("identities-unavailable")).to_be_visible()
+        sent = [r for r in be.log if r["path"].startswith("/platform/network")]
+        assert not any("limit" in r["query"] and r["path"] in ("/platform/network/offers", "/platform/network/flags") for r in sent)
+        assert not any(r["path"] == "/platform/network/identity-expiring" for r in sent)
+        ctx.close()
+        assert not errs, errs
+        return ["motivo de texto libre como en N5A", "listas sin limit/cursor", "sin pestaña ni petición de identidades"]
+
+    # Con N5B, F3 (motivo de texto libre) se sustituye por F21 (motivo por categoría).
+    for name, fn in ([("F1 permisos", f1), ("F2 resumen e indicadores", f2)] + ([] if N5B else [("F3 retener con motivo", f3)]) + [("F4 liberar vigente y vencida", f4),
                      ("F5 rechazo del servidor", f5), ("F6 cerrar y vencidas", f6), ("F7 reportes y moderación", f7), ("F8 descartar y ya revisado", f8),
                      ("F9 aviso a Central", f9), ("F10 límites", f10), ("F11 identidad", f11), ("F12 productos solo lectura", f12),
-                     ("F13 listas truncadas", f13), ("F14 estados C8", f14), ("F15 correcciones R2", f15)]
-                    + ([("F16 moderación con motivo (N5A)", f16), ("F17 auditoría y oferta antigua A10 (N5A)", f17), ("F18 límites con motivo (N5A)", f18), ("F20 error de capacidades (R2 N5A)", f20)] if AUDIT
-                       else [("F19 compatibilidad con backend sin 212 (N5A)", f19)])):
+                     ("F14 estados C8", f14), ("F15 correcciones R2", f15)]
+                    # Con N5B, F13 (listas truncadas de 200) y F16/F18 (cuerpos de texto libre de N5A) se sustituyen por F21–F25.
+                    + ([] if N5B else [("F13 listas truncadas", f13)])
+                    + ([("F17 auditoría y oferta antigua A10 (N5A)", f17), ("F20 error de capacidades (R2 N5A)", f20)] if AUDIT else [])
+                    + ([("F16 moderación con motivo (N5A)", f16), ("F18 límites con motivo (N5A)", f18)] if AUDIT and not N5B else [])
+                    + ([("F21 motivo por categoría (N5B)", f21), ("F22 ofertas paginadas (N5B)", f22), ("F23 identidades por vencer (N5B)", f23),
+                        ("F24 auditoría: filas tardías (N5B)", f24), ("F25 compatibilidad con backend de N5A (N5B)", f25)] if N5B else [])
+                    + ([] if AUDIT else [("F19 compatibilidad con backend sin 212 (N5A)", f19)])):
         flow(name, fn)
     # Comprobaciones sobre TODAS las peticiones de todas las pruebas.
     flat = [r for log in ALL_LOGS for r in log]
@@ -628,12 +801,24 @@ if AUDIT:
         ("D01_auditoria", "/platform/network/auditoria", {"manyAudit": True}, None),
         ("D02_oferta_historial", f"/platform/network/ofertas/{O[3]}", None, None),
         ("D03_mantener_con_motivo", "/platform/network/reportes", None, lambda pg: (pg.get_by_test_id("report-group").filter(has_text="Acompañante en Caguas").get_by_test_id("uphold").first.click(),
-                                                                                   pg.get_by_test_id("confirm-reason").fill("Pedían dinero por adelantado para reservar el turno."))),
+                                                                                   fill_reason(pg, "Pedían dinero por adelantado para reservar el turno."))),
         ("D04_reportes_mantenidos_revision", "/platform/network/reportes?estado=UPHELD", None, None),
         ("D05_oferta_antigua", f"/platform/network/ofertas/{uid(113)}", {"truncated": True, "oldOffer": True}, None),
         ("D06_limites_con_motivo", "/platform/network/limites", None, lambda pg: (pg.get_by_test_id("limit-maxActiveOffersPerOrg").fill("45"), pg.get_by_test_id("limits-save").click())),
     ]
-KEY_SCREENS = ("C01_resumen", "C02_ofertas", "C02c_oferta_publicada", "C02d_retener_confirmar", "C03_reportes", "C04_ficha_identidad", "C06_limites", "C07_auditoria", "D01_auditoria", "D02_oferta_historial")
+if N5B:
+    SCREENS += [
+        ("E01_identidades", "/platform/network/identidades", None, None),
+        ("E02_ofertas_paginadas", "/platform/network/ofertas", {"truncated": True}, lambda pg: pg.get_by_test_id("offers-more").click()),
+        ("E03_motivo_categoria", f"/platform/network/ofertas/{O[1]}?organizacion={ORG_A}", None,
+         lambda pg: (pg.get_by_test_id("action-PAUSE").click(), pg.get_by_test_id("confirm-reason-code").select_option("OTRO"), pg.get_by_test_id("confirm-action").click())),
+        ("E04_motivo_nombre", f"/platform/network/ofertas/{O[1]}?organizacion={ORG_A}", None,
+         lambda pg: (pg.get_by_test_id("action-PAUSE").click(), pg.get_by_test_id("confirm-reason-code").select_option("OTRO"),
+                     pg.get_by_test_id("confirm-reason-note").fill("Hablé con Zuleika sobre la oferta"), pg.get_by_test_id("confirm-action").click())),
+        ("E05_auditoria_tardia", "/platform/network/auditoria", {"manyAudit": True, "lateRow": True}, lambda pg: pg.get_by_test_id("audit-more").click()),
+        ("E06_reportes_paginados", "/platform/network/reportes", {"truncated": True, "oldOffer": True}, None),
+    ]
+KEY_SCREENS = ("E01_identidades", "E02_ofertas_paginadas", "E03_motivo_categoria", "E05_auditoria_tardia", "C01_resumen", "C02_ofertas", "C02c_oferta_publicada", "C02d_retener_confirmar", "C03_reportes", "C04_ficha_identidad", "C06_limites", "C07_auditoria", "D01_auditoria", "D02_oferta_historial")
 
 
 def capturas():
