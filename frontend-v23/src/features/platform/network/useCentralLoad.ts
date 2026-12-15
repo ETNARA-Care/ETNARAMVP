@@ -19,4 +19,3 @@ export function useCentralLoad<T>(load: (token: string) => Promise<T>, deps: unk
   useEffect(() => { setData(null); void reload(); }, [reload]);
   return { data, error, reload, setData };
 }
-
