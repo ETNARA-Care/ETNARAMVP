@@ -1,5 +1,17 @@
 # ETNARA Frontend Agent State
 
+## 2026-12-15 (18:16 →) — N5B · frontend de avisos de identidad, paginación, motivos por categoría y cursor (rama claude/n5b-network-avisos-paginacion, sobre N5A bac3d78)
+
+- Autorizado: solo N5B, en rama aislada sobre N5A, con datos ficticios y PR en borrador. N5A (#350) congelado y sin tocar. Productos siguen en solo lectura. No N5C, N5D ni N5E.
+- Commit `7dfc864`. Todo depende de las capacidades nuevas del backend (214): `reasonCodes`, `pagedLists`, `identityExpiring`, `auditAsOf`. Sin ellas, la pantalla es la de N5A (o la de N4 sin `auditV2`).
+  - Motivos: selector de categoría (solo las que admite cada decisión) y nota opcional de hasta 200 (obligatoria en «Otro motivo»). Si el servidor rechaza un nombre, el mensaje dice qué palabra cambiar (`api/client.ts` pasa `category` y `word` solo si son texto corto de letras).
+  - Ofertas y reportes: «Cargar más» con cursor, foco en la primera fila nueva y anuncio; sin aviso de lista truncada (`usePagedCentral`).
+  - Identidades por vencer: pestaña nueva, indicador en el resumen y aviso de la campana (NETWORK_IDENTITY_EXPIRING_CENTRAL / EXPIRED_CENTRAL).
+  - Auditoría: aviso de filas tardías (arriba y junto a «Cargar más», anunciado) con recarga desde el principio.
+- Revisión independiente R2: APROBADO CON OBSERVACIONES (1 importante, 5 menores). Corregido: foco en el primer reporte nuevo por id (reportes enfocables), foco y anuncio al recargar la auditoría, cursor caducado (más de 30 min) vuelve al principio con su explicación, «en lo cargado» solo si queda página, aviso al moderar con páginas cargadas, nota contada como el servidor. Queda como mejora: el enlace «Renovar en Organizaciones» abre la lista (la página no admite abrir una ficha por enlace).
+- Cierre condicionado de N5B (15-dic 19:35): el mensaje de nombre ya no afirma que la palabra pertenezca a una persona registrada («parece un nombre propio»); la lista de identidades muestra también los avisos de la organización; observaciones de usabilidad móvil registradas para N5D (backlog NETWORK-N5D-MOVIL).
+- Pruebas: `npm test` 716/716; navegador con backend ficticio: N5B 21 flujos + global (F21–F26), contra N5A 19 + global, contra N4 16 + global; 63 capturas sin errores de consola; axe solo con los problemas compartidos de #347; resto de Central idéntico píxel a píxel frente a N5A.
+
 ## 2026-12-14 (21:21 →) — N5A · frontend de la auditoría administrativa (rama claude/n5a-network-auditoria, sobre el plan de N5 b1de950 y N4 ef4b2a6)
 
 - Autorizado: N5A y N5A+ en rama aislada, con datos ficticios y PR en borrador. N1, N2, N3 y N4 siguen congelados y sus PR no se tocan. Productos siguen en solo lectura.

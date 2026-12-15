@@ -33,15 +33,22 @@ export interface CentralReport {
   reviewedAt?: string | null; reviewerEmail?: string | null; reviewReason?: string | null; reviewBatchOf?: string | null;
 }
 /** Lo que admite el backend (GET /platform/network/settings). Ausente = backend anterior (N1 sin 212). */
-export interface CentralCapabilities { auditV2: boolean; offerById: boolean; reasonRequired: boolean }
-export const NO_CAPABILITIES: CentralCapabilities = { auditV2: false, offerById: false, reasonRequired: false };
+export interface CentralCapabilities {
+  auditV2: boolean; offerById: boolean; reasonRequired: boolean;
+  /** 214 (N5B): motivos por categoría, ofertas y reportes paginados, identidades por vencer, auditoría con «hasta» fijo. */
+  reasonCodes: boolean; pagedLists: boolean; identityExpiring: boolean; auditAsOf: boolean;
+}
+export const NO_CAPABILITIES: CentralCapabilities = { auditV2: false, offerById: false, reasonRequired: false, reasonCodes: false, pagedLists: false, identityExpiring: false, auditAsOf: false };
 export const capabilitiesOf = (c: Partial<CentralCapabilities> | null | undefined): CentralCapabilities =>
-  ({ auditV2: c?.auditV2 === true, offerById: c?.offerById === true, reasonRequired: c?.reasonRequired === true });
+  ({ auditV2: c?.auditV2 === true, offerById: c?.offerById === true, reasonRequired: c?.reasonRequired === true,
+     reasonCodes: c?.reasonCodes === true, pagedLists: c?.pagedLists === true, identityExpiring: c?.identityExpiring === true, auditAsOf: c?.auditAsOf === true });
 /** A3: una fila de la auditoría unificada. `dayOnly`: solo se muestra el día (retención por reportes). */
 export interface AuditItem {
   occurredAt: string; src: number; key: string; source: "DECISION" | "EVENT" | "IDENTITY" | "PRODUCT" | string; kind: string; action: string | null;
   result: string | null; dayOnly: boolean; organizationId: string | null; organizationName: string | null; offerId: string | null; offerTitle: string | null;
   reportId: string | null; batchOfReportId: string | null; actorEmail: string | null; reason: string | null; reasonMissing: boolean;
+  /** 214: categoría del motivo (si se registró con categoría). */
+  reasonCode?: string | null;
   beforeValues: Record<string, number> | null; afterValues: Record<string, number> | null;
 }
 export interface CentralSettings { maxActiveOffersPerOrg: number; maxActiveApplicationsPerCaregiver: number; reportPauseThreshold: number; updatedAt: string | null }
@@ -116,6 +123,47 @@ export function reasonProblem(reason: string): string | null {
 /** 212: con auditV2 el servidor registra el motivo (con quién y el resultado) y no admite datos de contacto. */
 export const REASON_STORED =
   "El motivo queda registrado en la auditoría de Central con tu usuario, la fecha y el resultado que decida el servidor. No escribas nombres, teléfonos, correos ni otros datos de quien reportó ni de la cuidadora.";
+// ------------------------------------------------------------------------------------------------ 214 · motivos por categoría
+/** Textos idénticos a los del servidor (app_network_reason_label): el texto que guarda el servidor empieza por ellos. */
+export const REASON_CODE_LABELS: Record<string, string> = {
+  PAGO_ENGANOSO: "Pago o condiciones engañosas", CONTENIDO_INAPROPIADO: "Contenido inapropiado o discriminatorio",
+  DATOS_CONTACTO: "Datos de contacto fuera de la plataforma", INFORMACION_FALSA: "Información falsa o incompleta",
+  IDENTIDAD_EN_REVISION: "Identidad de la organización en revisión", A_PETICION_ORGANIZACION: "A petición de la organización",
+  REVISION_SIN_PROBLEMAS: "Revisión completada sin problemas", CORREGIDA_POR_ORGANIZACION: "La organización corrigió la oferta",
+  SIN_EVIDENCIA: "Sin evidencia suficiente tras revisar", NO_INCUMPLE: "La oferta no incumple las normas",
+  REPORTE_DUPLICADO: "Reporte duplicado de otro ya revisado", AJUSTE_OPERATIVO: "Ajuste operativo de los límites",
+  PREVENCION_ABUSO: "Prevención de abuso o uso indebido", OTRO: "Otro motivo",
+};
+export type ReasonDecision = "PAUSE" | "RESUME" | "CLOSE" | "UPHELD" | "DISMISSED" | "SET";
+/** Las mismas categorías que admite el servidor para cada decisión (el servidor decide: NETWORK_REASON_CODE_INVALID). */
+export const REASON_CODES_FOR: Record<ReasonDecision, string[]> = {
+  PAUSE: ["PAGO_ENGANOSO", "CONTENIDO_INAPROPIADO", "DATOS_CONTACTO", "INFORMACION_FALSA", "IDENTIDAD_EN_REVISION", "A_PETICION_ORGANIZACION", "OTRO"],
+  CLOSE: ["PAGO_ENGANOSO", "CONTENIDO_INAPROPIADO", "DATOS_CONTACTO", "INFORMACION_FALSA", "IDENTIDAD_EN_REVISION", "A_PETICION_ORGANIZACION", "OTRO"],
+  RESUME: ["REVISION_SIN_PROBLEMAS", "CORREGIDA_POR_ORGANIZACION", "A_PETICION_ORGANIZACION", "OTRO"],
+  UPHELD: ["PAGO_ENGANOSO", "CONTENIDO_INAPROPIADO", "DATOS_CONTACTO", "INFORMACION_FALSA", "OTRO"],
+  DISMISSED: ["SIN_EVIDENCIA", "NO_INCUMPLE", "REPORTE_DUPLICADO", "OTRO"],
+  SET: ["AJUSTE_OPERATIVO", "PREVENCION_ABUSO", "OTRO"],
+};
+export const REASON_NOTE_MAX = 200;
+export interface ReasonChoice { code: string; note: string }
+/** Categoría obligatoria; nota opcional de hasta 200 (obligatoria, de 10 o más, en «Otro motivo») y sin datos de contacto. */
+export function reasonChoiceProblem(c: ReasonChoice, decision: ReasonDecision): { code?: string; note?: string } {
+  const out: { code?: string; note?: string } = {};
+  if (!c.code) out.code = "Elige una categoría.";
+  else if (!REASON_CODES_FOR[decision].includes(c.code)) out.code = "Esta categoría no aplica a esta decisión.";
+  const n = c.note.trim();
+  // Caracteres como los cuenta el servidor (char_length: puntos de código, no unidades UTF-16).
+  const len = [...n].length;
+  if (len > REASON_NOTE_MAX) out.note = `La nota no puede pasar de ${REASON_NOTE_MAX} caracteres.`;
+  else if (c.code === "OTRO" && len < 10) out.note = `Con «Otro motivo», explica en una nota de al menos 10 caracteres (llevas ${len}).`;
+  else if (n) { const p = reasonContactProblem(n); if (p) out.note = p.replace("del motivo", "de la nota"); }
+  return out;
+}
+/** Texto que quedará registrado (igual que lo compone el servidor). */
+export const reasonChoiceText = (c: ReasonChoice) => `${REASON_CODE_LABELS[c.code] ?? ""}${c.note.trim() ? `. ${c.note.trim()}` : ""}`;
+export const REASON_CODES_NOTE =
+  "Queda registrado en la auditoría de Central la categoría y, si la escribes, tu nota, con tu usuario, la fecha y el resultado que decida el servidor. La nota no puede llevar nombres, teléfonos, correos ni otros datos de quien reportó ni de la cuidadora.";
+
 /** Comprobación previa de datos de contacto (el servidor decide: NETWORK_REASON_NOT_ALLOWED). */
 export function reasonContactProblem(reason: string): string | null {
   const t = reason.toLowerCase();
@@ -359,6 +407,8 @@ export const CENTRAL_MESSAGES: Record<string, string> = {
   NETWORK_REASON_NOT_ALLOWED: "El motivo no puede llevar teléfonos, correos, enlaces, usuarios, direcciones, datos de salud ni nombres de personas. Escríbelo sin datos de contacto ni personales.",
   SETTINGS_VERSION_REQUIRED: "Vuelve a cargar los límites antes de guardar (el servidor exige la versión que leíste).",
   NETWORK_AUDIT_REQUIRED: "El servidor no permite decisiones sin su registro con motivo. No se cambió nada.",
+  NETWORK_AUDIT_CURSOR_EXPIRED: "Pasó más de media hora desde que abriste la auditoría: la volvimos a cargar desde el principio para que no falte nada.",
+  NETWORK_REASON_CODE_INVALID: "Esa categoría de motivo no aplica a esta decisión. Elige otra; no se cambió nada.",
   NETWORK_SETTINGS_CHANGED: "Otra persona de Central cambió los límites mientras confirmabas. No se guardó nada: revisa los valores actuales.",
   NETWORK_IDENTITY_EVIDENCE_INVALID: "Revisa las evidencias: el Registro de Comerciante y la identificación del representante son obligatorios, con emisor y, como mucho, los últimos 4 caracteres.",
   NETWORK_IDENTITY_EXPIRY_REQUIRED: "La verificación necesita un vencimiento, como máximo a 5 años desde hoy.",
@@ -370,8 +420,12 @@ export const CENTRAL_MESSAGES: Record<string, string> = {
   INVALID_ID: "El enlace no es válido.",
 };
 export function centralErrorMessage(e: unknown, fallback = "Algo no salió bien. Inténtalo de nuevo."): string {
-  const err = e as { status?: number; code?: string } | undefined;
+  const err = e as { status?: number; code?: string; category?: string; word?: string } | undefined;
   if (err?.status === 0) return "Sin conexión. No se cambió nada; inténtalo de nuevo.";
+  // 214: el servidor señala la palabra que PARECE un nombre propio con una regla fija (mayúscula a media frase), sin consultar
+  // quién está registrado. El mensaje nunca afirma que la palabra pertenezca a alguien.
+  if (err?.code === "NETWORK_REASON_NOT_ALLOWED" && (err.category === "NAME" || err.category === "PERSON") && err.word)
+    return `«${err.word}» parece un nombre propio. El motivo no puede llevar nombres de personas ni de organizaciones: quítalo o reescribe la frase (los municipios y los meses sí se admiten). No se cambió nada.`;
   if (err?.code && CENTRAL_MESSAGES[err.code]) return CENTRAL_MESSAGES[err.code];
   if (err?.status === 404 && (!err.code || err.code === "NOT_FOUND")) return CENTRAL_MESSAGES.NOT_AVAILABLE;
   if (err?.status === 403) return CENTRAL_MESSAGES.PLATFORM_ADMIN_REQUIRED;
@@ -391,10 +445,14 @@ export function loadProblemOf(e: unknown): LoadProblem {
 // ------------------------------------------------------------------------------------------------ aviso a Central
 export const NETWORK_CENTRAL_SUMMARIES: Record<string, string> = {
   NETWORK_REPORT_PENDING: "Nuevo reporte de una oferta de trabajo en ETNARA Network",
+  // 214 (A5)
+  NETWORK_IDENTITY_EXPIRING_CENTRAL: "La identidad verificada de una organización de Network está por vencer",
+  NETWORK_IDENTITY_EXPIRED_CENTRAL: "Venció la identidad verificada de una organización de Network: sus ofertas se pausan",
 };
 export const isNetworkCentralNotice = (type: string) => Object.prototype.hasOwnProperty.call(NETWORK_CENTRAL_SUMMARIES, type);
 /** El aviso trae la oferta (network_offer): abre los reportes pendientes de esa oferta. Nunca trae quién reportó. */
-export function networkCentralNoticeTarget(entityType: string | null | undefined, entityId: string | null | undefined): string {
+export function networkCentralNoticeTarget(entityType: string | null | undefined, entityId: string | null | undefined, type?: string): string {
+  if (type === "NETWORK_IDENTITY_EXPIRING_CENTRAL" || type === "NETWORK_IDENTITY_EXPIRED_CENTRAL") return "/platform/network/identidades";
   return entityType === "network_offer" && entityId ? `/platform/network/reportes?oferta=${encodeURIComponent(entityId)}` : "/platform/network/reportes";
 }
 
@@ -456,3 +514,22 @@ export const settingsChangeText = (b: Record<string, number> | null, a: Record<s
 };
 export const closedByLabel = (r: string | null | undefined) =>
   r === "ORGANIZATION" ? "Cerrada por la organización" : r === "CENTRAL" ? "Cerrada por ETNARA" : r === "FILLED" ? "Cerrada al cubrirse" : r ? "Cerrada" : null;
+
+// ------------------------------------------------------------------------------------------------ 214 · A5 identidades por vencer
+export interface IdentityExpiring {
+  organizationId: string; organizationName: string; verificationId: string; expiresOn: string; daysLeft: number;
+  alerts: string[];
+  /** Avisos a la organización: D30 (lo envía 198) y D7. */
+  orgAlerts?: string[]; offersPausedIdentity: number;
+}
+export const IDENTITY_ALERT_LABELS: Record<string, string> = { D30: "Aviso a 30 días", D7: "Aviso a 7 días", EXPIRED: "Aviso de vencida" };
+/** Días contados en la fecha de Puerto Rico (los calcula el servidor). */
+export function daysLeftText(d: number): string {
+  if (d < 0) return d === -1 ? "Venció ayer" : `Venció hace ${-d} días`;
+  if (d === 0) return "Vence hoy (último día vigente)";
+  return d === 1 ? "Vence mañana" : `Vence en ${d} días`;
+}
+export const daysLeftTone = (d: number): Tone => (d < 0 ? "danger" : d <= 7 ? "action" : "info");
+/** 214: aviso cuando llegaron registros a lo ya visto (transacciones largas): no se pierden en silencio. */
+export const AUDIT_LATE_ROWS =
+  "Se registraron decisiones o eventos con una hora que ya pasaste mientras navegabas (una operación tardó en confirmarse). Recarga desde el principio para verlos en su lugar.";

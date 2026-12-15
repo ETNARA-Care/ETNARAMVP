@@ -61,7 +61,8 @@ test("motivo 10–300 tras recortar; A1: se dice que el servidor no lo guarda", 
   assert.ok(r.reasonProblem("x".repeat(301)));
   assert.match(r.OFFER_REASON_NOT_STORED, /no lo guarda/);
   // N5A: según la versión del backend (auditV2), el texto dice que el motivo se guarda o que no se guarda.
-  assert.match(pages, /reasonNote=\{caps\.auditV2 \? REASON_STORED : OFFER_REASON_NOT_STORED\}/);
+  // N5B: con categorías (reasonCodes, que implica 212) su propio texto; si no, como en N5A.
+  assert.match(pages, /reasonNote=\{caps\.reasonCodes \? REASON_CODES_NOTE : caps\.auditV2 \? REASON_STORED : OFFER_REASON_NOT_STORED\}/);
   // N5A: solo REASON_STORED afirma que el motivo queda registrado, y solo se usa cuando el backend tiene auditV2.
   assert.doesNotMatch(all.replace(/export const REASON_STORED =[^;]+;/, ""), /(?<!sin )motivo (queda )?(guardado|registrado|conservado)/i, "fuera de REASON_STORED nunca se afirma que se guarda el motivo");
   // Fuera de la lista de importación, cada uso de REASON_STORED va exactamente tras «caps.auditV2 ? ».
@@ -91,7 +92,9 @@ test("reportes agrupados por oferta con los que cuentan para retener", () => {
 });
 test("revisión: el cuerpo es solo la decisión (el servidor es estricto; sin motivo hasta A2)", () => {
   // N5A: sin motivo, el cuerpo estricto de 198; con motivo (auditV2), {decision, reason}.
-  assert.match(api, /reason \? \{ decision, reason: reason\.trim\(\) \} : \{ decision \}/);
+  // N5B: el motivo puede ser texto (212) o categoría con nota (214); sin motivo, el cuerpo estricto de 198.
+  assert.match(api, /reason \? \{ decision, \.\.\.reasonBody\(reason\) \} : \{ decision \}/);
+  assert.match(api, /typeof r === "string" \? \{ reason: r\.trim\(\) \}/);
 });
 
 // ------------------------------------------------------------------------------------------- quien reporta (§5, condición 6)
@@ -181,7 +184,8 @@ test("auditoría: solo lo legible y los huecos A1, A2, A3 y A8 declarados", () =
 test("solo las rutas de 198 y la lectura de 197; nada para uso sin conexión", () => {
   const paths = [...api.matchAll(/\/platform\/[\w\-/:]*/g)].map((m) => m[0]).filter((p) => p !== "/platform/");
   assert.ok(paths.length >= 6);
-  for (const p of paths) assert.match(p, /^\/platform\/(network\/(settings|offers|flags|audit)|organizations\/)/, p);
+  // N5B (A5): más la lista de identidades por vencer, solo de lectura.
+  for (const p of paths) assert.match(p, /^\/platform\/(network\/(settings|offers|flags|audit|identity-expiring)|organizations\/)/, p);
   assert.match(api, /network-identity`/);
   assert.match(api, /network-identity\/revoke`/);
   assert.doesNotMatch(client.match(/OFFLINE_READABLE=([^;]+);/)[1], /platform/);
@@ -199,7 +203,7 @@ test("aviso NETWORK_REPORT_PENDING: texto propio y abre los reportes de la ofert
   assert.equal(r.networkCentralNoticeTarget(null, null), "/platform/network/reportes");
   assert.equal(r.isNetworkCentralNotice("NETWORK_REPORT_PENDING"), true);
   assert.doesNotMatch(r.NETWORK_CENTRAL_SUMMARIES.NETWORK_REPORT_PENDING, /reportó|quién/);
-  assert.match(bell, /isNetworkCentralNotice\(type\)\) \{ navigate\(networkCentralNoticeTarget\(entityType, entityId\)\)/);
+  assert.match(bell, /isNetworkCentralNotice\(type\)\) \{ navigate\(networkCentralNoticeTarget\(entityType, entityId, type\)\)/);
   assert.match(notifications, /NETWORK_CENTRAL_SUMMARIES\[n\.type\]/);
 });
 test("errores: códigos de 198 con texto propio; 404 = N1 no disponible (no «apagado»)", () => {

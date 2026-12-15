@@ -34,7 +34,7 @@ export function NotificationBell({ onDark = false }: { onDark?: boolean } = {}) 
     if (type === "PLATFORM_AGENCY_NO_ACTIVE_ADMIN") { navigate("/platform/organizations"); return; }
     if (type === "AGENCY_NO_ACTIVE_ADMIN") return;
     // N4 · nuevo reporte de una oferta de Network: Central abre los reportes pendientes de esa oferta.
-    if (isNetworkCentralNotice(type)) { navigate(networkCentralNoticeTarget(entityType, entityId)); return; }
+    if (isNetworkCentralNotice(type)) { navigate(networkCentralNoticeTarget(entityType, entityId, type)); return; }
 
     // PR 5 · Wallet. La cuidadora abre su cartera (nunca un documento); la organización, su sección de credenciales.
     if (type === "WALLET_CREDENTIAL_EXPIRING" || type === "WALLET_CREDENTIAL_EXPIRED") {
