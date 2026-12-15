@@ -374,6 +374,7 @@ export function NetworkCentralSettingsPage() {
   if (!data) return <Loading />;
   const values = form ?? asForm(data);
   const changed = KEYS.filter((k) => values[k].trim() !== String(data[k]));
+  const changedSince = (fresh: CentralSettings) => fresh.updatedAt !== data.updatedAt || KEYS.some((k) => fresh[k] !== data[k]);
   async function review() {
     const p = settingsProblems(values);
     setProblems(p);
@@ -383,9 +384,10 @@ export function NetworkCentralSettingsPage() {
     if (!token) { setProblems(["Tu sesión terminó. Vuelve a entrar."]); return; }
     try {
       const fresh = await getCentralSettings(token);
-      if (fresh.updatedAt !== data.updatedAt || KEYS.some((k) => fresh[k] !== data[k])) {
-        setProblems(["Otra persona de Central cambió los límites mientras editabas. Cargamos los valores actuales: revísalos y vuelve a guardar."]);
-        setForm(null);
+      if (changedSince(fresh)) {
+        // Se conserva solo lo que esta persona cambió; el resto toma el valor actual del servidor.
+        setForm(Object.fromEntries(KEYS.map((k) => [k, changed.includes(k) ? values[k] : String(fresh[k])])) as Record<SettingsKey, string>);
+        setProblems([`Otra persona de Central cambió los límites mientras editabas. Valores actuales: ${KEYS.map((k) => `${SETTINGS_RANGES[k].label} ${fresh[k]}`).join(" · ")}. Revisa los tuyos y vuelve a guardar.`]);
         await reload();
         return;
       }
@@ -395,6 +397,8 @@ export function NetworkCentralSettingsPage() {
   async function save() {
     const token = getToken();
     if (!token) throw NO_SESSION;
+    // Segunda comprobación justo antes de guardar: el diálogo pudo quedar abierto mientras otra persona guardaba.
+    if (changedSince(await getCentralSettings(token))) { void reload(); throw { status: 409, code: "NETWORK_SETTINGS_CHANGED" }; }
     await putCentralSettings(settingsPayload(values), token);
     setForm(null);
     await reload();

@@ -176,6 +176,10 @@ export function groupReports(list: readonly CentralReport[]): ReportGroup[] {
 // ------------------------------------------------------------------------------------------------ protección de quien reporta (§5)
 export const REDACTED = "[dato oculto]";
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+const NAME_LEAD = /(^|[^\p{L}])((?:me llamo|mi nombre(?: es)?|soy(?: (?:la|el))?|firmad[oa]|att\.?|atentamente|saludos)[:,]?\s+)((?:[\p{L}.'’-]+)(?:\s+[\p{L}.'’-]+){0,9})/giu;
+const TITLE = /^(?:sr|sra|srta|dr|dra|lcd[oa]|lic)\.$/i;
+const PARTICLE = /^(?:de|del|la|las|los|y)$/;
+const UPPER_START = /^\p{Lu}/u;
 /**
  * Nota del reporte: la escribió quien reportó y puede identificarle. Se ocultan correos, enlaces, usuarios (@…),
  * teléfonos, números largos (licencias, seguro social, cuentas; no las fechas) y el nombre con mayúscula tras «me llamo»,
@@ -191,9 +195,24 @@ export function redactReporterNote(note: string | null | undefined): { text: str
     .replace(/(^|[^\w])@[\w_.]{2,}/g, (_m, lead: string) => `${lead}${REDACTED}`) // usuario de red social
     .replace(/\+?\d[\d\s().-]{5,}\d/g, (m) => (DATE_ONLY.test(m) ? m : REDACTED)) // teléfono o número largo (no fechas AAAA-MM-DD)
     .replace(/\b[A-Za-z]{0,3}\d{5,}[A-Za-z]{0,3}\b/g, REDACTED);             // licencia, cuenta o referencia (5+ dígitos)
-  // Nombre tras una presentación o firma: solo palabras con MAYÚSCULA inicial («Soy enfermera» no se toca).
-  t = t.replace(/(^|[^\p{L}])((?:[Mm]e llamo|[Mm]i nombre(?: es)?|[Ss]oy(?: (?:la|el))?|[Ff]irmad[oa]|[Aa]tt\.?|[Aa]tentamente|[Ss]aludos)[:,]?\s+)\p{Lu}[\p{Ll}'’-]+(?:\s+\p{Lu}[\p{Ll}'’-]+){0,2}/gu,
-    (_m, pre: string, lead: string) => `${pre}${lead}${REDACTED}`);
+  // Nombre tras una presentación o firma («soy», «me llamo», «firmado:», «atentamente,», en mayúsculas o no). Solo se
+  // ocultan palabras que empiezan con MAYÚSCULA (con tratamiento y partículas «de», «del», «la», «y»…): «Soy enfermera»
+  // no se toca y «SOY ANA PEREZ» sí.
+  t = t.replace(NAME_LEAD, (m: string, pre: string, lead: string, rest: string) => {
+    const tokens = rest.split(/(\s+)/);
+    let end = 0, words = 0;
+    for (let i = 0; i < tokens.length; i += 2) {
+      const w = tokens[i];
+      if (TITLE.test(w) && words === 0) { end = i + 1; continue; }
+      if (PARTICLE.test(w) && words > 0 && i + 2 < tokens.length && UPPER_START.test(tokens[i + 2])) continue;
+      if (!UPPER_START.test(w) || words >= 6) break;
+      words += 1; end = i + 1;
+    }
+    if (words === 0) return m;
+    const last = tokens[end - 1] ?? "";
+    const dot = last.endsWith(".") && !TITLE.test(last) ? "." : ""; // conserva el punto final de la frase
+    return `${pre}${lead}${REDACTED}${dot}${tokens.slice(end).join("")}`;
+  });
   return { text: t, redacted: t !== note };
 }
 export const NOTE_WARNING =
@@ -284,6 +303,8 @@ export function centralIndicators(offers: readonly CentralOffer[], pending: read
 // ------------------------------------------------------------------------------------------------ errores
 export const CENTRAL_MESSAGES: Record<string, string> = {
   PLATFORM_ADMIN_REQUIRED: "Esta sección es solo para ETNARA Central.",
+  SESSION_REQUIRED: "Tu sesión terminó. Vuelve a entrar; no se cambió nada.",
+  NETWORK_SETTINGS_CHANGED: "Otra persona de Central cambió los límites mientras confirmabas. No se guardó nada: revisa los valores actuales.",
   NOT_AVAILABLE: "ETNARA Network (N1) no está disponible en este servidor.",
   NETWORK_ACTION_INVALID: "Esta acción ya no aplica al estado actual de la oferta. Actualizamos la información para que veas su estado real.",
   REASON_REQUIRED: `Escribe un motivo de ${REASON_MIN} a ${REASON_MAX} caracteres.`,
@@ -331,11 +352,11 @@ export function networkCentralNoticeTarget(entityType: string | null | undefined
 /** Con Network apagado la tarea periódica (app_network_tick) no vence ofertas ni selecciones. */
 export const STORED_STATE_NOTICE =
   "Los estados son los que guarda el servidor. Con Network apagado (SHIFT_BOARD), la tarea periódica no vence ofertas ni selecciones: una oferta puede seguir «Publicada» o «En pausa» aunque su plazo ya haya pasado.";
-export const STALE_CODES = ["NETWORK_ACTION_INVALID", "NETWORK_REPORT_ALREADY_REVIEWED", "NETWORK_IDENTITY_NOT_FOUND"];
+export const STALE_CODES = ["NETWORK_ACTION_INVALID", "NETWORK_REPORT_ALREADY_REVIEWED", "NETWORK_IDENTITY_NOT_FOUND", "NETWORK_SETTINGS_CHANGED"];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const validUuid = (v: string | null | undefined): string | null => (v && UUID.test(v) ? v : null);
 /** Sin sesión: nunca se da una acción por hecha. */
-export const NO_SESSION = { status: 403, code: "PLATFORM_ADMIN_REQUIRED" };
+export const NO_SESSION = { status: 401, code: "SESSION_REQUIRED" };
 
 /** Recordatorio honesto: el interruptor SHIFT_BOARD no protege las operaciones de Central. */
 export const SWITCH_NOTICE =

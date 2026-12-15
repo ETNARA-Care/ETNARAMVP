@@ -231,9 +231,9 @@ test("R2-1: la nota no se altera sin datos (minúsculas, fechas) y sí oculta fi
   }
 });
 test("R2-3/4/5/11: diálogo bloqueado tras un rechazo; sin sesión nunca se da por hecho; 404 de recurso ≠ N1 ausente; UUID", () => {
-  assert.deepEqual(r.STALE_CODES, ["NETWORK_ACTION_INVALID", "NETWORK_REPORT_ALREADY_REVIEWED", "NETWORK_IDENTITY_NOT_FOUND"]);
+  assert.deepEqual(r.STALE_CODES, ["NETWORK_ACTION_INVALID", "NETWORK_REPORT_ALREADY_REVIEWED", "NETWORK_IDENTITY_NOT_FOUND", "NETWORK_SETTINGS_CHANGED"]);
   assert.match(ui, /disabled=\{stale\}/);
-  assert.equal(r.NO_SESSION.status, 403);
+  assert.equal(r.NO_SESSION.status, 401);
   assert.doesNotMatch(all, /if \(!token(?: \|\| ![a-z]+)?\) return;/);
   assert.equal(r.loadProblemOf({ status: 404, code: "ORGANIZATION_NOT_FOUND" }), "notfound");
   assert.equal(r.loadProblemOf({ status: 404, code: "NOT_FOUND" }), "unavailable");
@@ -251,4 +251,18 @@ test("R2-2/6/7/8/9/10: límites sin pisar cambios ajenos, historiales marcados, 
   assert.match(r.STORED_STATE_NOTICE, /no vence ofertas/);
   assert.doesNotMatch(pages, /role="tab"|role="tablist"/);
   assert.match(pages, /aria-pressed=\{t\.id === status\}/);
+});
+test("R2 (re-revisión): nombres con apóstrofo, tratamiento, partículas y en mayúsculas; sesión terminada; límites al guardar", () => {
+  const hide = (t, ...leaks) => { const x = r.redactReporterNote(t).text; for (const l of leaks) assert.ok(!x.includes(l), `${t} → ${x}`); return x; };
+  hide("Soy O'Neill", "Neill");
+  hide("Soy la Sra. Rivera y me pidieron dinero", "Rivera");
+  hide("Me llamo Ana María De Jesús Rivera, gracias", "Ana", "Jesús", "Rivera");
+  hide("SOY ANA PEREZ", "ANA", "PEREZ");
+  assert.equal(hide("Mi nombre es Ángel Núñez.", "Ángel", "Núñez"), "Mi nombre es [dato oculto].");
+  assert.equal(r.redactReporterNote("Soy enfermera y no me pagaron").redacted, false);
+  assert.equal(r.NO_SESSION.code, "SESSION_REQUIRED");
+  assert.match(r.centralErrorMessage(r.NO_SESSION), /sesión terminó/);
+  assert.ok(r.STALE_CODES.includes("NETWORK_SETTINGS_CHANGED"));
+  assert.match(pages, /if \(changedSince\(await getCentralSettings\(token\)\)\)/);
+  assert.doesNotMatch(pages, /setForm\(null\);\n\s+await reload\(\);\n\s+return;/);
 });

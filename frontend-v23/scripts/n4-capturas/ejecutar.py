@@ -388,6 +388,15 @@ def interaccion():
         pg.get_by_test_id("limits-save").click()
         expect(pg.get_by_role("alert")).to_contain_text("Otra persona de Central")
         expect(pg.get_by_test_id("limit-maxActiveOffersPerOrg")).to_have_value("35")
+        expect(pg.get_by_test_id("limit-reportPauseThreshold")).to_have_value("3")
+        assert not [r for r in be.log if r["method"] == "PUT"]
+        # Segundo cambio ajeno con la confirmación ya abierta: tampoco se pisa.
+        pg.get_by_test_id("limits-save").click()
+        expect(pg.get_by_test_id("confirm-effect")).to_contain_text("2 → 3")
+        be.settings.update({"maxActiveApplicationsPerCaregiver": 25, "updatedAt": "2026-12-14T22:30:00Z"})
+        pg.get_by_test_id("confirm-action").click()
+        expect(pg.get_by_role("dialog")).to_contain_text("mientras confirmabas")
+        expect(pg.get_by_test_id("confirm-action")).to_be_disabled()
         assert not [r for r in be.log if r["method"] == "PUT"]
         pg.goto(BASE + f"/platform/network/ofertas/{O[9]}?organizacion={ORG_B}")
         act(pg, "CLOSE")
@@ -395,7 +404,7 @@ def interaccion():
         expect(pg.get_by_test_id("confirm-action")).to_be_disabled()
         ctx.close()
         assert not errs, errs
-        return ["cambio ajeno detectado antes de confirmar, sin PUT", "botón de confirmar desactivado tras NETWORK_ACTION_INVALID"]
+        return ["cambio ajeno detectado antes de confirmar, conservando solo lo editado, sin PUT", "cambio ajeno con la confirmación abierta, sin PUT", "botón de confirmar desactivado tras NETWORK_ACTION_INVALID"]
 
     for name, fn in [("F1 permisos", f1), ("F2 resumen e indicadores", f2), ("F3 retener con motivo", f3), ("F4 liberar vigente y vencida", f4),
                      ("F5 rechazo del servidor", f5), ("F6 cerrar y vencidas", f6), ("F7 reportes y moderación", f7), ("F8 descartar y ya revisado", f8),
