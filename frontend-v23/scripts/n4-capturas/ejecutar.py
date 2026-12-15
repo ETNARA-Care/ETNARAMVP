@@ -16,7 +16,18 @@ from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 sys.path.insert(0, str(Path(__file__).parent))
-from fake_backend import ORG_A, ORG_B, ORG_C, ORG_I, ORG_K, TOKEN, Backend, uid  # noqa: E402
+from fake_backend import DEFAULT_AUDIT, ORG_A, ORG_B, ORG_C, ORG_I, ORG_K, TOKEN, Backend, uid  # noqa: E402
+
+AUDIT = DEFAULT_AUDIT  # N5A_AUDIT=1: backend con auditV2 (212/213, fase 2); si no, contrato de 198 (N4)
+REASON = "Revisión de ETNARA Central por reportes ficticios."
+
+
+def maybe_reason(pg, text=REASON):
+    """Con auditV2 la moderación y los límites piden motivo; sin él (N4) no hay campo."""
+    f = pg.get_by_test_id("confirm-reason")
+    if f.count():
+        f.fill(text)
+    return f.count() > 0
 
 MODE, OUT, BASE = sys.argv[1], Path(sys.argv[2]), sys.argv[3]
 OUT.mkdir(parents=True, exist_ok=True)
@@ -131,7 +142,7 @@ def interaccion():
         expect(pg.get_by_test_id("offer-status")).to_have_text("Publicada")
         pg.get_by_test_id("action-PAUSE").click()
         expect(pg.get_by_test_id("confirm-effect")).to_contain_text("solo Central")
-        expect(pg.get_by_test_id("reason-note")).to_contain_text("no lo guarda")
+        expect(pg.get_by_test_id("reason-note")).to_contain_text("queda registrado" if AUDIT else "no lo guarda")
         pg.get_by_test_id("confirm-reason").fill("corto")
         pg.get_by_test_id("confirm-action").click()
         expect(pg.get_by_role("dialog")).to_contain_text("mínimo 10")
@@ -187,21 +198,33 @@ def interaccion():
         """Cerrar: cerrada por la organización → cerrada por ETNARA; ya cerrada por ETNARA → rechazo; vencidas con y sin aceptación."""
         ctx, pg, be, errs = open_page(b, f"/platform/network/ofertas/{O[8]}?organizacion={ORG_A}")
         pg.get_by_test_id("action-CLOSE").click()
-        expect(pg.get_by_test_id("confirm-conditional")).to_contain_text("la cerró la organización")
+        if AUDIT:
+            expect(pg.get_by_test_id("confirm-conditional")).to_have_count(0)
+        else:
+            expect(pg.get_by_test_id("confirm-conditional")).to_contain_text("la cerró la organización")
         pg.get_by_test_id("confirm-reason").fill("Bloquear contactos de una oferta ficticia.")
         pg.get_by_test_id("confirm-action").click()
         expect(pg.get_by_text(re.compile("Estado actual según el servidor: Cerrada"))).to_be_visible()
         assert status_of(be, 8) == ("CLOSED", None, "CENTRAL")
         pg.goto(BASE + f"/platform/network/ofertas/{O[9]}?organizacion={ORG_B}")
-        act(pg, "CLOSE")
-        expect(pg.get_by_role("dialog")).to_contain_text("ya no aplica")
+        if AUDIT:  # A9: cerrada por ETNARA → no se ofrece cerrar; vencida sin aceptaciones → no se ofrece retener
+            expect(pg.get_by_test_id("offer-closed-by")).to_have_text("Cerrada por ETNARA")
+            expect(pg.get_by_test_id("no-actions")).to_be_visible()
+        else:
+            act(pg, "CLOSE")
+            expect(pg.get_by_role("dialog")).to_contain_text("ya no aplica")
         pg.goto(BASE + f"/platform/network/ofertas/{O[11]}?organizacion={ORG_B}")
-        act(pg, "PAUSE")
-        expect(pg.get_by_role("dialog")).to_contain_text("ya no aplica")
+        if AUDIT:
+            expect(pg.get_by_test_id("offer-accepted")).to_contain_text("0 solicitudes aceptadas")
+            expect(pg.get_by_test_id("action-PAUSE")).to_have_count(0)
+        else:
+            act(pg, "PAUSE")
+            expect(pg.get_by_role("dialog")).to_contain_text("ya no aplica")
         pg.goto(BASE + f"/platform/network/ofertas/{O[10]}?organizacion={ORG_A}")
         act(pg, "PAUSE")
         expect(pg.get_by_test_id("offer-status")).to_have_text("En pausa")
         assert status_of(be, 10) == ("PAUSED", "CENTRAL", None) and status_of(be, 11)[0] == "EXPIRED" and status_of(be, 9)[2] == "CENTRAL"
+        assert not AUDIT or [d["action"] for d in be.decisions] == ["CLOSE", "PAUSE"], be.decisions
         ctx.close()
         assert not errs, errs
         return ["cerrar una cerrada por la organización", "rechazo si ya la cerró ETNARA", "vencida sin aceptación: rechazo", "vencida con aceptación: retenida"]
@@ -220,16 +243,19 @@ def interaccion():
         grp.get_by_test_id("report-item").first.get_by_test_id("dismiss").click()
         expect(pg.get_by_test_id("confirm-effect")).to_contain_text("umbral (2)")
         shot(pg, "i08_descartar_confirmar", full=False)
+        maybe_reason(pg)
         pg.get_by_test_id("confirm-action").click()
         expect(pg.get_by_text("Reporte descartado.")).to_be_visible()
         assert status_of(be, 3)[0] == "PUBLISHED", status_of(be, 3)
         grp = pg.get_by_test_id("report-group").filter(has_text="Acompañante de tarde")
         grp.get_by_test_id("uphold").click()
         expect(pg.get_by_test_id("confirm-effect")).to_contain_text("Es el único reporte pendiente")
+        maybe_reason(pg)
         pg.get_by_test_id("confirm-action").click()
         expect(pg.get_by_test_id("report-group").filter(has_text="Acompañante de tarde")).to_have_count(0)
         assert status_of(be, 2) == ("CLOSED", None, "CENTRAL")
-        assert [r["body"] for r in posts(be, "/review")] == [{"decision": "DISMISSED"}, {"decision": "UPHELD"}]
+        assert [r["body"] for r in posts(be, "/review")] == ([{"decision": "DISMISSED", "reason": REASON}, {"decision": "UPHELD", "reason": REASON}] if AUDIT
+                                                             else [{"decision": "DISMISSED"}, {"decision": "UPHELD"}])
         pg.get_by_test_id("tab-UPHELD").click()
         expect(pg.get_by_test_id("report-item")).to_have_count(2)
         expect(pg.get_by_test_id("uphold")).to_have_count(0)
@@ -244,6 +270,7 @@ def interaccion():
         expect(pg.get_by_test_id("report-group")).to_have_count(1)
         be.reports[4]["status"] = "UPHELD"  # otra persona de Central lo revisó mientras tanto
         pg.get_by_test_id("dismiss").click()
+        maybe_reason(pg)
         pg.get_by_test_id("confirm-action").click()
         expect(pg.get_by_role("dialog")).to_contain_text("ya fue revisado")
         expect(pg.get_by_test_id("confirm-action")).to_be_disabled()
@@ -252,6 +279,7 @@ def interaccion():
         be.reports[4]["status"] = "PENDING"
         pg.get_by_role("button", name="Actualizar").click()
         pg.get_by_test_id("dismiss").click()
+        maybe_reason(pg)
         pg.get_by_test_id("confirm-action").click()
         expect(pg.get_by_test_id("reports-empty")).to_be_visible()
         assert status_of(be, 12)[0] == "EXPIRED"
@@ -285,10 +313,14 @@ def interaccion():
         expect(pg.get_by_test_id("confirm-effect")).to_contain_text("2 → 3")
         expect(pg.get_by_test_id("confirm-effect")).to_contain_text("no retiene ofertas por sí solo")
         shot(pg, "i10_limites_confirmar", full=False)
+        maybe_reason(pg)
         pg.get_by_test_id("confirm-action").click()
         expect(pg.get_by_text("Límites actualizados.")).to_be_visible()
-        assert [r["body"] for r in be.log if r["method"] == "PUT"] == [{"maxActiveOffersPerOrg": 30, "maxActiveApplicationsPerCaregiver": 20, "reportPauseThreshold": 3}]
-        expect(pg.get_by_test_id("limits-updated")).to_contain_text("A8")
+        expected_put = {"maxActiveOffersPerOrg": 30, "maxActiveApplicationsPerCaregiver": 20, "reportPauseThreshold": 3}
+        if AUDIT:
+            expected_put.update({"reason": REASON, "expectedUpdatedAt": "2026-12-01T13:00:00Z"})
+        assert [r["body"] for r in be.log if r["method"] == "PUT"] == [expected_put], [r["body"] for r in be.log if r["method"] == "PUT"]
+        expect(pg.get_by_test_id("limits-updated")).to_contain_text("ver en Auditoría" if AUDIT else "A8")
         ctx.close()
         assert not errs, errs
         return ["fuera de rango bloqueado sin petición", "confirmación con antes → después y efecto", "PUT exacto"]
@@ -394,6 +426,7 @@ def interaccion():
         pg.get_by_test_id("limits-save").click()
         expect(pg.get_by_test_id("confirm-effect")).to_contain_text("2 → 3")
         be.settings.update({"maxActiveApplicationsPerCaregiver": 25, "updatedAt": "2026-12-14T22:30:00Z"})
+        maybe_reason(pg)
         pg.get_by_test_id("confirm-action").click()
         expect(pg.get_by_role("dialog")).to_contain_text("mientras confirmabas")
         expect(pg.get_by_test_id("confirm-action")).to_be_disabled()
@@ -402,17 +435,133 @@ def interaccion():
         expect(pg.get_by_test_id("limit-maxActiveApplicationsPerCaregiver")).to_have_value("25")
         expect(pg.get_by_test_id("limit-reportPauseThreshold")).to_have_value("3")
         pg.goto(BASE + f"/platform/network/ofertas/{O[9]}?organizacion={ORG_B}")
-        act(pg, "CLOSE")
+        if AUDIT:  # con A9 no se ofrece; el bloqueo tras un rechazo se prueba con la otra pestaña que cierra antes
+            pg.goto(BASE + f"/platform/network/ofertas/{O[1]}?organizacion={ORG_A}")
+            pg.get_by_test_id("action-CLOSE").click()
+            be.offer_action(O[1], "CLOSE", "Cerrada por otra persona de Central (ficticio).")
+            maybe_reason(pg, "Cierre de prueba simultáneo (ficticio).")
+            pg.get_by_test_id("confirm-action").click()
+        else:
+            act(pg, "CLOSE")
         expect(pg.get_by_role("dialog")).to_contain_text("ya no aplica")
         expect(pg.get_by_test_id("confirm-action")).to_be_disabled()
         ctx.close()
         assert not errs, errs
         return ["cambio ajeno detectado antes de confirmar, conservando solo lo editado, sin PUT", "cambio ajeno con la confirmación abierta, sin PUT", "botón de confirmar desactivado tras NETWORK_ACTION_INVALID"]
 
-    for name, fn in [("F1 permisos", f1), ("F2 resumen e indicadores", f2), ("F3 retener con motivo", f3), ("F4 liberar vigente y vencida", f4),
+    # ------------------------------------------------------------------------------------------ N5A (212/213)
+    def f16(b):
+        """N5A · moderación con motivo obligatorio, sin datos de contacto; mantener en bloque; revisión visible."""
+        ctx, pg, be, errs = open_page(b, "/platform/network/reportes")
+        grp = pg.get_by_test_id("report-group").filter(has_text="Acompañante en Caguas")
+        grp.get_by_test_id("report-item").first.get_by_test_id("uphold").click()
+        expect(pg.get_by_test_id("reason-note")).to_contain_text("queda registrado")
+        pg.get_by_test_id("confirm-action").click()
+        expect(pg.get_by_role("dialog")).to_contain_text("mínimo 10")
+        pg.get_by_test_id("confirm-reason").fill("La organización pidió pagar al 787-555-0101 por adelantado")
+        pg.get_by_test_id("confirm-action").click()
+        expect(pg.get_by_role("dialog")).to_contain_text("Quita el teléfono")
+        assert not posts(be, "/review")
+        shot(pg, "i16_motivo_con_telefono", full=False)
+        pg.get_by_test_id("confirm-reason").fill("Pedían dinero por adelantado para reservar el turno.")
+        pg.get_by_test_id("confirm-action").click()
+        expect(pg.get_by_text(re.compile("Reporte mantenido"))).to_be_visible()
+        bodies = [r["body"] for r in posts(be, "/review")]
+        assert bodies == [{"decision": "UPHELD", "reason": "Pedían dinero por adelantado para reservar el turno."}], bodies
+        assert [d["batchOfReportId"] is not None for d in be.decisions] == [False, True, True], be.decisions
+        pg.get_by_test_id("tab-UPHELD").click()
+        rev = pg.get_by_test_id("report-review")
+        expect(rev.first).to_contain_text("por central.ficticia@example.invalid")
+        expect(pg.get_by_test_id("report-review").filter(has_text="en bloque")).to_have_count(2)
+        expect(pg.get_by_test_id("report-review").filter(has_text="Sin motivo registrado")).to_have_count(1)  # el mantenido antes de N5A
+        shot(pg, "i17_mantenidos_con_motivo", full=False)
+        ctx.close()
+        assert not errs, errs
+        return ["sin motivo no se envía", "motivo con teléfono bloqueado antes del servidor", "POST {decision, reason}", "una decisión por reporte, dos en bloque", "revisión con persona, fecha y motivo; la anterior dice «sin motivo»"]
+
+    def f17(b):
+        """N5A · auditoría: cuatro fuentes, día sin hora, filtros, «Cargar más» sin duplicados, historial de la oferta; A10 con una oferta antigua."""
+        ctx, pg, be, errs = open_page(b, "/platform/network/auditoria", {"manyAudit": True})
+        expect(pg.get_by_test_id("audit-item")).to_have_count(50)
+        for src in ("EVENT", "IDENTITY", "PRODUCT"):
+            assert pg.locator(f'[data-testid="audit-item"][data-source="{src}"]').count() >= 1, src
+        day = pg.locator('[data-testid="audit-item"]').filter(has_text="retenida por reportes").get_by_test_id("audit-when")
+        expect(day).to_have_text(re.compile(r"^\d{1,2} \w+\.? 2026$"))
+        old = pg.locator('[data-testid="audit-item"]').filter(has_text="anterior a la auditoría")
+        expect(old.first).to_contain_text("Sin motivo (anterior a la auditoría de Central)")
+        shot(pg, "i18_auditoria", full=False)
+        pg.get_by_test_id("audit-more").click(); expect(pg.get_by_test_id("audit-item")).to_have_count(100)
+        pg.get_by_test_id("audit-more").click(); expect(pg.get_by_test_id("audit-item")).to_have_count(135)
+        expect(pg.get_by_test_id("audit-more")).to_have_count(0)
+        keys = pg.evaluate("[...document.querySelectorAll('[data-testid=audit-item]')].map((e) => e.innerText)")
+        assert len(keys) == 135
+        cursors = [r["query"].get("cursor") for r in be.log if r["path"] == "/platform/network/audit"]
+        assert len([c for c in cursors if c]) == 2 and len(set(c for c in cursors if c)) == 2, cursors
+        pg.get_by_test_id("audit-source").select_option("PRODUCT")
+        expect(pg.get_by_test_id("audit-item")).to_have_count(1)
+        assert any(r["query"].get("sources") == "PRODUCT" for r in be.log if r["path"] == "/platform/network/audit")
+        ctx.close()
+        # A10: oferta antigua fuera de las 200 más recientes, abierta desde su reporte y moderada; su historial aparece.
+        ctx, pg, be, errs2 = open_page(b, f"/platform/network/reportes?oferta={uid(113)}", {"truncated": True, "oldOffer": True})
+        expect(pg.get_by_test_id("report-group")).to_have_count(1)
+        assert any(r["query"].get("offerId") == uid(113) for r in be.log if r["path"] == "/platform/network/flags")
+        pg.get_by_test_id("report-offer-link").click()
+        expect(pg).to_have_url(re.compile(rf"/platform/network/ofertas/{uid(113)}$"))
+        expect(pg.get_by_role("heading", name="Oferta antigua para moderar")).to_be_visible()
+        assert len([o for o in be.offers if o["status"] != "DRAFT"]) > 200
+        act(pg, "PAUSE", "Retención de una oferta antigua reportada (ficticio).")
+        expect(pg.get_by_test_id("offer-status")).to_have_text("En pausa")
+        expect(pg.get_by_test_id("offer-history").get_by_test_id("audit-item").first).to_contain_text("Retención de una oferta antigua reportada")
+        shot(pg, "i19_oferta_antigua_historial", full=False)
+        ctx.close()
+        assert not errs and not errs2, errs + errs2
+        return ["cuatro fuentes; retención por reportes solo con el día", "decisión anterior sin motivo dicha con honestidad", "50 + 50 + 35 con cursores distintos y sin repetir", "filtro de fuente enviado al servidor", "A10: oferta antigua (más de 200) abierta por id desde su reporte, retenida y en su historial"]
+
+    def f18(b):
+        """N5A · límites con motivo, versión leída y enlace a su historial en Auditoría."""
+        ctx, pg, be, errs = open_page(b, "/platform/network/limites")
+        pg.get_by_test_id("limit-maxActiveOffersPerOrg").fill("45")
+        pg.get_by_test_id("limits-save").click()
+        pg.get_by_test_id("confirm-action").click()
+        expect(pg.get_by_role("dialog")).to_contain_text("mínimo 10")
+        maybe_reason(pg, "Ampliación del piloto con más organizaciones (ficticio).")
+        pg.get_by_test_id("confirm-action").click()
+        expect(pg.get_by_text("Límites actualizados.")).to_be_visible()
+        put = [r["body"] for r in be.log if r["method"] == "PUT"][-1]
+        assert put["reason"].startswith("Ampliación") and put["expectedUpdatedAt"] == "2026-12-01T13:00:00Z", put
+        pg.get_by_role("link", name="ver en Auditoría").click()
+        expect(pg.get_by_test_id("audit-change").first).to_contain_text("Ofertas activas por organización: 30 → 45")
+        expect(pg.get_by_test_id("audit-reason").first).to_contain_text("Ampliación del piloto")
+        shot(pg, "i20_limites_en_auditoria", full=False)
+        ctx.close()
+        assert not errs, errs
+        return ["motivo obligatorio", "PUT con motivo y versión leída", "cambio visible en Auditoría con antes → después y motivo"]
+
+    def f19(b):
+        """Compatibilidad: el frontend N5A con un backend sin 212 se comporta como N4 y no envía nada nuevo."""
+        ctx, pg, be, errs = open_page(b, "/platform/network/reportes", {"auditV2": False})
+        pg.get_by_test_id("report-group").filter(has_text="Acompañante en Caguas").get_by_test_id("dismiss").first.click()
+        expect(pg.get_by_test_id("confirm-reason")).to_have_count(0)
+        expect(pg.get_by_test_id("reason-note")).to_contain_text("no admite un motivo")
+        pg.get_by_test_id("confirm-action").click()
+        expect(pg.get_by_text("Reporte descartado.")).to_be_visible()
+        pg.goto(BASE + "/platform/network/auditoria")
+        expect(pg.get_by_test_id("audit-gaps")).to_be_visible()
+        pg.goto(BASE + f"/platform/network/ofertas/{O[1]}?organizacion={ORG_A}")
+        expect(pg.get_by_test_id("offer-history")).to_have_count(0)
+        sent = json.dumps([r for r in be.log if r["method"] in ("POST", "PUT")] + [r["query"] for r in be.log])
+        assert '"reason"' not in json.dumps([r["body"] for r in posts(be, "/review")]) and "offerId" not in sent and not any(r["path"] == "/platform/network/audit" for r in be.log), sent[:400]
+        assert not any(re.match(r"^/platform/network/offers/[0-9a-f-]{36}$", r["path"]) for r in be.log)
+        ctx.close()
+        assert not errs, errs
+        return ["sin campo de motivo ni texto de «registrado»", "cuerpo estricto {decision}", "auditoría con los huecos de N4", "sin /audit, sin offerId ni oferta por id"]
+
+    for name, fn in ([("F1 permisos", f1), ("F2 resumen e indicadores", f2), ("F3 retener con motivo", f3), ("F4 liberar vigente y vencida", f4),
                      ("F5 rechazo del servidor", f5), ("F6 cerrar y vencidas", f6), ("F7 reportes y moderación", f7), ("F8 descartar y ya revisado", f8),
                      ("F9 aviso a Central", f9), ("F10 límites", f10), ("F11 identidad", f11), ("F12 productos solo lectura", f12),
-                     ("F13 listas truncadas", f13), ("F14 estados C8", f14), ("F15 correcciones R2", f15)]:
+                     ("F13 listas truncadas", f13), ("F14 estados C8", f14), ("F15 correcciones R2", f15)]
+                    + ([("F16 moderación con motivo (N5A)", f16), ("F17 auditoría y oferta antigua A10 (N5A)", f17), ("F18 límites con motivo (N5A)", f18)] if AUDIT
+                       else [("F19 compatibilidad con backend sin 212 (N5A)", f19)])):
         flow(name, fn)
     # Comprobaciones sobre TODAS las peticiones de todas las pruebas.
     flat = [r for log in ALL_LOGS for r in log]
@@ -456,7 +605,17 @@ SCREENS = [
     ("C08b_sin_conexion", "/platform/network/ofertas", {"offline": True}, None),
     ("C09_aviso", "/platform", None, lambda pg: (pg.get_by_role("button", name=re.compile("otificaci", re.I)).first.click(), pg.wait_for_timeout(1200))),
 ]
-KEY_SCREENS = ("C01_resumen", "C02_ofertas", "C02c_oferta_publicada", "C02d_retener_confirmar", "C03_reportes", "C04_ficha_identidad", "C06_limites", "C07_auditoria")
+if AUDIT:
+    SCREENS += [
+        ("D01_auditoria", "/platform/network/auditoria", {"manyAudit": True}, None),
+        ("D02_oferta_historial", f"/platform/network/ofertas/{O[3]}", None, None),
+        ("D03_mantener_con_motivo", "/platform/network/reportes", None, lambda pg: (pg.get_by_test_id("report-group").filter(has_text="Acompañante en Caguas").get_by_test_id("uphold").first.click(),
+                                                                                   pg.get_by_test_id("confirm-reason").fill("Pedían dinero por adelantado para reservar el turno."))),
+        ("D04_reportes_mantenidos_revision", "/platform/network/reportes?estado=UPHELD", None, None),
+        ("D05_oferta_antigua", f"/platform/network/ofertas/{uid(113)}", {"truncated": True, "oldOffer": True}, None),
+        ("D06_limites_con_motivo", "/platform/network/limites", None, lambda pg: (pg.get_by_test_id("limit-maxActiveOffersPerOrg").fill("45"), pg.get_by_test_id("limits-save").click())),
+    ]
+KEY_SCREENS = ("C01_resumen", "C02_ofertas", "C02c_oferta_publicada", "C02d_retener_confirmar", "C03_reportes", "C04_ficha_identidad", "C06_limites", "C07_auditoria", "D01_auditoria", "D02_oferta_historial")
 
 
 def capturas():

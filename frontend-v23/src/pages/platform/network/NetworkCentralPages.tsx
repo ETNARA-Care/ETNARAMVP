@@ -14,10 +14,12 @@ import {
   centralIndicators, centralOfferAction, centralOfferActions, centralPayLabel, dismissedEffect, formatInstant, formatReportDay,
   getCentralSettings, groupReports, isTruncated, listCentralOffers, listCentralReports, offerStatusLabel, pausedLabel,
   OFFER_TONE, putCentralSettings, redactReporterNote, reportReasonLabel, reportStatusLabel, reviewCentralReport, settingsPayload, settingsProblems,
-  upheldEffect, centralErrorMessage, type CentralOffer, type CentralReport, type CentralSettings, type Indicator, type OfferActionOption, type ReportStatus, type SettingsKey,
+  upheldEffect, centralErrorMessage, getCentralSettingsFull, getCentralOffer, listCentralAudit, REASON_STORED, reasonContactProblem, NO_CAPABILITIES,
+  auditTitle, auditReasonText, settingsChangeText, closedByLabel, AUDIT_SOURCES, formatDay, type AuditItem, type CentralOffer, type CentralReport, type CentralSettings, type Indicator, type OfferActionOption, type ReportStatus, type SettingsKey,
 } from "@/api/networkCentral";
 import { formatMoment } from "@/api/networkRules";
 import { CentralConfirm, Chip, InlineError, LoadError, Loading, Notice, TruncatedNotice } from "@/features/platform/network/centralUi";
+import { CentralCapabilitiesContext, useCentralCapabilities } from "@/features/platform/network/centralCapabilities";
 import { useCentralLoad } from "@/features/platform/network/useCentralLoad";
 
 const BASE = "/platform/network";
@@ -31,8 +33,11 @@ const TABS = [
 
 // ------------------------------------------------------------------------------------------------ marco de la sección
 export function NetworkCentralLayout() {
+  // N5A: capacidades del backend, una sola lectura para toda la sección (fallo → comportamiento de N4).
+  const caps = useCentralLoad(async (t) => (await getCentralSettingsFull(t)).capabilities, []);
   return (
-    <div className="min-w-0 space-y-4 md:space-y-5" data-portal-section="central-network">
+    <CentralCapabilitiesContext.Provider value={caps.data ?? NO_CAPABILITIES}>
+    <div className="min-w-0 space-y-4 md:space-y-5" data-portal-section="central-network" data-audit-v2={caps.data?.auditV2 ? "true" : "false"}>
       <section className="rounded-[var(--radius-xl)] bg-[var(--color-navy-950)] px-5 py-5 text-white md:px-8 md:py-6">
         <p className="text-[11px] font-semibold uppercase tracking-[.18em] text-[var(--color-sage-300)]">ETNARA Central</p>
         <h1 className="mt-1.5 font-display text-[length:1.875rem] leading-none md:mt-2 md:text-[length:clamp(2rem,5vw,3.25rem)]">ETNARA Network</h1>
@@ -46,8 +51,9 @@ export function NetworkCentralLayout() {
         ))}
       </nav>
       <Notice testId="switch-notice">{SWITCH_NOTICE}</Notice>
-      <Outlet />
+      {caps.data || caps.error ? <Outlet /> : <Loading />}
     </div>
+    </CentralCapabilitiesContext.Provider>
   );
 }
 
@@ -59,6 +65,9 @@ function SectionTitle({ title, action, children }: { title: string; action?: Rea
     </div>
   );
 }
+/** Motivo de una decisión: 10–300; con auditV2 además sin datos de contacto (lo comprueba también el servidor). */
+// La advertencia sobre datos personales va en la nota del diálogo; la pista muestra el contador.
+const reasonField = (auditV2: boolean) => ({ label: "Motivo (10 a 300 caracteres)", check: auditV2 ? reasonContactProblem : undefined });
 const RefreshButton = ({ onClick }: { onClick: () => void }) => <Button variant="secondary" icon={<RefreshCw size={16} />} onClick={onClick}>Actualizar</Button>;
 
 // ------------------------------------------------------------------------------------------------ C1 · Resumen
@@ -213,7 +222,17 @@ export function NetworkCentralOfferPage() {
   const organizationId = validUuid(params.get("organizacion"));
   const toast = useToast();
   const [acting, setActing] = useState<OfferActionOption | null>(null);
-  const { data, error, reload } = useCentralLoad((t) => listCentralOffers({ organizationId }, t), [organizationId]);
+  // Cada decisión vuelve a cargar el historial de la oferta (la nueva entrada aparece al momento).
+  const [historyVersion, setHistoryVersion] = useState(0);
+  const caps = useCentralCapabilities();
+  // A10: con offerById se pide la oferta por id (también las antiguas fuera de las 200 más recientes); si no, se busca en la lista.
+  const { data, error, reload } = useCentralLoad(async (t) => {
+    if (caps.offerById) {
+      try { return [await getCentralOffer(offerId, t)]; }
+      catch (e) { if ((e as { status?: number })?.status === 404 && (e as { code?: string })?.code === "NETWORK_OFFER_NOT_FOUND") return [] as CentralOffer[]; throw e; }
+    }
+    return listCentralOffers({ organizationId }, t);
+  }, [organizationId, offerId, caps.offerById]);
   const offer = data?.find((o) => o.id === offerId) ?? null;
   const back = <Link to={`${BASE}/ofertas`} className="inline-flex min-h-11 items-center gap-1.5 text-[length:var(--text-small)] text-[var(--color-text-secondary)]"><ArrowLeft size={16} aria-hidden /> Ofertas</Link>;
   if (error) return <div className="space-y-3">{back}<LoadError error={error} onRetry={() => void reload()} /></div>;
@@ -222,7 +241,7 @@ export function NetworkCentralOfferPage() {
     <div className="space-y-3">{back}
       <Card className="space-y-2 py-6 text-center" data-testid="offer-not-found">
         <p className="font-medium">No encontramos esta oferta</p>
-        <p className="mx-auto max-w-[52ch] text-[length:var(--text-small)] text-[var(--color-text-secondary)]">{isTruncated(data)
+        <p className="mx-auto max-w-[52ch] text-[length:var(--text-small)] text-[var(--color-text-secondary)]">{caps.offerById ? "No existe o es un borrador (Central no ve borradores)." : isTruncated(data)
           ? `El servidor solo devuelve las 200 ofertas más recientes${organizationId ? " de esta organización" : ""} y esta no está entre ellas (ampliación A6, paginación).${organizationId ? "" : " Búscala filtrando por su organización."}`
           : "Puede ser un borrador (Central no ve borradores) o un enlace que ya no es válido."}</p>
       </Card>
@@ -234,9 +253,11 @@ export function NetworkCentralOfferPage() {
     if (!token) throw NO_SESSION;
     if (!acting) return;
     await centralOfferAction(offer!.id, acting.action, reason, token);
-    const fresh = await listCentralOffers({ organizationId: offer!.organizationId }, token).catch(() => null);
+    const fresh = caps.offerById ? await getCentralOffer(offer!.id, token).then((o) => [o]).catch(() => null)
+      : await listCentralOffers({ organizationId: offer!.organizationId }, token).catch(() => null);
     const now = fresh?.find((o) => o.id === offer!.id);
     await reload();
+    setHistoryVersion((v) => v + 1);
     toast.show(now ? `Hecho. Estado actual según el servidor: ${offerStatusLabel(now.status)}${now.pausedReason ? ` (${pausedLabel(now.pausedReason)})` : ""}.` : "Hecho.", "success");
   }
   return (
@@ -246,6 +267,8 @@ export function NetworkCentralOfferPage() {
         <div className="flex flex-wrap items-center gap-2"><Chip tone={OFFER_TONE[offer.status] ?? "muted"} testId="offer-status">{offerStatusLabel(offer.status)}</Chip><ReportsChip n={offer.pendingReports} /></div>
         <div><h2 className="font-display text-[var(--text-h3)]">{offer.title}</h2><p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">{offer.organizationName}</p></div>
         {offer.pausedReason && <Notice tone="warning" testId="offer-paused-reason">{pausedLabel(offer.pausedReason)}</Notice>}
+        {offer.status === "CLOSED" && closedByLabel(offer.closedReason) && <p data-testid="offer-closed-by" className="text-[length:var(--text-small)] font-medium">{closedByLabel(offer.closedReason)}</p>}
+        {typeof offer.acceptedApplications === "number" && <p data-testid="offer-accepted" className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">{offer.acceptedApplications} {offer.acceptedApplications === 1 ? "solicitud aceptada por la cuidadora" : "solicitudes aceptadas por la cuidadora"}</p>}
         <OfferRowMeta o={offer} />
         <dl className="grid gap-x-4 gap-y-1 text-[length:var(--text-small)] sm:grid-cols-2">
           <div><dt className="inline text-[var(--color-text-secondary)]">Publicada: </dt><dd className="inline">{formatInstant(offer.publishedAt)}</dd></div>
@@ -264,8 +287,14 @@ export function NetworkCentralOfferPage() {
       </Card>
       {acting && (
         <CentralConfirm title={`${acting.label}: «${offer.title}»`} effect={acting.effect} conditional={acting.conditional} danger={acting.danger}
-          confirmLabel={acting.label} reason={{ label: "Motivo (10 a 300 caracteres)" }} reasonNote={OFFER_REASON_NOT_STORED}
+          confirmLabel={acting.label} reason={reasonField(caps.auditV2)} reasonNote={caps.auditV2 ? REASON_STORED : OFFER_REASON_NOT_STORED}
           onConfirm={act} onError={(e) => { if ((e as { code?: string })?.code === "NETWORK_ACTION_INVALID") void reload(); }} onClose={() => setActing(null)} />
+      )}
+      {caps.auditV2 && (
+        <Card className="space-y-3" data-testid="offer-history">
+          <h3 className="font-sans text-[length:0.9375rem] font-semibold">Historial de decisiones y eventos de esta oferta</h3>
+          <AuditList key={historyVersion} filters={{ offerId: offer.id }} compact />
+        </Card>
       )}
     </div>
   );
@@ -292,6 +321,12 @@ function ReportItem({ r, onDecide }: { r: CentralReport; onDecide?: (r: CentralR
           <p className="whitespace-pre-line break-words text-[length:var(--text-small)]">{note.text}</p>
         </div>
       )}
+      {r.status !== "PENDING" && r.reviewedAt !== undefined && (
+        <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] p-3 text-[length:var(--text-small)]" data-testid="report-review">
+          <p className="text-[var(--color-text-secondary)]">{reportStatusLabel(r.status)} el {formatInstant(r.reviewedAt)} por {r.reviewerEmail ?? "—"}{r.reviewBatchOf ? " · en bloque con otro reporte de la misma oferta" : ""}</p>
+          <p className="mt-1 break-words">{r.reviewReason ? `Motivo: ${redactReporterNote(r.reviewReason).text}` : "Sin motivo registrado (revisado antes de que el motivo fuera obligatorio)."}</p>
+        </div>
+      )}
       {onDecide && r.status === "PENDING" && (
         <div className="flex flex-col gap-2 sm:flex-row">
           <Button variant="danger" data-testid="uphold" onClick={() => onDecide(r, "UPHELD")}>{r.offerStatus === "CLOSED" ? "Mantener" : "Mantener (cierra la oferta)"}</Button>
@@ -308,17 +343,19 @@ export function NetworkCentralReportsPage() {
   const offerId = params.get("oferta");
   const toast = useToast();
   const [deciding, setDeciding] = useState<{ r: CentralReport; d: "UPHELD" | "DISMISSED" } | null>(null);
-  const { data, error, reload } = useCentralLoad((t) => listCentralReports(status, t), [status]);
+  const caps = useCentralCapabilities();
+  // Con auditV2 el filtro por oferta lo hace el servidor (también ofertas antiguas); si no, se filtra la lista.
+  const { data, error, reload } = useCentralLoad((t) => listCentralReports(status, t, caps.auditV2 ? offerId : null), [status, caps.auditV2, offerId]);
   const settings = useCentralLoad((t) => getCentralSettings(t), []);
   const shown = useMemo(() => (data ?? []).filter((r) => !offerId || r.offerId === offerId), [data, offerId]);
   const groups = useMemo(() => groupReports(shown), [shown]);
   const setTab = (id: string) => { const p = new URLSearchParams(params); p.set("estado", id); setParams(p, { replace: true }); };
   const clearOffer = () => { const p = new URLSearchParams(params); p.delete("oferta"); setParams(p, { replace: true }); };
-  async function decide() {
+  async function decide(reason: string) {
     const token = getToken();
     if (!token) throw NO_SESSION;
     if (!deciding) return;
-    await reviewCentralReport(deciding.r.id, deciding.d, token);
+    await reviewCentralReport(deciding.r.id, deciding.d, token, caps.auditV2 ? reason : undefined);
     await reload();
     toast.show(deciding.d === "UPHELD" ? "Reporte mantenido. Revisa el estado de la oferta en «Ofertas»." : "Reporte descartado.", "success");
   }
@@ -341,18 +378,20 @@ export function NetworkCentralReportsPage() {
               <div className="flex flex-wrap items-center gap-2"><Chip tone={OFFER_TONE[g.offerStatus] ?? "muted"}>{offerStatusLabel(g.offerStatus)}</Chip>{status === "PENDING" && <span className="text-[length:var(--text-caption)] text-[var(--color-text-secondary)]">{g.reports[0].pendingForOffer} {g.reports[0].pendingForOffer === 1 ? "pendiente" : "pendientes"} · {g.countsForPause} {g.countsForPause === 1 ? "cuenta" : "cuentan"} para retener{settings.data ? ` (umbral: ${settings.data.reportPauseThreshold} personas)` : ""}{isTruncated(data) ? " en esta lista" : ""}</span>}</div>
               <h3 className="font-semibold text-[var(--color-text-primary)]">{g.offerTitle}</h3>
               <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">{g.organizationName}</p>
+              {caps.offerById && <Link data-testid="report-offer-link" to={`${BASE}/ofertas/${encodeURIComponent(g.offerId)}`} className="inline-flex min-h-11 items-center gap-1 text-[length:var(--text-small)] font-semibold text-[var(--color-navy-800)]">Abrir la oferta <ChevronRight size={16} aria-hidden /></Link>}
               <ul className="divide-y divide-[var(--color-border)]">{g.reports.map((r) => <ReportItem key={r.id} r={r} onDecide={status === "PENDING" ? (rr, d) => setDeciding({ r: rr, d }) : undefined} />)}</ul>
             </Card>
           ))}
-          {status !== "PENDING" && <p className="text-[length:var(--text-caption)] text-[var(--color-text-secondary)]">El servidor no devuelve cuándo ni quién decidió cada reporte, ni un motivo (ampliaciones A2 y A3).</p>}
+          {status !== "PENDING" && !caps.auditV2 && <p className="text-[length:var(--text-caption)] text-[var(--color-text-secondary)]">El servidor no devuelve cuándo ni quién decidió cada reporte, ni un motivo (ampliaciones A2 y A3).</p>}
         </>
       )}
       {deciding && (
         <CentralConfirm title={deciding.d === "UPHELD" ? "Mantener el reporte" : "Descartar el reporte"} danger={deciding.d === "UPHELD"}
           confirmLabel={deciding.d === "DISMISSED" ? "Descartar" : deciding.r.offerStatus === "CLOSED" ? "Mantener" : "Mantener y cerrar la oferta"}
           effect={deciding.d === "UPHELD" ? upheldEffect(deciding.r) : dismissedEffect(deciding.r, settings.data?.reportPauseThreshold ?? null)}
-          reasonNote="El servidor registra quién decidió, pero hoy no admite un motivo ni deja consultar la decisión (ampliaciones A2 y A3)."
-          onConfirm={async () => decide()} onError={(e) => { if ((e as { code?: string })?.code === "NETWORK_REPORT_ALREADY_REVIEWED") void reload(); }} onClose={() => setDeciding(null)}>
+          reason={caps.auditV2 ? reasonField(true) : undefined}
+          reasonNote={caps.auditV2 ? REASON_STORED : "El servidor registra quién decidió, pero hoy no admite un motivo ni deja consultar la decisión (ampliaciones A2 y A3)."}
+          onConfirm={decide} onError={(e) => { if ((e as { code?: string })?.code === "NETWORK_REPORT_ALREADY_REVIEWED") void reload(); }} onClose={() => setDeciding(null)}>
           <p className="text-[length:var(--text-small)]"><strong>{deciding.r.offerTitle}</strong> · {deciding.r.organizationName}<br />Motivo del reporte: {reportReasonLabel(deciding.r.reason)}</p>
         </CentralConfirm>
       )}
@@ -366,6 +405,7 @@ const asForm = (s: CentralSettings) => Object.fromEntries(KEYS.map((k) => [k, St
 
 export function NetworkCentralSettingsPage() {
   const toast = useToast();
+  const caps = useCentralCapabilities();
   const { data, error, reload } = useCentralLoad((t) => getCentralSettings(t), []);
   const [form, setForm] = useState<Record<SettingsKey, string> | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -395,7 +435,7 @@ export function NetworkCentralSettingsPage() {
     } catch (e) { setProblems([centralErrorMessage(e)]); return; }
     setConfirming(true);
   }
-  async function save() {
+  async function save(reason: string) {
     const token = getToken();
     if (!token) throw NO_SESSION;
     // Segunda comprobación justo antes de guardar: el diálogo pudo quedar abierto mientras otra persona guardaba.
@@ -406,7 +446,8 @@ export function NetworkCentralSettingsPage() {
       void reload();
       throw { status: 409, code: "NETWORK_SETTINGS_CHANGED" };
     }
-    await putCentralSettings(settingsPayload(values), token);
+    // Con auditV2 el servidor también comprueba la versión (expectedUpdatedAt) y guarda antes, después y motivo.
+    await putCentralSettings(settingsPayload(values), token, caps.auditV2 ? { reason, expectedUpdatedAt: data!.updatedAt } : undefined);
     setForm(null);
     await reload();
     toast.show("Límites actualizados.", "success");
@@ -424,12 +465,15 @@ export function NetworkCentralSettingsPage() {
           <Button data-testid="limits-save" disabled={changed.length === 0} onClick={() => void review()}>Revisar y guardar</Button>
           {form && <Button variant="ghost" onClick={() => { setForm(null); setProblems([]); }}>Deshacer cambios</Button>}
         </div>
-        <p className="text-[length:var(--text-caption)] text-[var(--color-text-secondary)]" data-testid="limits-updated">Último cambio: {formatInstant(data.updatedAt)}. El servidor guarda quién lo hizo, pero no lo muestra ni conserva los valores anteriores (ampliación A8).</p>
+        <p className="text-[length:var(--text-caption)] text-[var(--color-text-secondary)]" data-testid="limits-updated">Último cambio: {formatInstant(data.updatedAt)}. {caps.auditV2
+          ? <>Cada cambio queda registrado con sus valores anteriores y nuevos, quién lo hizo y el motivo: <Link className="font-semibold text-[var(--color-navy-800)] underline" to={`${BASE}/auditoria?fuente=DECISION`}>ver en Auditoría</Link>.</>
+          : "El servidor guarda quién lo hizo, pero no lo muestra ni conserva los valores anteriores (ampliación A8)."}</p>
       </Card>
       {confirming && (
-        <CentralConfirm title="Cambiar límites operativos" confirmLabel="Guardar límites" onConfirm={async () => save()} onClose={() => setConfirming(false)}
+        <CentralConfirm title="Cambiar límites operativos" confirmLabel="Guardar límites" onConfirm={save} onClose={() => setConfirming(false)}
+          reason={caps.auditV2 ? reasonField(true) : undefined}
           effect={<ul className="list-disc space-y-2 pl-5">{changed.map((k) => <li key={k}><strong>{SETTINGS_RANGES[k].label}:</strong> {data[k]} → {values[k].trim()}. {SETTINGS_RANGES[k].help}</li>)}</ul>}
-          reasonNote="Este cambio no admite motivo y no queda historial de valores: solo el último valor, la fecha y quién lo hizo (ampliación A8)." />
+          reasonNote={caps.auditV2 ? REASON_STORED : "Este cambio no admite motivo y no queda historial de valores: solo el último valor, la fecha y quién lo hizo (ampliación A8)."} />
       )}
     </div>
   );
@@ -443,6 +487,98 @@ const GAPS: ReadonlyArray<{ id: string; title: string; text: string }> = [
   { id: "A8", title: "Historial de límites operativos", text: "Solo se conserva el último valor; no los anteriores ni el motivo del cambio." },
 ];
 export function NetworkCentralAuditPage() {
+  const caps = useCentralCapabilities();
+  return caps.auditV2 ? <NetworkCentralAuditLog /> : <NetworkCentralAuditGaps />;
+}
+
+/** A3 (212): el registro de auditoría con filtros y paginación por cursor. */
+function NetworkCentralAuditLog() {
+  const [params, setParams] = useSearchParams();
+  const fuente = AUDIT_SOURCES.some((x) => x.value === params.get("fuente")) ? params.get("fuente") : null;
+  const organizationId = validUuid(params.get("organizacion"));
+  const desde = /^\d{4}-\d{2}-\d{2}$/.test(params.get("desde") ?? "") ? params.get("desde") : null;
+  const hasta = /^\d{4}-\d{2}-\d{2}$/.test(params.get("hasta") ?? "") ? params.get("hasta") : null;
+  const orgs = useCentralLoad((t) => listPlatformOrganizations(t), []);
+  const set = (k: string, v: string) => { const p = new URLSearchParams(params); if (v) p.set(k, v); else p.delete(k); setParams(p, { replace: true }); };
+  // Días en hora de Puerto Rico (UTC−4, sin horario de verano): el servidor filtra por instante.
+  const prDay = (d: string, end = false) => new Date(`${d}T00:00:00-04:00`).getTime() + (end ? 86400000 : 0);
+  const filters = { organizationId, sources: fuente ? [fuente] : null, from: desde ? new Date(prDay(desde)).toISOString() : null, to: hasta ? new Date(prDay(hasta, true)).toISOString() : null };
+  return (
+    <div className="space-y-4">
+      <SectionTitle title="Auditoría">Decisiones de Central con su motivo, eventos de las organizaciones y del sistema, identidad y productos. Nunca muestra quién reportó ni las acciones de las cuidadoras.</SectionTitle>
+      <Card className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Select data-testid="audit-source" label="Fuente" value={fuente ?? ""} onChange={(e) => set("fuente", e.target.value)}>
+          <option value="">Todas</option>
+          {AUDIT_SOURCES.map((x) => <option key={x.value} value={x.value}>{x.label}</option>)}
+        </Select>
+        <Select data-testid="audit-org" label="Organización" value={organizationId ?? ""} onChange={(e) => set("organizacion", e.target.value)}
+          error={orgs.error ? "No pudimos cargar la lista de organizaciones." : undefined}>
+          <option value="">Todas</option>
+          {(orgs.data ?? []).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+        </Select>
+        <Input data-testid="audit-from" type="date" label="Desde" value={desde ?? ""} onChange={(e) => set("desde", e.target.value)} />
+        <Input data-testid="audit-to" type="date" label="Hasta (incluido)" value={hasta ?? ""} onChange={(e) => set("hasta", e.target.value)} />
+      </Card>
+      <AuditList filters={filters} />
+    </div>
+  );
+}
+
+function AuditRow({ i }: { i: AuditItem }) {
+  const reason = auditReasonText(i);
+  const change = settingsChangeText(i.beforeValues, i.afterValues);
+  return (
+    <li className="space-y-1 py-3" data-testid="audit-item" data-source={i.source}>
+      <div className="flex flex-wrap items-center gap-2">
+        <Chip tone={i.source === "DECISION" ? "action" : i.source === "IDENTITY" ? "info" : "muted"}>{AUDIT_SOURCES.find((x) => x.value === i.source)?.label ?? i.source}</Chip>
+        <span className="text-[length:var(--text-caption)] text-[var(--color-text-secondary)]" data-testid="audit-when">{i.dayOnly ? formatDay(new Date(new Date(i.occurredAt).getTime() - 4 * 3600000).toISOString().slice(0, 10)) : formatInstant(i.occurredAt)}</span>
+      </div>
+      <p className="font-medium text-[var(--color-text-primary)]">{auditTitle(i)}{i.result ? ` → ${offerStatusLabel(i.result)}` : ""}{i.batchOfReportId ? " (en bloque)" : ""}</p>
+      <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">
+        {[i.organizationName, i.offerTitle].filter(Boolean).join(" · ")}{i.actorEmail ? `${i.organizationName || i.offerTitle ? " · " : ""}${i.actorEmail}` : ""}
+      </p>
+      {change && <p className="text-[length:var(--text-small)]" data-testid="audit-change">{change}</p>}
+      {reason && <p className="break-words text-[length:var(--text-small)]" data-testid="audit-reason">{i.reason ? `Motivo: ${reason}` : reason}</p>}
+      {i.offerId && i.source !== "IDENTITY" && <Link to={`${BASE}/ofertas/${encodeURIComponent(i.offerId)}`} className="inline-flex min-h-11 items-center text-[length:var(--text-small)] font-semibold text-[var(--color-navy-800)]">Abrir la oferta</Link>}
+    </li>
+  );
+}
+
+function AuditList({ filters, compact = false }: { filters: { organizationId?: string | null; offerId?: string | null; sources?: string[] | null; from?: string | null; to?: string | null }; compact?: boolean }) {
+  const key = JSON.stringify(filters);
+  const [more, setMore] = useState<{ key: string; items: AuditItem[]; cursor: string | null } | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreError, setMoreError] = useState<string | null>(null);
+  const first = useCentralLoad((t) => listCentralAudit({ ...filters, limit: compact ? 20 : 50 }, t), [key]);
+  if (first.error) return <LoadError compact error={first.error} onRetry={() => void first.reload()} />;
+  if (!first.data) return <Loading className="h-24" />;
+  const extra = more && more.key === key ? more : null;
+  const items = [...first.data.items, ...(extra?.items ?? [])];
+  const cursor = extra ? extra.cursor : first.data.nextCursor;
+  async function loadMore() {
+    const token = getToken();
+    if (!token) { setMoreError(centralErrorMessage(NO_SESSION)); return; }
+    if (!cursor) return;
+    setLoadingMore(true); setMoreError(null);
+    try {
+      const r = await listCentralAudit({ ...filters, cursor, limit: compact ? 20 : 50 }, token);
+      setMore({ key, items: [...(extra?.items ?? []), ...r.items], cursor: r.nextCursor });
+    } catch (e) { setMoreError(centralErrorMessage(e)); } finally { setLoadingMore(false); }
+  }
+  return (
+    <div className="space-y-2" data-testid="audit-list">
+      {items.length === 0 ? <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]" data-testid="audit-empty">No hay registros con estos filtros.</p> : (
+        <Card className={compact ? "border-0 p-0 shadow-none" : ""}><ul className="divide-y divide-[var(--color-border)]">{items.map((i) => <AuditRow key={`${i.src}|${i.key}`} i={i} />)}</ul></Card>
+      )}
+      {moreError && <InlineError>{moreError}</InlineError>}
+      {cursor && <Button variant="secondary" data-testid="audit-more" loading={loadingMore} onClick={() => void loadMore()}>Cargar más</Button>}
+      <p className="text-[length:var(--text-caption)] text-[var(--color-text-secondary)]">Lo más reciente primero. Lo registrado mientras navegas aparece al actualizar la página.</p>
+    </div>
+  );
+}
+
+/** Sin auditV2 (backend anterior): lo que se puede consultar y los huecos, como en N4. */
+function NetworkCentralAuditGaps() {
   const settings = useCentralLoad((t) => getCentralSettings(t), []);
   const reports = useCentralLoad((t) => listCentralReports(null, t), []);
   const navigate = useNavigate();
