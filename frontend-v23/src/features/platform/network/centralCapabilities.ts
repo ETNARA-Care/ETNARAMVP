@@ -7,3 +7,6 @@ import { NO_CAPABILITIES, type CentralCapabilities } from "@/api/networkCentralR
  */
 export const CentralCapabilitiesContext = createContext<CentralCapabilities>(NO_CAPABILITIES);
 export const useCentralCapabilities = () => useContext(CentralCapabilitiesContext);
+/** Vuelve a leer las capacidades (p. ej. si el servidor pide un motivo que esta pantalla no sabía que hacía falta). */
+export const CentralCapabilitiesReloadContext = createContext<() => void>(() => undefined);
+export const useReloadCentralCapabilities = () => useContext(CentralCapabilitiesReloadContext);

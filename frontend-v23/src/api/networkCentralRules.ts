@@ -122,7 +122,12 @@ export function reasonContactProblem(reason: string): string | null {
   if (/[\w.%+-]+@[\w-]+\.[a-z]{2,}/.test(t)) return "Quita el correo del motivo.";
   if (/(^|[^\w])@[\w_.]{2,}/.test(t)) return "Quita el usuario de red social del motivo.";
   if (/(https?:\/\/|www\.)/.test(t)) return "Quita el enlace del motivo.";
-  if (reason.replace(/[^0-9]/g, "").length >= 7 && /[0-9][0-9 ()./_+-]{5,}[0-9]/.test(reason)) return "Quita el teléfono o número largo del motivo.";
+  if (/\b(ig|insta|instagram|fb|facebook|tiktok|twitter|telegram|whatsapp|snap|snapchat)\b\s*[:=@-]/.test(t)) return "Quita el usuario de red social del motivo.";
+  if (/\barroba\b/.test(t) || /\b[\w-]+\.(com|net|org|pr|io|co|info|app|me|ly)\b/.test(t)) return "Quita el correo o el enlace del motivo.";
+  if (/\b(calle|ave|avenida|carr|carretera|urb|urbanización|barrio|apt|apartamento|edif|edificio|km|parcela|cond|condominio)\b\.?[^,;\n]{0,40}[0-9]/.test(t) || /#\s*[0-9]+/.test(t)) return "Quita la dirección del motivo.";
+  // Mismo criterio que el servidor (7 cifras o más): también atrapa fechas en cifras.
+  if (reason.replace(/[^0-9]/g, "").length >= 7 && /[0-9][0-9 ()./_+-]{5,}[0-9]/.test(reason))
+    return "Quita el teléfono o número largo del motivo. Si es una fecha, escríbela con letras (por ejemplo, «14 de dic»).";
   return null;
 }
 /** A1: sin auditV2, el servidor exige el motivo de las acciones sobre ofertas, pero NO lo guarda. Se dice siempre, sin maquillarlo. */
@@ -351,7 +356,9 @@ export const CENTRAL_MESSAGES: Record<string, string> = {
   NETWORK_OFFER_NOT_FOUND: "No encontramos esta oferta.",
   NETWORK_REPORT_NOT_FOUND: "No encontramos este reporte.",
   NETWORK_REPORT_ALREADY_REVIEWED: "Este reporte ya fue revisado (quizá al mantener otro reporte de la misma oferta). Actualizamos la lista.",
-  NETWORK_REASON_NOT_ALLOWED: "El motivo no puede llevar teléfonos, correos, enlaces, usuarios ni direcciones. Escríbelo sin datos de contacto.",
+  NETWORK_REASON_NOT_ALLOWED: "El motivo no puede llevar teléfonos, correos, enlaces, usuarios, direcciones, datos de salud ni nombres de personas. Escríbelo sin datos de contacto ni personales.",
+  SETTINGS_VERSION_REQUIRED: "Vuelve a cargar los límites antes de guardar (el servidor exige la versión que leíste).",
+  NETWORK_AUDIT_REQUIRED: "El servidor no permite decisiones sin su registro con motivo. No se cambió nada.",
   NETWORK_SETTINGS_CHANGED: "Otra persona de Central cambió los límites mientras confirmabas. No se guardó nada: revisa los valores actuales.",
   NETWORK_IDENTITY_EVIDENCE_INVALID: "Revisa las evidencias: el Registro de Comerciante y la identificación del representante son obligatorios, con emisor y, como mucho, los últimos 4 caracteres.",
   NETWORK_IDENTITY_EXPIRY_REQUIRED: "La verificación necesita un vencimiento, como máximo a 5 años desde hoy.",

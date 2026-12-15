@@ -38,7 +38,11 @@ test("motivos sin datos de contacto (antes del servidor): correo, usuario, enlac
   assert.match(r.reasonContactProblem("Ver https://ejemplo.net"), /enlace/);
   assert.match(r.reasonContactProblem("Llamó desde el 787-555-0101"), /teléfono/);
   assert.equal(r.reasonContactProblem("La paga publicada no coincide con lo ofrecido"), null);
-  assert.match(r.CENTRAL_MESSAGES.NETWORK_REASON_NOT_ALLOWED, /sin datos de contacto/);
+  assert.match(r.CENTRAL_MESSAGES.NETWORK_REASON_NOT_ALLOWED, /sin datos de contacto ni personales/);
+  assert.match(r.reasonContactProblem("Turno del 2026-12-14 sin cubrir"), /escríbela con letras/);
+  assert.match(r.reasonContactProblem("Lo escribió a ana arroba gmail"), /correo/);
+  assert.match(r.reasonContactProblem("Su ig: ana.pr"), /usuario/);
+  assert.match(r.reasonContactProblem("Vive en Calle Luna 23"), /dirección/);
   assert.match(r.REASON_STORED, /No escribas nombres, teléfonos, correos/);
 });
 
@@ -76,4 +80,14 @@ test("quien reporta: la auditoría nunca lo pide ni lo muestra; los motivos se m
 
 test("productos siguen en solo lectura", () => {
   assert.doesNotMatch(api, /products`[^;]*put|putOrganizationProducts|setOrganizationProducts/);
+});
+
+test("R2 de N5A: sin capacidades por error no se cae a N4; la paginación se ata a la primera página; ids validados; avisos accesibles", () => {
+  assert.match(pages, /caps\.error \? <LoadError error=\{caps\.error\} onRetry=/);
+  assert.match(pages, /const extra = more && more\.base === base \? more : null;/);
+  assert.match(pages, /const offerId = validUuid\(params\.get\("oferta"\)\);/);
+  assert.match(pages, /const validOfferId = validUuid\(offerId\);/);
+  assert.match(pages, /aria-live="polite"/);
+  assert.match(pages, /if \(c === "REASON_REQUIRED"\) reloadCaps\(\);/);
+  assert.match(pages, /audit-range/);
 });

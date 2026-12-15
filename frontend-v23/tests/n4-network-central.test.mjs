@@ -64,7 +64,11 @@ test("motivo 10–300 tras recortar; A1: se dice que el servidor no lo guarda", 
   assert.match(pages, /reasonNote=\{caps\.auditV2 \? REASON_STORED : OFFER_REASON_NOT_STORED\}/);
   // N5A: solo REASON_STORED afirma que el motivo queda registrado, y solo se usa cuando el backend tiene auditV2.
   assert.doesNotMatch(all.replace(/export const REASON_STORED =[^;]+;/, ""), /(?<!sin )motivo (queda )?(guardado|registrado|conservado)/i, "fuera de REASON_STORED nunca se afirma que se guarda el motivo");
-  for (const m of pages.matchAll(/REASON_STORED/g)) assert.match(pages.slice(Math.max(0, m.index - 40), m.index), /(caps\.auditV2 \?|import|, )\s*$/, "REASON_STORED solo con auditV2");
+  // Fuera de la lista de importación, cada uso de REASON_STORED va exactamente tras «caps.auditV2 ? ».
+  const body = pages.slice(pages.indexOf('} from "@/api/networkCentral";'));
+  const uses = [...body.matchAll(/REASON_STORED/g)];
+  assert.ok(uses.length >= 3);
+  for (const m of uses) assert.match(body.slice(m.index - 20, m.index), /[^.\w]caps\.auditV2 \? $/, "REASON_STORED solo con auditV2");
 });
 
 // ------------------------------------------------------------------------------------------- moderación

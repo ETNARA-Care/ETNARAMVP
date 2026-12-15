@@ -397,6 +397,9 @@ class Backend:
                 code, status, n = self.revoke(org, body)
                 return err(code, status) if code else ok({"offersPaused": n})
         caps = {"auditV2": True, "offerById": True, "reasonRequired": True} if self.audit_v2 else None
+        if path == "/platform/network/settings" and method == "GET" and self.s.get("settings500", 0) > 0:
+            self.s["settings500"] -= 1
+            return err("INTERNAL_ERROR", 500)
         if path == "/platform/network/settings":
             if method == "PUT":
                 keys = {"maxActiveOffersPerOrg": (1, 500), "maxActiveApplicationsPerCaregiver": (1, 200), "reportPauseThreshold": (1, 20)}

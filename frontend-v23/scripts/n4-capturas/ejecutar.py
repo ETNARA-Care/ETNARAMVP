@@ -499,6 +499,10 @@ def interaccion():
         assert len([c for c in cursors if c]) == 2 and len(set(c for c in cursors if c)) == 2, cursors
         pg.get_by_test_id("audit-source").select_option("PRODUCT")
         expect(pg.get_by_test_id("audit-item")).to_have_count(1)
+        # R2: volver al filtro anterior reinicia la paginación (no se pegan páginas viejas a una lista nueva).
+        pg.get_by_test_id("audit-source").select_option("")
+        expect(pg.get_by_test_id("audit-item")).to_have_count(50)
+        expect(pg.get_by_test_id("audit-more")).to_be_visible()
         assert any(r["query"].get("sources") == "PRODUCT" for r in be.log if r["path"] == "/platform/network/audit")
         ctx.close()
         # A10: oferta antigua fuera de las 200 más recientes, abierta desde su reporte y moderada; su historial aparece.
@@ -537,6 +541,20 @@ def interaccion():
         assert not errs, errs
         return ["motivo obligatorio", "PUT con motivo y versión leída", "cambio visible en Auditoría con antes → después y motivo"]
 
+    def f20(b):
+        """R2 · si falla la lectura de capacidades no se cae en silencio al modo N4: error con reintento, y luego todo normal."""
+        ctx, pg, be, errs = open_page(b, "/platform/network/reportes", {"settings500": 1})
+        expect(pg.get_by_test_id("load-error")).to_be_visible()
+        expect(pg.get_by_test_id("report-group")).to_have_count(0)
+        assert not posts(be, "/review")
+        pg.get_by_role("button", name="Intentar de nuevo").click()
+        expect(pg.get_by_test_id("report-group").first).to_be_visible()
+        pg.get_by_test_id("report-group").filter(has_text="Acompañante en Caguas").get_by_test_id("dismiss").first.click()
+        expect(pg.get_by_test_id("confirm-reason")).to_be_visible()
+        ctx.close()
+        assert not [e for e in errs if "500" not in e], errs
+        return ["error de capacidades → «No pudimos cargar» con reintento, sin pantallas en modo N4", "al reintentar, el motivo vuelve a pedirse"]
+
     def f19(b):
         """Compatibilidad: el frontend N5A con un backend sin 212 se comporta como N4 y no envía nada nuevo."""
         ctx, pg, be, errs = open_page(b, "/platform/network/reportes", {"auditV2": False})
@@ -560,7 +578,7 @@ def interaccion():
                      ("F5 rechazo del servidor", f5), ("F6 cerrar y vencidas", f6), ("F7 reportes y moderación", f7), ("F8 descartar y ya revisado", f8),
                      ("F9 aviso a Central", f9), ("F10 límites", f10), ("F11 identidad", f11), ("F12 productos solo lectura", f12),
                      ("F13 listas truncadas", f13), ("F14 estados C8", f14), ("F15 correcciones R2", f15)]
-                    + ([("F16 moderación con motivo (N5A)", f16), ("F17 auditoría y oferta antigua A10 (N5A)", f17), ("F18 límites con motivo (N5A)", f18)] if AUDIT
+                    + ([("F16 moderación con motivo (N5A)", f16), ("F17 auditoría y oferta antigua A10 (N5A)", f17), ("F18 límites con motivo (N5A)", f18), ("F20 error de capacidades (R2 N5A)", f20)] if AUDIT
                        else [("F19 compatibilidad con backend sin 212 (N5A)", f19)])):
         flow(name, fn)
     # Comprobaciones sobre TODAS las peticiones de todas las pruebas.

@@ -3,7 +3,7 @@
  * 403 PLATFORM_ADMIN_REQUIRED en el servidor). Decisiones siempre individuales, con su efecto y confirmación explícita.
  * Las rutas de Central no dependen de SHIFT_BOARD: el interruptor no protege nada de lo que se hace aquí.
  */
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, NavLink, Outlet, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, Briefcase, CalendarClock, ChevronRight, Flag, Gauge, History, MapPin, RefreshCw, ShieldCheck, Users, Wallet } from "lucide-react";
 import { Button, Card, Input, Select, useToast } from "@/components/ui";
@@ -19,7 +19,7 @@ import {
 } from "@/api/networkCentral";
 import { formatMoment } from "@/api/networkRules";
 import { CentralConfirm, Chip, InlineError, LoadError, Loading, Notice, TruncatedNotice } from "@/features/platform/network/centralUi";
-import { CentralCapabilitiesContext, useCentralCapabilities } from "@/features/platform/network/centralCapabilities";
+import { CentralCapabilitiesContext, CentralCapabilitiesReloadContext, useCentralCapabilities, useReloadCentralCapabilities } from "@/features/platform/network/centralCapabilities";
 import { useCentralLoad } from "@/features/platform/network/useCentralLoad";
 
 const BASE = "/platform/network";
@@ -33,9 +33,11 @@ const TABS = [
 
 // ------------------------------------------------------------------------------------------------ marco de la sección
 export function NetworkCentralLayout() {
-  // N5A: capacidades del backend, una sola lectura para toda la sección (fallo → comportamiento de N4).
+  // N5A: capacidades del backend. Solo una respuesta correcta SIN `capabilities` significa «backend anterior» (N4);
+  // si la lectura falla, no se adivina: se muestra el error con reintento (nunca se cae en silencio al modo N4).
   const caps = useCentralLoad(async (t) => (await getCentralSettingsFull(t)).capabilities, []);
   return (
+    <CentralCapabilitiesReloadContext.Provider value={() => void caps.reload()}>
     <CentralCapabilitiesContext.Provider value={caps.data ?? NO_CAPABILITIES}>
     <div className="min-w-0 space-y-4 md:space-y-5" data-portal-section="central-network" data-audit-v2={caps.data?.auditV2 ? "true" : "false"}>
       <section className="rounded-[var(--radius-xl)] bg-[var(--color-navy-950)] px-5 py-5 text-white md:px-8 md:py-6">
@@ -51,9 +53,10 @@ export function NetworkCentralLayout() {
         ))}
       </nav>
       <Notice testId="switch-notice">{SWITCH_NOTICE}</Notice>
-      {caps.data || caps.error ? <Outlet /> : <Loading />}
+      {caps.error ? <LoadError error={caps.error} onRetry={() => void caps.reload()} /> : caps.data ? <Outlet /> : <Loading />}
     </div>
     </CentralCapabilitiesContext.Provider>
+    </CentralCapabilitiesReloadContext.Provider>
   );
 }
 
@@ -226,7 +229,9 @@ export function NetworkCentralOfferPage() {
   const [historyVersion, setHistoryVersion] = useState(0);
   const caps = useCentralCapabilities();
   // A10: con offerById se pide la oferta por id (también las antiguas fuera de las 200 más recientes); si no, se busca en la lista.
+  const validOfferId = validUuid(offerId);
   const { data, error, reload } = useCentralLoad(async (t) => {
+    if (!validOfferId) return [] as CentralOffer[];
     if (caps.offerById) {
       try { return [await getCentralOffer(offerId, t)]; }
       catch (e) { if ((e as { status?: number })?.status === 404 && (e as { code?: string })?.code === "NETWORK_OFFER_NOT_FOUND") return [] as CentralOffer[]; throw e; }
@@ -340,8 +345,9 @@ function ReportItem({ r, onDecide }: { r: CentralReport; onDecide?: (r: CentralR
 export function NetworkCentralReportsPage() {
   const [params, setParams] = useSearchParams();
   const status = (REPORT_TABS.find((t) => t.id === params.get("estado"))?.id ?? "PENDING") as ReportStatus;
-  const offerId = params.get("oferta");
+  const offerId = validUuid(params.get("oferta"));
   const toast = useToast();
+  const reloadCaps = useReloadCentralCapabilities();
   const [deciding, setDeciding] = useState<{ r: CentralReport; d: "UPHELD" | "DISMISSED" } | null>(null);
   const caps = useCentralCapabilities();
   // Con auditV2 el filtro por oferta lo hace el servidor (también ofertas antiguas); si no, se filtra la lista.
@@ -391,7 +397,7 @@ export function NetworkCentralReportsPage() {
           effect={deciding.d === "UPHELD" ? upheldEffect(deciding.r) : dismissedEffect(deciding.r, settings.data?.reportPauseThreshold ?? null)}
           reason={caps.auditV2 ? reasonField(true) : undefined}
           reasonNote={caps.auditV2 ? REASON_STORED : "El servidor registra quién decidió, pero hoy no admite un motivo ni deja consultar la decisión (ampliaciones A2 y A3)."}
-          onConfirm={decide} onError={(e) => { if ((e as { code?: string })?.code === "NETWORK_REPORT_ALREADY_REVIEWED") void reload(); }} onClose={() => setDeciding(null)}>
+          onConfirm={decide} onError={(e) => { const c = (e as { code?: string })?.code; if (c === "NETWORK_REPORT_ALREADY_REVIEWED") void reload(); if (c === "REASON_REQUIRED") reloadCaps(); }} onClose={() => setDeciding(null)}>
           <p className="text-[length:var(--text-small)]"><strong>{deciding.r.offerTitle}</strong> · {deciding.r.organizationName}<br />Motivo del reporte: {reportReasonLabel(deciding.r.reason)}</p>
         </CentralConfirm>
       )}
@@ -406,6 +412,7 @@ const asForm = (s: CentralSettings) => Object.fromEntries(KEYS.map((k) => [k, St
 export function NetworkCentralSettingsPage() {
   const toast = useToast();
   const caps = useCentralCapabilities();
+  const reloadCaps = useReloadCentralCapabilities();
   const { data, error, reload } = useCentralLoad((t) => getCentralSettings(t), []);
   const [form, setForm] = useState<Record<SettingsKey, string> | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -471,6 +478,7 @@ export function NetworkCentralSettingsPage() {
       </Card>
       {confirming && (
         <CentralConfirm title="Cambiar límites operativos" confirmLabel="Guardar límites" onConfirm={save} onClose={() => setConfirming(false)}
+          onError={(e) => { if ((e as { code?: string })?.code === "REASON_REQUIRED") reloadCaps(); }}
           reason={caps.auditV2 ? reasonField(true) : undefined}
           effect={<ul className="list-disc space-y-2 pl-5">{changed.map((k) => <li key={k}><strong>{SETTINGS_RANGES[k].label}:</strong> {data[k]} → {values[k].trim()}. {SETTINGS_RANGES[k].help}</li>)}</ul>}
           reasonNote={caps.auditV2 ? REASON_STORED : "Este cambio no admite motivo y no queda historial de valores: solo el último valor, la fecha y quién lo hizo (ampliación A8)."} />
@@ -514,12 +522,15 @@ function NetworkCentralAuditLog() {
         <Select data-testid="audit-org" label="Organización" value={organizationId ?? ""} onChange={(e) => set("organizacion", e.target.value)}
           error={orgs.error ? "No pudimos cargar la lista de organizaciones." : undefined}>
           <option value="">Todas</option>
+          {organizationId && !(orgs.data ?? []).some((o) => o.id === organizationId) && <option value={organizationId}>Organización seleccionada</option>}
           {(orgs.data ?? []).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
         </Select>
         <Input data-testid="audit-from" type="date" label="Desde" value={desde ?? ""} onChange={(e) => set("desde", e.target.value)} />
         <Input data-testid="audit-to" type="date" label="Hasta (incluido)" value={hasta ?? ""} onChange={(e) => set("hasta", e.target.value)} />
       </Card>
-      <AuditList filters={filters} />
+      {desde && hasta && desde > hasta
+        ? <Notice tone="warning" testId="audit-range">La fecha «Desde» es posterior a «Hasta»: corrige el rango.</Notice>
+        : <AuditList filters={filters} />}
     </div>
   );
 }
@@ -528,7 +539,7 @@ function AuditRow({ i }: { i: AuditItem }) {
   const reason = auditReasonText(i);
   const change = settingsChangeText(i.beforeValues, i.afterValues);
   return (
-    <li className="space-y-1 py-3" data-testid="audit-item" data-source={i.source}>
+    <li className="space-y-1 py-3 outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-navy-700)]" tabIndex={-1} data-testid="audit-item" data-source={i.source}>
       <div className="flex flex-wrap items-center gap-2">
         <Chip tone={i.source === "DECISION" ? "action" : i.source === "IDENTITY" ? "info" : "muted"}>{AUDIT_SOURCES.find((x) => x.value === i.source)?.label ?? i.source}</Chip>
         <span className="text-[length:var(--text-caption)] text-[var(--color-text-secondary)]" data-testid="audit-when">{i.dayOnly ? formatDay(new Date(new Date(i.occurredAt).getTime() - 4 * 3600000).toISOString().slice(0, 10)) : formatInstant(i.occurredAt)}</span>
@@ -546,30 +557,40 @@ function AuditRow({ i }: { i: AuditItem }) {
 
 function AuditList({ filters, compact = false }: { filters: { organizationId?: string | null; offerId?: string | null; sources?: string[] | null; from?: string | null; to?: string | null }; compact?: boolean }) {
   const key = JSON.stringify(filters);
-  const [more, setMore] = useState<{ key: string; items: AuditItem[]; cursor: string | null } | null>(null);
+  const first = useCentralLoad((t) => listCentralAudit({ ...filters, limit: compact ? 20 : 50 }, t), [key]);
+  // Las páginas siguientes van unidas a la respuesta EXACTA de la primera: si la primera se vuelve a pedir (otro filtro,
+  // volver al anterior o recargar), se descartan, para no pegar un cursor viejo a una lista nueva (omitiría registros).
+  const [more, setMore] = useState<{ base: unknown; items: AuditItem[]; cursor: string | null } | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [moreError, setMoreError] = useState<string | null>(null);
-  const first = useCentralLoad((t) => listCentralAudit({ ...filters, limit: compact ? 20 : 50 }, t), [key]);
+  const [announce, setAnnounce] = useState("");
+  const listRef = useRef<HTMLUListElement>(null);
   if (first.error) return <LoadError compact error={first.error} onRetry={() => void first.reload()} />;
   if (!first.data) return <Loading className="h-24" />;
-  const extra = more && more.key === key ? more : null;
-  const items = [...first.data.items, ...(extra?.items ?? [])];
-  const cursor = extra ? extra.cursor : first.data.nextCursor;
+  const base = first.data;
+  const extra = more && more.base === base ? more : null;
+  const items = [...base.items, ...(extra?.items ?? [])];
+  const cursor = extra ? extra.cursor : base.nextCursor;
   async function loadMore() {
     const token = getToken();
     if (!token) { setMoreError(centralErrorMessage(NO_SESSION)); return; }
     if (!cursor) return;
     setLoadingMore(true); setMoreError(null);
+    const before = items.length;
     try {
       const r = await listCentralAudit({ ...filters, cursor, limit: compact ? 20 : 50 }, token);
-      setMore({ key, items: [...(extra?.items ?? []), ...r.items], cursor: r.nextCursor });
+      setMore({ base, items: [...(extra?.items ?? []), ...r.items], cursor: r.nextCursor });
+      setAnnounce(`Se cargaron ${r.items.length} registros más${r.nextCursor ? "" : "; no hay más"}.`);
+      // El foco pasa a la primera fila nueva (el botón puede desaparecer en la última página).
+      requestAnimationFrame(() => (listRef.current?.children[before] as HTMLElement | undefined)?.focus());
     } catch (e) { setMoreError(centralErrorMessage(e)); } finally { setLoadingMore(false); }
   }
   return (
     <div className="space-y-2" data-testid="audit-list">
       {items.length === 0 ? <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]" data-testid="audit-empty">No hay registros con estos filtros.</p> : (
-        <Card className={compact ? "border-0 p-0 shadow-none" : ""}><ul className="divide-y divide-[var(--color-border)]">{items.map((i) => <AuditRow key={`${i.src}|${i.key}`} i={i} />)}</ul></Card>
+        <Card className={compact ? "border-0 p-0 shadow-none" : ""}><ul ref={listRef} className="divide-y divide-[var(--color-border)]">{items.map((i) => <AuditRow key={`${i.src}|${i.key}`} i={i} />)}</ul></Card>
       )}
+      <p className="sr-only" aria-live="polite" data-testid="audit-announce">{announce}</p>
       {moreError && <InlineError>{moreError}</InlineError>}
       {cursor && <Button variant="secondary" data-testid="audit-more" loading={loadingMore} onClick={() => void loadMore()}>Cargar más</Button>}
       <p className="text-[length:var(--text-caption)] text-[var(--color-text-secondary)]">Lo más reciente primero. Lo registrado mientras navegas aparece al actualizar la página.</p>
