@@ -11,10 +11,27 @@
   - (3) AccountMenu: los botones de idioma miden 36 px de alto y «Cerrar sesión» 40 px; el contenedor `role="menu"` no cumple aria-required-children (axe, crítico).
   - (4) AdminLogo: «Care» en itálica `--color-success-700` no llega a 4.5:1.
   - (5) Rótulos de grupo de la navegación administrativa (`text-xs`) por debajo de 4.5:1.
+- Encontrados en la comprobación de N4 (14-dic), iguales en main:
+  - (6) Rótulo superior del Modal compartido («Resumen de la organización») y nota de privacidad de la ficha de organización en Central (`--color-text-muted`), por debajo de 4.5:1.
+  - (7) Resumen de Central: los botones de flecha de cada organización son enlaces sin nombre accesible (axe link-name).
 
 ### NETWORK-ANTES-DE-FUSIONAR-Y-ACTIVAR — Requisitos obligatorios antes de fusionar N1/N2/N3 y encender Network (Rafa, 14-dic, 19:40)
 - **CI oficial de GitHub en verde.** Hoy la CI (`etnara-frontend-ci.yml`) solo se ejecuta en PR hacia main. #346 apunta a main y está en verde; #348 apunta a la rama de N2, así que no tiene CI oficial: solo se repitieron en local los mismos pasos en un clon limpio (Node 22, npm ci). Antes de fusionar, #348 tiene que pasar la CI oficial, ya sea cambiando su base a main después de fusionar N2 o con una autorización expresa para ampliar la CI.
 - **Pruebas de integración con el backend real (N1 · 198).** Las pruebas de navegador de N2 y N3 usan un backend ficticio, que no reproduce: el límite de ofertas activas, la modalidad, todos los formatos, end_application, el filtro de texto completo, los permisos reales (RLS y roles) ni los tiempos reales de la tarea periódica. Hay que hacerlas en staging, después de desplegar N1 allí con autorización, con datos ficticios, cubriendo los 14 flujos de N3 y los de N2. Son requisito para fusionar y, sobre todo, para encender SHIFT_BOARD.
+- **N4 (Central):** los mismos dos requisitos. Su PR apunta a la rama de N3, sin CI oficial hasta cambiar la base. La integración real tiene que cubrir los 14 flujos de N4 con un usuario de plataforma de prueba.
+
+### NETWORK-N4-FE — N4: ETNARA Network en ETNARA Central
+- Status: implementado en la rama `claude/n4-network-central` (apilada sobre N3 b1c8c1a), PR en borrador. Plan aprobado por Rafa el 14-dic a las 20:16. Solo frontend; sin cambios en N1, N2 ni N3 (salvo la línea del aviso en la campana y una aserción de la prueba de N2 adaptada).
+- Productos: solo lectura, sin variable de compilación para habilitar cambios (condición 2). Editar productos exige autorización expresa y un cambio de código.
+- Las rutas de Central no dependen de SHIFT_BOARD: el interruptor no protege nada de N4.
+- **Ampliaciones de backend — OBLIGATORIAS antes de la apertura comercial (Rafa, 14-dic 20:16):**
+  - A1: guardar el motivo de pausar, reanudar o cerrar ofertas (hoy se exige y no se guarda).
+  - A2: motivo en la moderación de reportes. **Propuesta: obligatorio (10–300) para mantener y descartar**, guardado con fecha y persona; los reportes cerrados en bloque llevan el mismo motivo.
+  - A3: lectura de la auditoría network_events para Central (sin exponer reportantes).
+  - A8: historial de límites operativos (anterior, nuevo, actor, motivo obligatorio).
+- **Prioridad alta:** A5 (aviso a Central de identidades a 30 días de vencer) y A6 (paginación de ofertas y reportes).
+- **Prioridad media:** A4 (organizaciones con productos e identidad) y A7 (indicadores agregados). Propuestas nuevas, media: A9 (closedReason y aceptadas en la lista de Central) y A10 (oferta por id para Central).
+- Propuesta de endurecimiento final con estimaciones y dependencias: docs/network/N4_PROPUESTA_ENDURECIMIENTO_FINAL.md.
 
 ### NETWORK-N3-FE — N3: portal administrativo de ETNARA Network
 - Status: implementado en la rama `claude/n3-network-admin` (apilada sobre N2 89d7105), PR en borrador. Plan aprobado por Rafa el 14-dic a las 18:34. Solo frontend; sin cambios en N1 ni N2.

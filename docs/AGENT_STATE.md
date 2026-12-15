@@ -1,5 +1,60 @@
 # ETNARA Frontend Agent State
 
+## 2026-12-14 (21:14) — N4 · cierre funcional provisional aprobado; commit final de código ef4b2a6
+
+- Rafa aprobó provisionalmente el cierre funcional de N4 (ETNARAMVP PR #349), sujeto a documentar el commit final y verificar de forma independiente las tres últimas correcciones menores.
+- **Commit final de código de N4: `ef4b2a6`.** Después solo hay cambios de documentación.
+- Verificación independiente, solo de ef4b2a6 y sin revisión general: **APROBADO**.
+  - Corrige tres puntos:
+    1. Fusión de límites también al guardar.
+    2. La redacción corta tras la puntuación y ya no trata «y» como partícula.
+    3. Partículas encadenadas.
+  - Sin regresiones; 699/699.
+- CI equivalente en clon limpio en ef4b2a6: npm ci, tsc, lint, 699/699, build y diff-check en verde. Sin datos ficticios en src/ ni dist/.
+- N4 sigue en borrador, sin fusionar ni desplegar. Autorizado a continuación: solo preparar el plan de N5 (sin código).
+
+## 2026-12-14 (20:16 →) — N4 · ETNARA Network en ETNARA Central (rama claude/n4-network-central, apilada sobre N3 b1c8c1a)
+
+- Plan aprobado por Rafa (20:16), con sus condiciones:
+  - sección Network y tarjetas en la ficha;
+  - productos solo lectura, sin variable de compilación;
+  - SHIFT_BOARD no es protección;
+  - acciones individuales;
+  - parciales y truncadas identificados;
+  - proteger a quien reporta;
+  - no simular auditoría.
+- Implementado (solo frontend):
+  - /platform/network con Resumen, Ofertas, detalle con acciones, Reportes, Límites y Auditoría disponible;
+  - tarjetas Productos (lectura) e Identidad Network en la ficha de organización;
+  - aviso NETWORK_REPORT_PENDING en la campana.
+- Archivos nuevos:
+  - src/api/networkCentral(.ts, Rules.ts);
+  - src/pages/platform/network/NetworkCentralPages.tsx;
+  - src/features/platform/network/{centralUi.tsx, useCentralLoad.ts, OrganizationNetworkCards.tsx};
+  - tests/n4-network-central.test.mjs;
+  - scripts/n4-capturas/.
+- Archivos modificados:
+  - App.tsx, PlatformLayout (entrada Network, barra móvil de 5), PlatformOrganizationsPage (2 tarjetas);
+  - NotificationBell y notifications.ts (aviso de Central);
+  - shell.json es/en;
+  - tests/n2 (una aserción adaptada, como en N3).
+- Pruebas:
+  - 699/699;
+  - interacción 15/15 + comprobación global (ninguna escritura de productos ni datos de quien reporta);
+  - 39 capturas sin errores de consola;
+  - axe: solo pendientes compartidos (#347; nuevos (6) y (7) registrados, iguales en main);
+  - regresión contra main: Torre y Contratos idénticos; las demás solo difieren en la entrada Network y las tarjetas nuevas.
+- Revisión independiente R2: APROBADO CON OBSERVACIONES (1 importante y 10 menores), corregidas en 264f5be.
+  - Re-revisión de 264f5be: las 11 cerradas; 3 menores nuevas (A, B, C), corregidas en 6d2ce30.
+  - Re-revisión de 6d2ce30: A, B y C cerradas; 3 detalles menores más (redacción que cruzaba el final de la frase, partículas encadenadas y fusión de límites al guardar), corregidos en el commit siguiente y cubiertos por pruebas (unitarias y F15), sin otra vuelta de revisión.
+- Backlog: A1, A2, A3 y A8 obligatorias; A5 y A6 alta; A4 y A7 media; A9 y A10 propuestas. Propuesta de endurecimiento en docs/network/N4_PROPUESTA_ENDURECIMIENTO_FINAL.md.
+- Sin tocar N1, N2, N3 (rama), producción, staging, respaldos ni interruptores. Sin fusionar ni desplegar.
+
+## 2026-12-14 — N3 congelado en b1c8c1a; plan de N4 (ETNARA Central)
+
+- N3: observaciones cerradas; CI equivalente OK en b1c8c1a (671/671); PR #348 en borrador y congelado. Sin fusionar ni desplegar.
+- N4: plan para aprobación en docs/network/N4_PLAN_ETNARA_CENTRAL.md (rama claude/n4-network-central-plan). Sin código.
+
 ## 2026-12-14 (19:40) — N3 · cierre de observaciones antes de congelar
 
 - Cierre funcional provisional de N3 aprobado en 3cdf301. Sin revisión general nueva.

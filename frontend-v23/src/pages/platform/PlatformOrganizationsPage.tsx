@@ -4,6 +4,7 @@ import { Building2, ChevronRight, MailPlus, MoreHorizontal, Plus, RefreshCw, Sea
 import { getToken } from "@/auth/token";
 import { OrganizationFeaturesCard } from "@/features/platform/OrganizationFeaturesCard";
 import { PlatformModalitiesCard } from "@/features/platform/PlatformModalitiesCard";
+import { OrganizationNetworkIdentityCard, OrganizationProductsCard } from "@/features/platform/network/OrganizationNetworkCards";
 import {
   createPlatformOrganization,
   listAvailableOrganizationTypes,
@@ -364,6 +365,9 @@ export function PlatformOrganizationsPage() {
             </div>
             <ResidentialSubscriptionNotice subscription={overview.residentialSubscription} />
             {selectedOrg && <OrganizationFeaturesCard organizationId={selectedOrg.id} organizationType={selectedOrg.type}/>}
+            {/* N4 · productos (solo lectura) e identidad de ETNARA Network. */}
+            {selectedOrg && <OrganizationProductsCard organizationId={selectedOrg.id}/>}
+            {selectedOrg && <OrganizationNetworkIdentityCard organizationId={selectedOrg.id} organizationName={selectedOrg.name} organizationType={selectedOrg.type}/>}
             <section className="rounded-[1.25rem] border border-[var(--color-border)] bg-white p-4">
               <h3 className="mb-1 font-sans text-[length:0.9375rem] font-semibold">Establecimientos</h3>
               {overview.locations.length ? overview.locations.map((location) => (

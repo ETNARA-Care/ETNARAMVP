@@ -120,7 +120,9 @@
       "tower": "ETNARA Tower",
       "towerShort": "Tower",
       "contracts": "Contracts",
-      "contractsShort": "Contracts"
+      "contractsShort": "Contracts",
+      "network": "ETNARA Network",
+      "networkShort": "Network"
     }
   }
 }
