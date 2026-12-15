@@ -246,7 +246,8 @@ def interaccion():
         pg.get_by_test_id("dismiss").click()
         pg.get_by_test_id("confirm-action").click()
         expect(pg.get_by_role("dialog")).to_contain_text("ya fue revisado")
-        pg.get_by_role("button", name="Cancelar").click()
+        expect(pg.get_by_test_id("confirm-action")).to_be_disabled()
+        pg.get_by_role("dialog").get_by_role("button", name="Cerrar", exact=True).last.click()
         expect(pg.get_by_test_id("reports-empty")).to_be_visible()
         be.reports[4]["status"] = "PENDING"
         pg.get_by_role("button", name="Actualizar").click()
@@ -379,10 +380,27 @@ def interaccion():
         assert not errs, errs
         return ["404 → «no está disponible en este servidor» (no «apagado»)", "identidad 404 en la ficha; productos sí", "sin conexión"]
 
+    def f15(b):
+        """R2: límites cambiados por otra persona mientras se editaban → no se pisan; diálogo bloqueado tras un rechazo."""
+        ctx, pg, be, errs = open_page(b, "/platform/network/limites")
+        be.settings.update({"maxActiveOffersPerOrg": 35, "updatedAt": "2026-12-14T22:00:00Z"})
+        pg.get_by_test_id("limit-reportPauseThreshold").fill("3")
+        pg.get_by_test_id("limits-save").click()
+        expect(pg.get_by_role("alert")).to_contain_text("Otra persona de Central")
+        expect(pg.get_by_test_id("limit-maxActiveOffersPerOrg")).to_have_value("35")
+        assert not [r for r in be.log if r["method"] == "PUT"]
+        pg.goto(BASE + f"/platform/network/ofertas/{O[9]}?organizacion={ORG_B}")
+        act(pg, "CLOSE")
+        expect(pg.get_by_role("dialog")).to_contain_text("ya no aplica")
+        expect(pg.get_by_test_id("confirm-action")).to_be_disabled()
+        ctx.close()
+        assert not errs, errs
+        return ["cambio ajeno detectado antes de confirmar, sin PUT", "botón de confirmar desactivado tras NETWORK_ACTION_INVALID"]
+
     for name, fn in [("F1 permisos", f1), ("F2 resumen e indicadores", f2), ("F3 retener con motivo", f3), ("F4 liberar vigente y vencida", f4),
                      ("F5 rechazo del servidor", f5), ("F6 cerrar y vencidas", f6), ("F7 reportes y moderación", f7), ("F8 descartar y ya revisado", f8),
                      ("F9 aviso a Central", f9), ("F10 límites", f10), ("F11 identidad", f11), ("F12 productos solo lectura", f12),
-                     ("F13 listas truncadas", f13), ("F14 estados C8", f14)]:
+                     ("F13 listas truncadas", f13), ("F14 estados C8", f14), ("F15 correcciones R2", f15)]:
         flow(name, fn)
     # Comprobaciones sobre TODAS las peticiones de todas las pruebas.
     flat = [r for log in ALL_LOGS for r in log]

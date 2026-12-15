@@ -10,11 +10,11 @@ import { Button, Card, Input, Select, useToast } from "@/components/ui";
 import { getToken } from "@/auth/token";
 import { listPlatformOrganizations } from "@/api/platformOrganizations";
 import {
-  CENTRAL_OFFER_STATUSES, NOTE_WARNING, OFFER_REASON_NOT_STORED, SETTINGS_RANGES, SWITCH_NOTICE, REPORT_STATUS_LABELS,
+  CENTRAL_OFFER_STATUSES, NO_SESSION, NOTE_WARNING, STORED_STATE_NOTICE, validUuid, OFFER_REASON_NOT_STORED, SETTINGS_RANGES, SWITCH_NOTICE, REPORT_STATUS_LABELS,
   centralIndicators, centralOfferAction, centralOfferActions, centralPayLabel, dismissedEffect, formatInstant, formatReportDay,
   getCentralSettings, groupReports, isTruncated, listCentralOffers, listCentralReports, offerStatusLabel, pausedLabel,
   OFFER_TONE, putCentralSettings, redactReporterNote, reportReasonLabel, reportStatusLabel, reviewCentralReport, settingsPayload, settingsProblems,
-  upheldEffect, type CentralOffer, type CentralReport, type CentralSettings, type Indicator, type OfferActionOption, type ReportStatus, type SettingsKey,
+  upheldEffect, centralErrorMessage, type CentralOffer, type CentralReport, type CentralSettings, type Indicator, type OfferActionOption, type ReportStatus, type SettingsKey,
 } from "@/api/networkCentral";
 import { formatMoment } from "@/api/networkRules";
 import { CentralConfirm, Chip, InlineError, LoadError, Loading, Notice, TruncatedNotice } from "@/features/platform/network/centralUi";
@@ -85,6 +85,7 @@ export function NetworkCentralSummaryPage() {
   return (
     <div className="space-y-4">
       <SectionTitle title="Resumen" action={<RefreshButton onClick={() => void reload()} />}>Calculado en esta pantalla con las listas que ya da el servidor (sin endpoint de indicadores; ampliación A7).</SectionTitle>
+      <Notice testId="stored-state">{STORED_STATE_NOTICE}</Notice>
       {ind.offersCut && <TruncatedNotice what="ofertas" />}
       {ind.reportsCut && <TruncatedNotice what="reportes pendientes" />}
       <div className="grid grid-cols-2 gap-2 md:grid-cols-4 md:gap-3">
@@ -143,19 +144,21 @@ const detailHref = (o: Pick<CentralOffer, "id" | "organizationId">) => `${BASE}/
 export function NetworkCentralOffersPage() {
   const [params, setParams] = useSearchParams();
   const status = CENTRAL_OFFER_STATUSES.includes(params.get("estado") as never) ? params.get("estado") : null;
-  const organizationId = params.get("organizacion");
+  const organizationId = validUuid(params.get("organizacion"));
   const { data, error, reload } = useCentralLoad((t) => listCentralOffers({ status, organizationId }, t), [status, organizationId]);
   const orgs = useCentralLoad((t) => listPlatformOrganizations(t), []);
   const set = (k: string, v: string) => { const p = new URLSearchParams(params); if (v) p.set(k, v); else p.delete(k); setParams(p, { replace: true }); };
   return (
     <div className="space-y-4">
       <SectionTitle title="Ofertas publicadas" action={<RefreshButton onClick={() => void reload()} />}>Todas las ofertas que no son borradores, de la más reciente a la más antigua. Abre una para ver sus acciones.</SectionTitle>
+      <Notice testId="stored-state">{STORED_STATE_NOTICE}</Notice>
       <Card className="grid gap-3 sm:grid-cols-2">
         <Select data-testid="filter-status" label="Estado" value={status ?? ""} onChange={(e) => set("estado", e.target.value)}>
           <option value="">Todos los estados</option>
           {CENTRAL_OFFER_STATUSES.map((s) => <option key={s} value={s}>{offerStatusLabel(s)}</option>)}
         </Select>
-        <Select data-testid="filter-org" label="Organización" value={organizationId ?? ""} onChange={(e) => set("organizacion", e.target.value)}>
+        <Select data-testid="filter-org" label="Organización" value={organizationId ?? ""} onChange={(e) => set("organizacion", e.target.value)}
+          error={orgs.error ? "No pudimos cargar la lista de organizaciones. Actualiza para intentarlo de nuevo." : undefined}>
           <option value="">Todas las organizaciones</option>
           {(orgs.data ?? []).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
         </Select>
@@ -207,7 +210,7 @@ export function NetworkCentralOffersPage() {
 export function NetworkCentralOfferPage() {
   const { offerId = "" } = useParams();
   const [params] = useSearchParams();
-  const organizationId = params.get("organizacion");
+  const organizationId = validUuid(params.get("organizacion"));
   const toast = useToast();
   const [acting, setActing] = useState<OfferActionOption | null>(null);
   const { data, error, reload } = useCentralLoad((t) => listCentralOffers({ organizationId }, t), [organizationId]);
@@ -220,7 +223,7 @@ export function NetworkCentralOfferPage() {
       <Card className="space-y-2 py-6 text-center" data-testid="offer-not-found">
         <p className="font-medium">No encontramos esta oferta</p>
         <p className="mx-auto max-w-[52ch] text-[length:var(--text-small)] text-[var(--color-text-secondary)]">{isTruncated(data)
-          ? "El servidor solo devuelve las 200 ofertas más recientes y esta no está entre ellas (ampliación A6, paginación). Búscala filtrando por su organización."
+          ? `El servidor solo devuelve las 200 ofertas más recientes${organizationId ? " de esta organización" : ""} y esta no está entre ellas (ampliación A6, paginación).${organizationId ? "" : " Búscala filtrando por su organización."}`
           : "Puede ser un borrador (Central no ve borradores) o un enlace que ya no es válido."}</p>
       </Card>
     </div>
@@ -228,7 +231,8 @@ export function NetworkCentralOfferPage() {
   const actions = centralOfferActions(offer);
   async function act(reason: string) {
     const token = getToken();
-    if (!token || !acting) return;
+    if (!token) throw NO_SESSION;
+    if (!acting) return;
     await centralOfferAction(offer!.id, acting.action, reason, token);
     const fresh = await listCentralOffers({ organizationId: offer!.organizationId }, token).catch(() => null);
     const now = fresh?.find((o) => o.id === offer!.id);
@@ -290,7 +294,7 @@ function ReportItem({ r, onDecide }: { r: CentralReport; onDecide?: (r: CentralR
       )}
       {onDecide && r.status === "PENDING" && (
         <div className="flex flex-col gap-2 sm:flex-row">
-          <Button variant="danger" data-testid="uphold" onClick={() => onDecide(r, "UPHELD")}>Mantener (cierra la oferta)</Button>
+          <Button variant="danger" data-testid="uphold" onClick={() => onDecide(r, "UPHELD")}>{r.offerStatus === "CLOSED" ? "Mantener" : "Mantener (cierra la oferta)"}</Button>
           <Button variant="secondary" data-testid="dismiss" onClick={() => onDecide(r, "DISMISSED")}>Descartar</Button>
         </div>
       )}
@@ -312,7 +316,8 @@ export function NetworkCentralReportsPage() {
   const clearOffer = () => { const p = new URLSearchParams(params); p.delete("oferta"); setParams(p, { replace: true }); };
   async function decide() {
     const token = getToken();
-    if (!token || !deciding) return;
+    if (!token) throw NO_SESSION;
+    if (!deciding) return;
     await reviewCentralReport(deciding.r.id, deciding.d, token);
     await reload();
     toast.show(deciding.d === "UPHELD" ? "Reporte mantenido. Revisa el estado de la oferta en «Ofertas»." : "Reporte descartado.", "success");
@@ -320,9 +325,9 @@ export function NetworkCentralReportsPage() {
   return (
     <div className="space-y-4">
       <SectionTitle title="Reportes" action={<RefreshButton onClick={() => void reload()} />}>Agrupados por oferta. Quien reportó nunca aparece: el servidor no lo envía y esta pantalla no lo pide.</SectionTitle>
-      <div role="tablist" aria-label="Estado de los reportes" className="flex gap-1 overflow-x-auto">
+      <div role="group" aria-label="Estado de los reportes" className="flex gap-1 overflow-x-auto">
         {REPORT_TABS.map((t) => (
-          <button key={t.id} role="tab" type="button" aria-selected={t.id === status} data-testid={`tab-${t.id}`} onClick={() => setTab(t.id)}
+          <button key={t.id} type="button" aria-pressed={t.id === status} data-testid={`tab-${t.id}`} onClick={() => setTab(t.id)}
             className={`min-h-11 shrink-0 rounded-[var(--radius-pill)] border px-4 text-[length:var(--text-small)] font-semibold ${t.id === status ? "border-[var(--color-navy-950)] bg-[var(--color-navy-950)] text-white" : "border-[var(--color-border)] bg-[var(--color-surface)]"}`}>{t.label}</button>
         ))}
       </div>
@@ -333,7 +338,7 @@ export function NetworkCentralReportsPage() {
           {isTruncated(data) && <TruncatedNotice what={`reportes ${REPORT_STATUS_LABELS[status].toLowerCase()}s`} />}
           {groups.length === 0 ? <Card className="py-8 text-center text-[length:var(--text-small)] text-[var(--color-text-secondary)]" data-testid="reports-empty">{offerId && isTruncated(data) ? "Esta oferta no aparece entre los 200 reportes más recientes." : "No hay reportes aquí."}</Card> : groups.map((g) => (
             <Card key={g.offerId} className="space-y-1" data-testid="report-group">
-              <div className="flex flex-wrap items-center gap-2"><Chip tone={OFFER_TONE[g.offerStatus] ?? "muted"}>{offerStatusLabel(g.offerStatus)}</Chip>{status === "PENDING" && <span className="text-[length:var(--text-caption)] text-[var(--color-text-secondary)]">{g.reports.length} {g.reports.length === 1 ? "pendiente" : "pendientes"} · {g.countsForPause} {g.countsForPause === 1 ? "cuenta" : "cuentan"} para retener{settings.data ? ` (umbral: ${settings.data.reportPauseThreshold} personas)` : ""}</span>}</div>
+              <div className="flex flex-wrap items-center gap-2"><Chip tone={OFFER_TONE[g.offerStatus] ?? "muted"}>{offerStatusLabel(g.offerStatus)}</Chip>{status === "PENDING" && <span className="text-[length:var(--text-caption)] text-[var(--color-text-secondary)]">{g.reports[0].pendingForOffer} {g.reports[0].pendingForOffer === 1 ? "pendiente" : "pendientes"} · {g.countsForPause} {g.countsForPause === 1 ? "cuenta" : "cuentan"} para retener{settings.data ? ` (umbral: ${settings.data.reportPauseThreshold} personas)` : ""}{isTruncated(data) ? " en esta lista" : ""}</span>}</div>
               <h3 className="font-semibold text-[var(--color-text-primary)]">{g.offerTitle}</h3>
               <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">{g.organizationName}</p>
               <ul className="divide-y divide-[var(--color-border)]">{g.reports.map((r) => <ReportItem key={r.id} r={r} onDecide={status === "PENDING" ? (rr, d) => setDeciding({ r: rr, d }) : undefined} />)}</ul>
@@ -344,7 +349,7 @@ export function NetworkCentralReportsPage() {
       )}
       {deciding && (
         <CentralConfirm title={deciding.d === "UPHELD" ? "Mantener el reporte" : "Descartar el reporte"} danger={deciding.d === "UPHELD"}
-          confirmLabel={deciding.d === "UPHELD" ? "Mantener y cerrar la oferta" : "Descartar"}
+          confirmLabel={deciding.d === "DISMISSED" ? "Descartar" : deciding.r.offerStatus === "CLOSED" ? "Mantener" : "Mantener y cerrar la oferta"}
           effect={deciding.d === "UPHELD" ? upheldEffect(deciding.r) : dismissedEffect(deciding.r, settings.data?.reportPauseThreshold ?? null)}
           reasonNote="El servidor registra quién decidió, pero hoy no admite un motivo ni deja consultar la decisión (ampliaciones A2 y A3)."
           onConfirm={async () => decide()} onError={(e) => { if ((e as { code?: string })?.code === "NETWORK_REPORT_ALREADY_REVIEWED") void reload(); }} onClose={() => setDeciding(null)}>
@@ -369,14 +374,27 @@ export function NetworkCentralSettingsPage() {
   if (!data) return <Loading />;
   const values = form ?? asForm(data);
   const changed = KEYS.filter((k) => values[k].trim() !== String(data[k]));
-  function review() {
+  async function review() {
     const p = settingsProblems(values);
     setProblems(p);
-    if (p.length === 0 && changed.length > 0) setConfirming(true);
+    if (p.length > 0 || changed.length === 0 || !data) return;
+    // El PUT envía los tres valores: si otra persona los cambió desde que se cargaron, no se pisan en silencio.
+    const token = getToken();
+    if (!token) { setProblems(["Tu sesión terminó. Vuelve a entrar."]); return; }
+    try {
+      const fresh = await getCentralSettings(token);
+      if (fresh.updatedAt !== data.updatedAt || KEYS.some((k) => fresh[k] !== data[k])) {
+        setProblems(["Otra persona de Central cambió los límites mientras editabas. Cargamos los valores actuales: revísalos y vuelve a guardar."]);
+        setForm(null);
+        await reload();
+        return;
+      }
+    } catch (e) { setProblems([centralErrorMessage(e)]); return; }
+    setConfirming(true);
   }
   async function save() {
     const token = getToken();
-    if (!token) return;
+    if (!token) throw NO_SESSION;
     await putCentralSettings(settingsPayload(values), token);
     setForm(null);
     await reload();
@@ -392,7 +410,7 @@ export function NetworkCentralSettingsPage() {
         ))}
         {problems.length > 0 && <InlineError>{problems.join(" ")}</InlineError>}
         <div className="flex flex-col gap-2 sm:flex-row">
-          <Button data-testid="limits-save" disabled={changed.length === 0} onClick={review}>Revisar y guardar</Button>
+          <Button data-testid="limits-save" disabled={changed.length === 0} onClick={() => void review()}>Revisar y guardar</Button>
           {form && <Button variant="ghost" onClick={() => { setForm(null); setProblems([]); }}>Deshacer cambios</Button>}
         </div>
         <p className="text-[length:var(--text-caption)] text-[var(--color-text-secondary)]" data-testid="limits-updated">Último cambio: {formatInstant(data.updatedAt)}. El servidor guarda quién lo hizo, pero no lo muestra ni conserva los valores anteriores (ampliación A8).</p>

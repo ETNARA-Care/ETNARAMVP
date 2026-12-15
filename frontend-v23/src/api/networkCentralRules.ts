@@ -4,7 +4,8 @@
  * Contratos: backend N1 (migración 198, commit 84aeac1) y migración 197 (productos), leídos en solo lectura.
  * - Las rutas de Central NO dependen de SHIFT_BOARD: funcionan con Network apagado. Ese interruptor no protege nada de
  *   lo que se hace aquí (verificar identidad, límites, pausar, cerrar o moderar tienen efecto inmediato en la base).
- * - La interfaz no usa el reloj del dispositivo para decidir: «vigente» y «vencida» llegan del servidor.
+ * - La interfaz no usa el reloj del dispositivo para decidir: el estado es el que guarda el servidor. Con SHIFT_BOARD apagado
+ *   la tarea periódica no vence nada, así que una oferta puede seguir «Publicada» con el plazo ya pasado (se avisa).
  * - Nada se simula: lo que el backend no guarda o no deja leer se dice tal cual (ver ampliaciones A1–A8).
  */
 import { REPORT_REASONS, formatMoney } from "./networkRules.ts";
@@ -174,9 +175,11 @@ export function groupReports(list: readonly CentralReport[]): ReportGroup[] {
 
 // ------------------------------------------------------------------------------------------------ protección de quien reporta (§5)
 export const REDACTED = "[dato oculto]";
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 /**
  * Nota del reporte: la escribió quien reportó y puede identificarle. Se ocultan correos, enlaces, usuarios (@…),
- * teléfonos, números largos (licencias, seguro social, cuentas) y el nombre tras «me llamo / soy / mi nombre es».
+ * teléfonos, números largos (licencias, seguro social, cuentas; no las fechas) y el nombre con mayúscula tras «me llamo»,
+ * «soy», «mi nombre (es)», «firmado», «att.», «atentamente» o «saludos» (con o sin «:» o «,»).
  * Es un filtro de la pantalla: no garantiza que no quede ningún dato (un nombre suelto no se puede detectar).
  */
 export function redactReporterNote(note: string | null | undefined): { text: string | null; redacted: boolean } {
@@ -186,10 +189,11 @@ export function redactReporterNote(note: string | null | undefined): { text: str
     .replace(/[\w.%+-]+@[\w-]+(?:\.[\w-]+)+/g, REDACTED)                    // correo
     .replace(/\b(?:https?:\/\/|www\.)\S+/gi, REDACTED)                      // enlace
     .replace(/(^|[^\w])@[\w_.]{2,}/g, (_m, lead: string) => `${lead}${REDACTED}`) // usuario de red social
-    .replace(/\+?\d[\d\s().-]{5,}\d/g, REDACTED)                              // teléfono o número largo (7+ caracteres)
+    .replace(/\+?\d[\d\s().-]{5,}\d/g, (m) => (DATE_ONLY.test(m) ? m : REDACTED)) // teléfono o número largo (no fechas AAAA-MM-DD)
     .replace(/\b[A-Za-z]{0,3}\d{5,}[A-Za-z]{0,3}\b/g, REDACTED);             // licencia, cuenta o referencia (5+ dígitos)
-  t = t.replace(/\b(me llamo|mi nombre es|soy(?:\s+(?:la|el))?|firmado|att\.?|atentamente,?)\s+([A-ZÁÉÍÓÚÑ][\wáéíóúñ]+(?:\s+[A-ZÁÉÍÓÚÑ][\wáéíóúñ]+){0,2})/gi,
-    (_m, lead: string) => `${lead} ${REDACTED}`);
+  // Nombre tras una presentación o firma: solo palabras con MAYÚSCULA inicial («Soy enfermera» no se toca).
+  t = t.replace(/(^|[^\p{L}])((?:[Mm]e llamo|[Mm]i nombre(?: es)?|[Ss]oy(?: (?:la|el))?|[Ff]irmad[oa]|[Aa]tt\.?|[Aa]tentamente|[Ss]aludos)[:,]?\s+)\p{Lu}[\p{Ll}'’-]+(?:\s+\p{Lu}[\p{Ll}'’-]+){0,2}/gu,
+    (_m, pre: string, lead: string) => `${pre}${lead}${REDACTED}`);
   return { text: t, redacted: t !== note };
 }
 export const NOTE_WARNING =
@@ -299,15 +303,19 @@ export function centralErrorMessage(e: unknown, fallback = "Algo no salió bien.
   const err = e as { status?: number; code?: string } | undefined;
   if (err?.status === 0) return "Sin conexión. No se cambió nada; inténtalo de nuevo.";
   if (err?.code && CENTRAL_MESSAGES[err.code]) return CENTRAL_MESSAGES[err.code];
-  if (err?.status === 404) return CENTRAL_MESSAGES.NOT_AVAILABLE;
+  if (err?.status === 404 && (!err.code || err.code === "NOT_FOUND")) return CENTRAL_MESSAGES.NOT_AVAILABLE;
   if (err?.status === 403) return CENTRAL_MESSAGES.PLATFORM_ADMIN_REQUIRED;
   return fallback;
 }
 /** Estado de carga de una lista de Central (C8). */
-export type LoadProblem = "forbidden" | "unavailable" | "offline" | "error";
+export type LoadProblem = "forbidden" | "unavailable" | "notfound" | "offline" | "error";
 export function loadProblemOf(e: unknown): LoadProblem {
-  const s = (e as { status?: number } | undefined)?.status;
-  return s === 0 ? "offline" : s === 403 ? "forbidden" : s === 404 ? "unavailable" : "error";
+  const { status: s, code } = (e as { status?: number; code?: string } | undefined) ?? {};
+  if (s === 0) return "offline";
+  if (s === 403) return "forbidden";
+  // Solo «N1 no disponible» si la ruta no existe (sin código, NOT_FOUND o NOT_AVAILABLE); otro 404 es un recurso que no está.
+  if (s === 404) return !code || code === "NOT_FOUND" || code === "NOT_AVAILABLE" ? "unavailable" : "notfound";
+  return "error";
 }
 
 // ------------------------------------------------------------------------------------------------ aviso a Central
@@ -319,6 +327,15 @@ export const isNetworkCentralNotice = (type: string) => Object.prototype.hasOwnP
 export function networkCentralNoticeTarget(entityType: string | null | undefined, entityId: string | null | undefined): string {
   return entityType === "network_offer" && entityId ? `/platform/network/reportes?oferta=${encodeURIComponent(entityId)}` : "/platform/network/reportes";
 }
+
+/** Con Network apagado la tarea periódica (app_network_tick) no vence ofertas ni selecciones. */
+export const STORED_STATE_NOTICE =
+  "Los estados son los que guarda el servidor. Con Network apagado (SHIFT_BOARD), la tarea periódica no vence ofertas ni selecciones: una oferta puede seguir «Publicada» o «En pausa» aunque su plazo ya haya pasado.";
+export const STALE_CODES = ["NETWORK_ACTION_INVALID", "NETWORK_REPORT_ALREADY_REVIEWED", "NETWORK_IDENTITY_NOT_FOUND"];
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const validUuid = (v: string | null | undefined): string | null => (v && UUID.test(v) ? v : null);
+/** Sin sesión: nunca se da una acción por hecha. */
+export const NO_SESSION = { status: 403, code: "PLATFORM_ADMIN_REQUIRED" };
 
 /** Recordatorio honesto: el interruptor SHIFT_BOARD no protege las operaciones de Central. */
 export const SWITCH_NOTICE =

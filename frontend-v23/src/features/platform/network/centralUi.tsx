@@ -2,7 +2,7 @@
 import { useState, type ReactNode } from "react";
 import { AlertTriangle, Info, Lock, ServerOff, WifiOff } from "lucide-react";
 import { Button, Card, Modal, Skeleton, Textarea } from "@/components/ui";
-import { centralErrorMessage, loadProblemOf, LIST_CAP, REASON_MAX, reasonProblem, type LoadProblem } from "@/api/networkCentralRules";
+import { centralErrorMessage, loadProblemOf, LIST_CAP, REASON_MAX, reasonProblem, STALE_CODES, type LoadProblem } from "@/api/networkCentralRules";
 
 import type { Tone } from "@/api/networkCentralRules";
 export function Chip({ tone, children, testId }: { tone: Tone; children: ReactNode; testId?: string }) {
@@ -34,6 +34,7 @@ export function TruncatedNotice({ what }: { what: string }) {
 
 const PROBLEM_TEXT: Record<LoadProblem, { icon: ReactNode; title: string; text: string }> = {
   forbidden: { icon: <Lock size={22} />, title: "Sin permiso", text: "Esta sección es solo para ETNARA Central." },
+  notfound: { icon: <AlertTriangle size={22} />, title: "No encontrado", text: "El servidor no encontró este elemento. Puede que ya no exista." },
   unavailable: { icon: <ServerOff size={22} />, title: "ETNARA Network no está disponible en este servidor", text: "Las rutas de Network (N1) no existen todavía aquí. No es lo mismo que tener Network apagado: con N1 desplegado, Central funciona aunque el interruptor esté apagado." },
   offline: { icon: <WifiOff size={22} />, title: "Sin conexión", text: "Revisa tu conexión e inténtalo de nuevo. No se cambió nada." },
   error: { icon: <AlertTriangle size={22} />, title: "No pudimos cargar la información", text: "Inténtalo de nuevo en unos minutos." },
@@ -66,18 +67,24 @@ export function CentralConfirm({ title, effect, conditional, confirmLabel, dange
   const [touched, setTouched] = useState(false);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  // Si el servidor dice que la decisión ya no aplica, no se puede repetir con los datos viejos.
+  const [stale, setStale] = useState(false);
   const reasonError = reason ? reasonProblem(text) : null;
   async function go() {
     setTouched(true);
-    if (saving || reasonError) return;
+    if (saving || stale || reasonError) return;
     setSaving(true); setProblem(null);
     try { await onConfirm(text.trim()); onClose(); }
-    catch (e) { setProblem(centralErrorMessage(e)); onError?.(e); }
+    catch (e) {
+      setProblem(centralErrorMessage(e));
+      if (STALE_CODES.includes((e as { code?: string })?.code ?? "")) setStale(true);
+      onError?.(e);
+    }
     finally { setSaving(false); }
   }
   return (
     <Modal open onClose={() => !saving && onClose()} sheetOnMobile title={title}
-      footer={<div className="flex w-full flex-col gap-2 sm:flex-row-reverse"><Button fullWidth variant={danger ? "danger" : "primary"} loading={saving} onClick={() => void go()} data-testid="confirm-action">{confirmLabel}</Button><Button fullWidth variant="ghost" disabled={saving} onClick={onClose}>Cancelar</Button></div>}>
+      footer={<div className="flex w-full flex-col gap-2 sm:flex-row-reverse"><Button fullWidth variant={danger ? "danger" : "primary"} loading={saving} disabled={stale} onClick={() => void go()} data-testid="confirm-action">{confirmLabel}</Button><Button fullWidth variant="ghost" disabled={saving} onClick={onClose}>{stale ? "Cerrar" : "Cancelar"}</Button></div>}>
       <div className="flex flex-col gap-3 text-[var(--color-text-primary)]">
         <div data-testid="confirm-effect" className="whitespace-pre-line text-[length:var(--text-small)] leading-5">{effect}</div>
         {conditional && <Notice tone="warning" testId="confirm-conditional">{conditional}</Notice>}

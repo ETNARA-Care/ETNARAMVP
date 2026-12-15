@@ -10,7 +10,7 @@ import { Button, Input, Select, useToast } from "@/components/ui";
 import { getToken } from "@/auth/token";
 import type { PlatformOrganizationType } from "@/api/platformOrganizations";
 import {
-  EVIDENCE_TYPES, SWITCH_NOTICE, currentIdentity, evidenceLabel, formatDay, formatInstant, getNetworkIdentity, getOrganizationProducts,
+  EVIDENCE_TYPES, NO_SESSION, SWITCH_NOTICE, currentIdentity, evidenceLabel, formatDay, formatInstant, getNetworkIdentity, getOrganizationProducts,
   identityPayload, identityProblems, initialEvidence, revokeNetworkIdentity, verifyNetworkIdentity, EMPTY_EVIDENCE,
   type EvidenceDraft, type EvidenceType, type IdentityRecord,
 } from "@/api/networkCentral";
@@ -36,7 +36,7 @@ export function OrganizationProductsCard({ organizationId }: { organizationId: s
           <Notice testId="products-readonly">Solo lectura. Cambiar productos afecta datos reales y requiere autorización expresa: no se puede hacer desde esta versión de Central.</Notice>
           {data.history.length > 0 && (
             <details className="text-[length:var(--text-small)]" data-testid="products-history">
-              <summary className="min-h-11 cursor-pointer py-2 font-medium">Historial de cambios ({data.history.length})</summary>
+              <summary className="min-h-11 cursor-pointer py-2 font-medium">Historial de cambios ({data.history.length >= 50 ? "últimos 50; puede haber más" : data.history.length})</summary>
               <ul className="divide-y divide-[var(--color-border)]">
                 {data.history.map((h, i) => (
                   <li key={i} className="py-2">
@@ -89,7 +89,8 @@ export function OrganizationNetworkIdentityCard({ organizationId, organizationNa
   }
   async function verify() {
     const token = getToken();
-    if (!token || !form) return;
+    if (!token) throw NO_SESSION;
+    if (!form) return;
     await verifyNetworkIdentity(organizationId, identityPayload(form, expiresOn), token);
     setForm(null); setExpiresOn(""); setProblems([]);
     await reload();
@@ -97,7 +98,7 @@ export function OrganizationNetworkIdentityCard({ organizationId, organizationNa
   }
   async function revoke(reason: string) {
     const token = getToken();
-    if (!token) return;
+    if (!token) throw NO_SESSION;
     const r = await revokeNetworkIdentity(organizationId, reason, token);
     await reload();
     toast.show(`Identidad revocada. ${r.offersPaused === 1 ? "Se pausó 1 oferta publicada" : `Se pausaron ${r.offersPaused} ofertas publicadas`} por identidad.`, "success");
@@ -158,7 +159,7 @@ export function OrganizationNetworkIdentityCard({ organizationId, organizationNa
           )}
           {data.length > 0 && (
             <details className="text-[length:var(--text-small)]" data-testid="identity-history">
-              <summary className="min-h-11 cursor-pointer py-2 font-medium">Historial ({data.length})</summary>
+              <summary className="min-h-11 cursor-pointer py-2 font-medium">Historial ({data.length >= 20 ? "últimas 20 verificaciones; puede haber más" : data.length})</summary>
               <ul className="divide-y divide-[var(--color-border)]">
                 {data.map((r) => { const st = recordState(r); return (
                   <li key={r.id} className="space-y-1 py-2">

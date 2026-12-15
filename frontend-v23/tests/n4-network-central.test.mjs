@@ -217,3 +217,38 @@ test("límites: rangos de settingsSchema y efectos honestos", () => {
 test("sin datos ficticios en src", () => {
   assert.doesNotMatch(all, /N4_FICTICIO|Ficticia|example\.invalid/);
 });
+
+// ------------------------------------------------------------------------------------------- R2 de N4: correcciones
+test("R2-1: la nota no se altera sin datos (minúsculas, fechas) y sí oculta firmas con «:»", () => {
+  const same = (t) => assert.equal(r.redactReporterNote(t).text, t, t);
+  same("Soy enfermera y no me pagaron");
+  same("Soy la que trabajó el turno del 3 de marzo");
+  same("El turno era el 2026-12-01 y no apareció nadie");
+  for (const t of ["Firmado: José Rivera", "Mi nombre: Carmen Ortiz", "Atentamente, Nilda Ficticia", "Saludos, Ana"]) {
+    const n = r.redactReporterNote(t);
+    assert.equal(n.redacted, true, t);
+    assert.ok(!/José|Rivera|Carmen|Ortiz|Nilda|Ana$/.test(n.text), n.text);
+  }
+});
+test("R2-3/4/5/11: diálogo bloqueado tras un rechazo; sin sesión nunca se da por hecho; 404 de recurso ≠ N1 ausente; UUID", () => {
+  assert.deepEqual(r.STALE_CODES, ["NETWORK_ACTION_INVALID", "NETWORK_REPORT_ALREADY_REVIEWED", "NETWORK_IDENTITY_NOT_FOUND"]);
+  assert.match(ui, /disabled=\{stale\}/);
+  assert.equal(r.NO_SESSION.status, 403);
+  assert.doesNotMatch(all, /if \(!token(?: \|\| ![a-z]+)?\) return;/);
+  assert.equal(r.loadProblemOf({ status: 404, code: "ORGANIZATION_NOT_FOUND" }), "notfound");
+  assert.equal(r.loadProblemOf({ status: 404, code: "NOT_FOUND" }), "unavailable");
+  assert.equal(r.loadProblemOf({ status: 404 }), "unavailable");
+  assert.equal(r.centralErrorMessage({ status: 404, code: "ORGANIZATION_NOT_FOUND" }), "No encontramos esta organización.");
+  assert.equal(r.validUuid("abc"), null);
+  assert.equal(r.validUuid("00000000-0000-4000-8000-000000000010"), "00000000-0000-4000-8000-000000000010");
+});
+test("R2-2/6/7/8/9/10: límites sin pisar cambios ajenos, historiales marcados, conteo del servidor, textos y botones", () => {
+  assert.match(pages, /fresh\.updatedAt !== data\.updatedAt/);
+  assert.match(cards, /últimos 50; puede haber más/);
+  assert.match(cards, /últimas 20 verificaciones; puede haber más/);
+  assert.match(pages, /g\.reports\[0\]\.pendingForOffer/);
+  assert.match(pages, /r\.offerStatus === "CLOSED" \? "Mantener" : "Mantener \(cierra la oferta\)"/);
+  assert.match(r.STORED_STATE_NOTICE, /no vence ofertas/);
+  assert.doesNotMatch(pages, /role="tab"|role="tablist"/);
+  assert.match(pages, /aria-pressed=\{t\.id === status\}/);
+});
