@@ -20,6 +20,21 @@
 - **Pruebas de integración con el backend real (N1 · 198).** Las pruebas de navegador de N2 y N3 usan un backend ficticio, que no reproduce: el límite de ofertas activas, la modalidad, todos los formatos, end_application, el filtro de texto completo, los permisos reales (RLS y roles) ni los tiempos reales de la tarea periódica. Hay que hacerlas en staging, después de desplegar N1 allí con autorización, con datos ficticios, cubriendo los 14 flujos de N3 y los de N2. Son requisito para fusionar y, sobre todo, para encender SHIFT_BOARD.
 - **N4 (Central):** los mismos dos requisitos. Su PR apunta a la rama de N3, sin CI oficial hasta cambiar la base. La integración real tiene que cubrir los 14 flujos de N4 con un usuario de plataforma de prueba.
 
+### NETWORK-N5 — N5: endurecimiento final de ETNARA Network (plan para aprobación, 14-dic 21:14)
+- Plan en docs/network/N5_PLAN_ENDURECIMIENTO.md (rama claude/n5-network-endurecimiento-plan). Sin código hasta aprobar el plan de N5A.
+- Bloques:
+  - N5A: A1, A2, A3 y A8 (migración 212). Motivo obligatorio al mantener y al descartar reportes; auditoría de solo adición y sin forma de identificar a quien reporta.
+  - N5B: A5 y A6 (migración 213).
+  - N5C: liberar una sola solicitud aceptada y pausa voluntaria (migración 214).
+  - N5D: los 7 puntos de accesibilidad de #347.
+  - N5E: integración real (flujos de N2, N3, los 15 de N4 y los de N5), CI oficial, apertura privada en staging con datos ficticios, requisitos legales y autorizaciones de activación.
+- Estimación: 16.75 jornadas (17.75 con A9 y A10 en N5A). Sustituye la cifra de 11.25 de la propuesta de N4.
+- Numeración de migraciones:
+  - 199 (MFA, main), 210 (#346), 211 (main) y 300–302 (Connect) están ocupadas;
+  - 212–214 se proponen como reserva para N5;
+  - 200–209 se dejan sin usar.
+- Productos en Central: solo lectura hasta una autorización separada.
+
 ### NETWORK-N4-FE — N4: ETNARA Network en ETNARA Central
 - Status: implementado en la rama `claude/n4-network-central` (apilada sobre N3 b1c8c1a), PR en borrador. Plan aprobado por Rafa el 14-dic a las 20:16. Solo frontend; sin cambios en N1, N2 ni N3 (salvo la línea del aviso en la campana y una aserción de la prueba de N2 adaptada).
 - Productos: solo lectura, sin variable de compilación para habilitar cambios (condición 2). Editar productos exige autorización expresa y un cambio de código.

@@ -1,5 +1,11 @@
 # ETNARA Frontend Agent State
 
+## 2026-12-14 (21:14 →) — N5 · plan de endurecimiento (solo plan)
+
+- Plan general de N5 (A–E) y plan detallado de N5A en docs/network/N5_PLAN_ENDURECIMIENTO.md. Sin código.
+- Se revisaron las migraciones de las 347 ramas remotas del backend: la 199 está ocupada (MFA); se propone reservar 212–214.
+- Pendiente: la aprobación de Rafa y sus 4 decisiones sobre N5A.
+
 ## 2026-12-14 (21:14) — N4 · cierre funcional provisional aprobado; commit final de código ef4b2a6
 
 - Rafa aprobó provisionalmente el cierre funcional de N4 (ETNARAMVP PR #349), sujeto a documentar el commit final y verificar de forma independiente las tres últimas correcciones menores.
