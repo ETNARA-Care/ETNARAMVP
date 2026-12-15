@@ -263,6 +263,16 @@ test("R2 (re-revisión): nombres con apóstrofo, tratamiento, partículas y en m
   assert.equal(r.NO_SESSION.code, "SESSION_REQUIRED");
   assert.match(r.centralErrorMessage(r.NO_SESSION), /sesión terminó/);
   assert.ok(r.STALE_CODES.includes("NETWORK_SETTINGS_CHANGED"));
-  assert.match(pages, /if \(changedSince\(await getCentralSettings\(token\)\)\)/);
+  assert.match(pages, /const fresh = await getCentralSettings\(token\);\n\s+if \(changedSince\(fresh\)\)/);
   assert.doesNotMatch(pages, /setForm\(null\);\n\s+await reload\(\);\n\s+return;/);
+});
+test("R2 (tercera vuelta): la redacción no cruza el final de la frase ni se lleva a terceros; partículas encadenadas; fusión al guardar", () => {
+  const red = (t) => r.redactReporterNote(t).text;
+  assert.equal(red("Soy Ana. Trabajé allí el lunes."), "Soy [dato oculto]. Trabajé allí el lunes.");
+  assert.equal(red("Saludos, Ana López. Gracias"), "Saludos, [dato oculto]. Gracias");
+  assert.equal(red("Soy Ana y Pedro me contrató"), "Soy [dato oculto] y Pedro me contrató");
+  assert.equal(red("Me llamo Ana de la Cruz y trabajé"), "Me llamo [dato oculto] y trabajé");
+  assert.equal(red("Soy la Sra. Rivera, cuidadora"), "Soy la [dato oculto], cuidadora");
+  assert.equal(red("Soy de Ponce"), "Soy de Ponce");
+  assert.match(pages, /setForm\(mergeFresh\(fresh\)\);\n\s+void reload\(\);\n\s+throw \{ status: 409, code: "NETWORK_SETTINGS_CHANGED" \}/);
 });

@@ -26,12 +26,14 @@
   - shell.json es/en;
   - tests/n2 (una aserción adaptada, como en N3).
 - Pruebas:
-  - 697/697;
+  - 699/699;
   - interacción 15/15 + comprobación global (ninguna escritura de productos ni datos de quien reporta);
   - 39 capturas sin errores de consola;
   - axe: solo pendientes compartidos (#347; nuevos (6) y (7) registrados, iguales en main);
   - regresión contra main: Torre y Contratos idénticos; las demás solo difieren en la entrada Network y las tarjetas nuevas.
-- Revisión independiente R2: APROBADO CON OBSERVACIONES (1 importante y 10 menores), todas corregidas en 264f5be; la revisión de esas correcciones está en curso.
+- Revisión independiente R2: APROBADO CON OBSERVACIONES (1 importante y 10 menores), corregidas en 264f5be.
+  - Re-revisión de 264f5be: las 11 cerradas; 3 menores nuevas (A, B, C), corregidas en 6d2ce30.
+  - Re-revisión de 6d2ce30: A, B y C cerradas; 3 detalles menores más (redacción que cruzaba el final de la frase, partículas encadenadas y fusión de límites al guardar), corregidos en el commit siguiente y cubiertos por pruebas (unitarias y F15), sin otra vuelta de revisión.
 - Backlog: A1, A2, A3 y A8 obligatorias; A5 y A6 alta; A4 y A7 media; A9 y A10 propuestas. Propuesta de endurecimiento en docs/network/N4_PROPUESTA_ENDURECIMIENTO_FINAL.md.
 - Sin tocar N1, N2, N3 (rama), producción, staging, respaldos ni interruptores. Sin fusionar ni desplegar.
 

@@ -178,7 +178,7 @@ export const REDACTED = "[dato oculto]";
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 const NAME_LEAD = /(^|[^\p{L}])((?:me llamo|mi nombre(?: es)?|soy(?: (?:la|el))?|firmad[oa]|att\.?|atentamente|saludos)[:,]?\s+)((?:[\p{L}.'’-]+)(?:\s+[\p{L}.'’-]+){0,9})/giu;
 const TITLE = /^(?:sr|sra|srta|dr|dra|lcd[oa]|lic)\.$/i;
-const PARTICLE = /^(?:de|del|la|las|los|y)$/;
+const PARTICLE = /^(?:de|del|la|las|los)$/;
 const UPPER_START = /^\p{Lu}/u;
 /**
  * Nota del reporte: la escribió quien reportó y puede identificarle. Se ocultan correos, enlaces, usuarios (@…),
@@ -204,13 +204,20 @@ export function redactReporterNote(note: string | null | undefined): { text: str
     for (let i = 0; i < tokens.length; i += 2) {
       const w = tokens[i];
       if (TITLE.test(w) && words === 0) { end = i + 1; continue; }
-      if (PARTICLE.test(w) && words > 0 && i + 2 < tokens.length && UPPER_START.test(tokens[i + 2])) continue;
+      if (PARTICLE.test(w) && words > 0) {
+        // Partículas encadenadas («de la Cruz»): se saltan si después viene una palabra con mayúscula.
+        let j = i;
+        while (j < tokens.length && PARTICLE.test(tokens[j])) j += 2;
+        if (j < tokens.length && UPPER_START.test(tokens[j])) continue;
+        break;
+      }
       if (!UPPER_START.test(w) || words >= 6) break;
       words += 1; end = i + 1;
+      if (/[.,;:!?]$/.test(w) && !TITLE.test(w)) break; // la palabra cierra la frase: no se sigue
     }
     if (words === 0) return m;
     const last = tokens[end - 1] ?? "";
-    const dot = last.endsWith(".") && !TITLE.test(last) ? "." : ""; // conserva el punto final de la frase
+    const dot = /[.,;:!?]$/.test(last) && !TITLE.test(last) ? last.slice(-1) : ""; // conserva la puntuación de la frase
     return `${pre}${lead}${REDACTED}${dot}${tokens.slice(end).join("")}`;
   });
   return { text: t, redacted: t !== note };

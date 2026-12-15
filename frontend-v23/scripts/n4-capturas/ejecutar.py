@@ -398,6 +398,9 @@ def interaccion():
         expect(pg.get_by_role("dialog")).to_contain_text("mientras confirmabas")
         expect(pg.get_by_test_id("confirm-action")).to_be_disabled()
         assert not [r for r in be.log if r["method"] == "PUT"]
+        pg.get_by_role("dialog").get_by_role("button", name="Cerrar", exact=True).last.click()
+        expect(pg.get_by_test_id("limit-maxActiveApplicationsPerCaregiver")).to_have_value("25")
+        expect(pg.get_by_test_id("limit-reportPauseThreshold")).to_have_value("3")
         pg.goto(BASE + f"/platform/network/ofertas/{O[9]}?organizacion={ORG_B}")
         act(pg, "CLOSE")
         expect(pg.get_by_role("dialog")).to_contain_text("ya no aplica")
