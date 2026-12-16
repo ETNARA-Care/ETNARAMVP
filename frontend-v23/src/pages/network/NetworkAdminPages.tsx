@@ -604,7 +604,7 @@ export function NetworkAdminOfferPage() {
           {a.publishBlockedByIdentity && <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">Publicar requiere la identidad verificada por ETNARA.</p>}
           {a.resume && <Button fullWidth onClick={() => setDialog("resume")} data-testid="resume-offer">Reanudar</Button>}
           {a.pause && <Button fullWidth variant="secondary" icon={<PauseCircle size={18} />} onClick={() => setDialog("pause")} data-testid="pause-offer">Pausar</Button>}
-          {a.pause && liveSelections > 0 && <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]" data-testid="pause-blocked">Con {liveSelections === 1 ? "una cuidadora seleccionada esperando" : `${liveSelections} cuidadoras seleccionadas esperando`} para responder no se puede pausar.</p>}
+          {a.pause && liveSelections > 0 && <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]" data-testid="pause-blocked">Con {liveSelections === 1 ? "una cuidadora seleccionada esperando" : `${liveSelections} cuidadoras seleccionadas esperando`} para responder, no podrás pausar mientras su plazo siga abierto.</p>}
           <Link to={`${base}/nueva?duplicar=${o.id}`} className="block"><Button fullWidth variant="secondary" icon={<Copy size={18} />} data-testid="duplicate-offer">Duplicar como borrador</Button></Link>
           {a.close && <Button fullWidth variant="ghost" onClick={() => setDialog("close")} data-testid="close-offer">Cerrar oferta</Button>}
           {!a.edit && o.status !== "DRAFT" && <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">Una oferta publicada no se edita: ciérrala y duplícala para cambiarla.</p>}
