@@ -322,14 +322,17 @@ def teclado():
         notice = pg.get_by_test_id("identity-alerts-notice")
         assert first.bounding_box()["y"] < notice.bounding_box()["y"]
         y = first.bounding_box()["y"]
-        link = first.get_by_role("link", name=re.compile("^Renovar la verificación de"))
+        link = first.get_by_role("link", name=re.compile("^Renovar en Organizaciones: "))
         href = link.get_attribute("href"); assert "/platform/organizations?organizacion=" in href, href
         org_name = first.locator("p.font-semibold").first.inner_text().strip()
         link.click(); pg.wait_for_load_state("networkidle"); pg.wait_for_timeout(600)
         expect(pg.get_by_role("dialog").get_by_text(org_name).first).to_be_visible()
+        pg.get_by_role("button", name="Cerrar").last.click(); pg.wait_for_timeout(500)
+        assert "organizacion=" not in pg.url, pg.url
+        assert pg.evaluate("document.activeElement.getAttribute('data-org-overview')"), active(pg)
         pg.screenshot(path=str(OUT / "k5_ficha_desde_identidades.png"))
         ctx.close(); assert not errs, errs
-        return [f"primera identidad en y={round(y)} px (antes del aviso)", "enlace con nombre y ?organizacion=", f"abre la ficha de «{org_name}»"]
+        return [f"primera identidad en y={round(y)} px (antes del aviso)", "enlace con nombre y ?organizacion=", f"abre la ficha de «{org_name}»", "al cerrar: sin parámetro y foco en su «Ver resumen»"]
 
     def k6(b):
         """Resumen: casilla impar a lo ancho en el teléfono; reportes: grupos largos plegados con botón accesible."""
@@ -400,4 +403,37 @@ def espaciado():
         print(("OK   " if not bad else "VER  ") + name, json.dumps(bad, ensure_ascii=False)[:300] if bad else "")
 
 
-{"medir": medir, "capturas": capturas, "teclado": teclado, "espaciado": espaciado}[MODE]()
+def saltos():
+    """Revisión independiente de N5D: abrir/cerrar la campana y el menú con la página desplazada no la mueve; las etiquetas de
+    la barra inferior no se recortan en 320 y 375 px."""
+    rows = []
+    with sync_playwright() as p:
+        b = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+        for kind, url, vp in (("org", "/agency/network", (390, 844)), ("family", "/family/today", (390, 844)), ("central", "/platform/network", (1280, 800)),
+                              ("worker", "/caregiver/today", (390, 844))):
+            ctx, pg, errs = opener(kind, url, {"notifs": n3.care_notifs()} if kind != "central" else None)(b, vp)
+            pg.evaluate("document.body.style.minHeight = '3000px'"); pg.evaluate("window.scrollTo(0, 500)"); pg.wait_for_timeout(200)
+            res = {"portal": kind}
+            bell = pg.get_by_role("button", name=re.compile("^Notificaciones")).first
+            bell.click(); pg.wait_for_timeout(250); res["abrir_campana"] = pg.evaluate("scrollY")
+            pg.keyboard.press("Escape"); pg.wait_for_timeout(250); res["esc_campana"] = pg.evaluate("scrollY")
+            if pg.get_by_role("button", name="Menú de la cuenta").count():
+                pg.evaluate("window.scrollTo(0, 500)"); pg.wait_for_timeout(100)
+                m = pg.get_by_role("button", name="Menú de la cuenta"); m.click(); pg.wait_for_timeout(200)
+                pg.keyboard.press("Tab"); pg.keyboard.press("Escape"); pg.wait_for_timeout(250); res["menu_tab_esc"] = pg.evaluate("scrollY")
+            res["ok"] = all(v == 500 for k, v in res.items() if k not in ("portal",))
+            rows.append(res); ctx.close()
+        for kind, url in (("org", "/agency/network"), ("family", "/family/today"), ("cg", "/profesional")):
+            for w in (320, 375):
+                ctx, pg, errs = opener(kind, url)(b, (w, 700))
+                cut = pg.evaluate("""() => [...document.querySelectorAll('[data-portal-nav] li span.truncate')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent)""")
+                widths = pg.evaluate("""() => [...document.querySelectorAll('[data-portal-nav] li > *')].map((e) => Math.round(e.getBoundingClientRect().width))""")
+                rows.append({"portal": kind, "ancho": w, "recortadas": cut, "anchos": widths, "ok": not cut and min(widths or [99]) >= 44})
+                ctx.close()
+        b.close()
+    for r in rows:
+        print("OK  " if r["ok"] else "VER ", json.dumps(r, ensure_ascii=False))
+    (OUT / "saltos.json").write_text(json.dumps(rows, ensure_ascii=False, indent=1))
+
+
+{"medir": medir, "capturas": capturas, "teclado": teclado, "espaciado": espaciado, "saltos": saltos}[MODE]()
