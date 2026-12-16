@@ -106,8 +106,9 @@ function IdentityChip({ verified, withDetail = false }: { verified: boolean; wit
   );
 }
 
-function StatusChip({ status }: { status: string }) {
-  const { label, tone } = statusLabel(status);
+function StatusChip({ status, released = false }: { status: string; released?: boolean }) {
+  // N5C: una aceptada que la organización liberó termina en CLOSED, pero no fue porque «la oferta se cerró».
+  const { label, tone } = released ? { label: "Liberada por la organización", tone: "muted" } : statusLabel(status);
   const cls = tone === "success" ? "bg-[var(--color-success-100)] text-[var(--color-success-700)]"
     : tone === "action" ? "bg-[var(--color-warning-100)] text-[var(--color-navy-900)]"
     : tone === "danger" ? "bg-[var(--color-danger-100)] text-[var(--color-danger-700)]"
@@ -501,13 +502,18 @@ function ApplicationCard({ a, focused, onChanged }: { a: NetworkApplication; foc
           <p className="font-medium leading-snug text-[var(--color-text-primary)]">{a.title}</p>
           <p className="truncate text-[length:var(--text-small)] text-[var(--color-text-secondary)]">{a.organizationName}</p>
         </div>
-        <StatusChip status={a.status} />
+        <StatusChip status={a.status} released={!!a.release} />
       </div>
       <PayBlock offer={a} />
       <div className="flex flex-col gap-1.5">
         <Meta icon={MapPin}>{a.municipality}</Meta>
         <Meta icon={CalendarClock}>{formatShift(a.startsAt, a.endsAt)}</Meta>
       </div>
+      {a.release && (
+        <p className="rounded-[var(--radius-md)] bg-[var(--color-ivory-100)] px-3 py-2.5 text-[length:var(--text-small)] text-[var(--color-text-primary)]" data-testid="release-notice">
+          La organización liberó esta solicitud el {formatMoment(a.release.releasedAt)}. Motivo: <strong>{a.release.reasonLabel}</strong>. Ya no tiene acceso a las credenciales que compartiste; tus documentos siguen en tu Wallet.
+        </p>
+      )}
       {a.offerPaused && isOpen(a.status) && (
         <p className="flex items-start gap-2 rounded-[var(--radius-md)] bg-[var(--color-warning-100)] px-3 py-2.5 text-[length:var(--text-small)] text-[var(--color-text-primary)]" data-testid="paused-notice">
           <PauseCircle size={16} aria-hidden className="mt-0.5 shrink-0 text-[var(--color-warning-700)]" /> {a.status === "SELECTED" ? "La oferta está en pausa. No puedes aceptarla por ahora; sí puedes rechazar la selección o retirar tu solicitud." : "La oferta está en pausa. Puedes retirar tu solicitud."}

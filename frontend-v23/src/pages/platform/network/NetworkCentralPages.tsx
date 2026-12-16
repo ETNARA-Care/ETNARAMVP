@@ -16,7 +16,7 @@ import {
   OFFER_TONE, putCentralSettings, redactReporterNote, reportReasonLabel, reportStatusLabel, reviewCentralReport, settingsPayload, settingsProblems,
   upheldEffect, centralErrorMessage, getCentralSettingsFull, getCentralOffer, listCentralAudit, REASON_STORED, reasonContactProblem, NO_CAPABILITIES,
   auditTitle, auditReasonText, settingsChangeText, closedByLabel, AUDIT_SOURCES, formatDay, listCentralOffersPage, listCentralReportsPage, listIdentityExpiring,
-  REASON_CODES_NOTE, IDENTITY_ALERT_LABELS, daysLeftText, daysLeftTone, AUDIT_LATE_ROWS, type ReasonChoice, type ReasonDecision, type AuditItem, type CentralOffer, type CentralReport, type CentralSettings, type Indicator, type OfferActionOption, type ReportStatus, type SettingsKey,
+  REASON_CODES_NOTE, IDENTITY_ALERT_LABELS, AUDIT_SOURCE_ORGANIZATION, auditResultLabel, daysLeftText, daysLeftTone, AUDIT_LATE_ROWS, type ReasonChoice, type ReasonDecision, type AuditItem, type CentralOffer, type CentralReport, type CentralSettings, type Indicator, type OfferActionOption, type ReportStatus, type SettingsKey,
 } from "@/api/networkCentral";
 import { formatMoment } from "@/api/networkRules";
 import { CentralConfirm, Chip, InlineError, LoadError, Loading, Notice, TruncatedNotice } from "@/features/platform/network/centralUi";
@@ -547,7 +547,8 @@ export function NetworkCentralAuditPage() {
 /** A3 (212): el registro de auditoría con filtros y paginación por cursor. */
 function NetworkCentralAuditLog() {
   const [params, setParams] = useSearchParams();
-  const fuente = AUDIT_SOURCES.some((x) => x.value === params.get("fuente")) ? params.get("fuente") : null;
+  const caps = useCentralCapabilities();
+  const fuente = AUDIT_SOURCES.some((x) => x.value === params.get("fuente")) || (caps.orgDecisions && params.get("fuente") === "ORGANIZATION") ? params.get("fuente") : null;
   const organizationId = validUuid(params.get("organizacion"));
   const desde = /^\d{4}-\d{2}-\d{2}$/.test(params.get("desde") ?? "") ? params.get("desde") : null;
   const hasta = /^\d{4}-\d{2}-\d{2}$/.test(params.get("hasta") ?? "") ? params.get("hasta") : null;
@@ -563,6 +564,7 @@ function NetworkCentralAuditLog() {
         <Select data-testid="audit-source" label="Fuente" value={fuente ?? ""} onChange={(e) => set("fuente", e.target.value)}>
           <option value="">Todas</option>
           {AUDIT_SOURCES.map((x) => <option key={x.value} value={x.value}>{x.label}</option>)}
+          {caps.orgDecisions && <option value={AUDIT_SOURCE_ORGANIZATION.value}>{AUDIT_SOURCE_ORGANIZATION.label}</option>}
         </Select>
         <Select data-testid="audit-org" label="Organización" value={organizationId ?? ""} onChange={(e) => set("organizacion", e.target.value)}
           error={orgs.error ? "No pudimos cargar la lista de organizaciones." : undefined}>
@@ -586,10 +588,10 @@ function AuditRow({ i }: { i: AuditItem }) {
   return (
     <li className="space-y-1 py-3 outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-navy-700)]" tabIndex={-1} data-testid="audit-item" data-source={i.source}>
       <div className="flex flex-wrap items-center gap-2">
-        <Chip tone={i.source === "DECISION" ? "action" : i.source === "IDENTITY" ? "info" : "muted"}>{AUDIT_SOURCES.find((x) => x.value === i.source)?.label ?? i.source}</Chip>
+        <Chip tone={i.source === "DECISION" ? "action" : i.source === "IDENTITY" || i.source === "ORGANIZATION" ? "info" : "muted"}>{i.source === "ORGANIZATION" ? AUDIT_SOURCE_ORGANIZATION.label : AUDIT_SOURCES.find((x) => x.value === i.source)?.label ?? i.source}</Chip>
         <span className="text-[length:var(--text-caption)] text-[var(--color-text-secondary)]" data-testid="audit-when">{i.dayOnly ? formatDay(new Date(new Date(i.occurredAt).getTime() - 4 * 3600000).toISOString().slice(0, 10)) : formatInstant(i.occurredAt)}</span>
       </div>
-      <p className="font-medium text-[var(--color-text-primary)]">{auditTitle(i)}{i.result ? ` → ${offerStatusLabel(i.result)}` : ""}{i.batchOfReportId ? " (en bloque)" : ""}</p>
+      <p className="font-medium text-[var(--color-text-primary)]">{auditTitle(i)}{auditResultLabel(i) ? ` → ${auditResultLabel(i)}` : ""}{i.batchOfReportId ? " (en bloque)" : ""}</p>
       <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">
         {[i.organizationName, i.offerTitle].filter(Boolean).join(" · ")}{i.actorEmail ? `${i.organizationName || i.offerTitle ? " · " : ""}${i.actorEmail}` : ""}
       </p>

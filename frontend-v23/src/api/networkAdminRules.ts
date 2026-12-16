@@ -6,7 +6,7 @@
 import type { CareSetting, PayType } from "./networkRules";
 
 export type OfferStatus = "DRAFT" | "PUBLISHED" | "PAUSED" | "FILLED" | "CLOSED" | "EXPIRED";
-export type PausedReason = "REPORTS" | "CENTRAL" | "IDENTITY" | "NETWORK_OFF" | "SUSPENDED";
+export type PausedReason = "REPORTS" | "CENTRAL" | "IDENTITY" | "NETWORK_OFF" | "SUSPENDED" | "ORGANIZATION";
 export type OrgApplicationStatus = "SUBMITTED" | "SHORTLISTED" | "SELECTED" | "ACCEPTED" | "HIRED" | "REJECTED" | "WITHDRAWN" | "DECLINED" | "EXPIRED" | "CLOSED";
 
 /** Fila de `app_network_org_offers` (198). */
@@ -54,7 +54,41 @@ export const PAUSED_REASON_LABELS: Record<PausedReason, string> = {
   IDENTITY: "La identidad verificada de tu organización no está vigente. Cuando ETNARA la renueve, podrás reanudarla.",
   NETWORK_OFF: "ETNARA Network estuvo desactivado para tu organización. Si ya está activo, puedes reanudarla.",
   SUSPENDED: "Tu organización estuvo suspendida. Si ya está activa, puedes reanudarla.",
+  // N5C (215)
+  ORGANIZATION: "La pausaste tú. Puedes reanudarla mientras siga vigente, si tu organización cumple las condiciones de ETNARA y no supera el máximo de ofertas activas.",
 };
+/** N5C (215): lo que admite el backend para el portal de la organización. Ausente = backend anterior (sin pausa ni liberación). */
+export interface OrgCapabilities { orgPause: boolean; release: boolean; decisions: boolean }
+export const NO_ORG_CAPABILITIES: OrgCapabilities = { orgPause: false, release: false, decisions: false };
+export const orgCapabilitiesOf = (c: Partial<OrgCapabilities> | null | undefined): OrgCapabilities =>
+  ({ orgPause: c?.orgPause === true, release: c?.release === true, decisions: c?.decisions === true });
+/** Categorías de la organización: las mismas que admite el servidor. La cuidadora liberada ve SOLO la categoría. */
+export const ORG_REASON_LABELS: Record<string, string> = {
+  TURNO_CUBIERTO: "La organización cubrió el turno de otra forma", SERVICIO_CAMBIO: "El servicio se canceló o cambió",
+  REQUISITOS: "No se cumplen los requisitos del puesto", COORDINACION: "No fue posible coordinar el turno",
+  REVISION_INTERNA: "Revisión interna de la oferta", PAUSA_TEMPORAL: "Pausa temporal de la organización", OTRO_ORG: "Otro motivo de la organización",
+};
+export const ORG_REASON_CODES = {
+  RELEASE: ["TURNO_CUBIERTO", "SERVICIO_CAMBIO", "REQUISITOS", "COORDINACION", "OTRO_ORG"],
+  PAUSE: ["REVISION_INTERNA", "SERVICIO_CAMBIO", "PAUSA_TEMPORAL", "OTRO_ORG"],
+} as const;
+export const ORG_NOTE_MAX = 300;
+/** Categoría obligatoria; nota interna opcional (10–300; obligatoria en «Otro motivo»), contada como el servidor. */
+export function orgReasonProblem(action: "RELEASE" | "PAUSE", code: string, note: string): { code?: string; note?: string } {
+  const out: { code?: string; note?: string } = {};
+  if (!code) out.code = "Elige un motivo.";
+  else if (!(ORG_REASON_CODES[action] as readonly string[]).includes(code)) out.code = "Este motivo no aplica.";
+  const n = [...note.trim()].length;
+  if (n > ORG_NOTE_MAX) out.note = `La nota no puede pasar de ${ORG_NOTE_MAX} caracteres.`;
+  else if (code === "OTRO_ORG" && n < 10) out.note = `Con «Otro motivo», explica en una nota de al menos 10 caracteres (llevas ${n}).`;
+  else if (n > 0 && n < 10) out.note = "La nota, si la escribes, debe tener al menos 10 caracteres.";
+  return out;
+}
+export interface OrgDecision {
+  id: number; occurredAt: string; actorEmail: string | null; action: "RELEASE" | "PAUSE" | "RESUME"; result: string | null;
+  applicationId: string | null; reasonCode: string | null; reasonLabel: string | null; reason: string | null; notified: number;
+}
+export const ORG_DECISION_LABELS: Record<string, string> = { RELEASE: "Liberaste una solicitud aceptada", PAUSE: "Pausaste la oferta", RESUME: "Reanudaste la oferta" };
 
 /** Pestañas de la lista de ofertas. */
 export const OFFER_TABS = [
@@ -77,12 +111,15 @@ export const offersInTab = (offers: OrgOffer[], tab: OfferTab) => {
  * - cerrar: borrador, publicada, en pausa o cubierta (`app_network_close_offer_internal`);
  * - duplicar como borrador: siempre (crea una oferta nueva; nada de la original pasa a la copia salvo sus datos).
  */
-export function offerActions(o: Pick<OrgOffer, "status" | "pausedReason">, identityVerified: boolean) {
+export function offerActions(o: Pick<OrgOffer, "status" | "pausedReason">, identityVerified: boolean, caps: OrgCapabilities = NO_ORG_CAPABILITIES) {
   return {
+    // N5C: pausa voluntaria solo de una publicada (nunca sustituye una retención); reanudarla con el backend de N5C.
+    pause: caps.orgPause && o.status === "PUBLISHED",
     edit: o.status === "DRAFT",
     publish: o.status === "DRAFT" && identityVerified,
     publishBlockedByIdentity: o.status === "DRAFT" && !identityVerified,
-    resume: o.status === "PAUSED" && (o.pausedReason === "IDENTITY" || o.pausedReason === "NETWORK_OFF" || o.pausedReason === "SUSPENDED"),
+    resume: o.status === "PAUSED" && (o.pausedReason === "IDENTITY" || o.pausedReason === "NETWORK_OFF" || o.pausedReason === "SUSPENDED"
+      || (caps.orgPause && o.pausedReason === "ORGANIZATION")),
     close: o.status === "DRAFT" || o.status === "PUBLISHED" || o.status === "PAUSED" || o.status === "FILLED",
     duplicate: true,
     applications: o.status !== "DRAFT",
@@ -261,7 +298,7 @@ export const NETWORK_ADMIN_MESSAGES: Record<string, string> = {
   NETWORK_OFFER_NOT_FOUND: "Esta oferta ya no existe.",
   NETWORK_APPLICATION_NOT_FOUND: "Esta solicitud ya no existe.",
   NETWORK_OFFER_NOT_EDITABLE: "Solo se pueden editar o publicar borradores. Para cambiar una oferta publicada, ciérrala y duplícala.",
-  NETWORK_OFFER_LIMIT: "Llegaste al máximo de ofertas activas. Cierra alguna para publicar otra.",
+  NETWORK_OFFER_LIMIT: "Llegaste al máximo de ofertas activas. Cierra alguna para publicar o reanudar otra.",
   NETWORK_DRAFT_LIMIT: "Llegaste al máximo de 100 borradores.",
   NETWORK_IDENTITY_REQUIRED: "La identidad de tu organización tiene que estar verificada y vigente por ETNARA para publicar, seleccionar, ver contactos o credenciales y confirmar contrataciones.",
   NETWORK_OFFER_NOT_RESUMABLE: "Esta oferta no se puede reanudar: ya venció, el turno empezó, la organización no está activa o tiene reportes pendientes.",
@@ -275,10 +312,22 @@ export const NETWORK_ADMIN_MESSAGES: Record<string, string> = {
   NETWORK_CREDENTIALS_UNAVAILABLE: "Las credenciales no están disponibles en este momento.",
   NETWORK_CONTACT_NOT_SHARED: "El contacto ya no está disponible: solo se puede ver mientras la solicitud está aceptada y durante 30 días después de confirmar la contratación.",
   PRODUCT_NOT_AVAILABLE_FOR_MODALITY: "ETNARA Network no está disponible para proveedores independientes.",
+  // N5C (215)
+  NETWORK_OFFER_NOT_PAUSABLE: "Solo puedes pausar una oferta publicada. Si ETNARA la retuvo o está en pausa por otro motivo, no puedes cambiarlo.",
+  NETWORK_OFFER_HAS_SELECTIONS: "Hay cuidadoras seleccionadas esperando para responder: no puedes pausar la oferta hasta que respondan, venza su plazo o retires la selección.",
+  NETWORK_RATE_LIMITED: "Pausaste y reanudaste esta oferta demasiadas veces en la última hora. Inténtalo más tarde.",
+  NETWORK_REASON_CODE_INVALID: "Ese motivo no aplica. Elige otro; no se cambió nada.",
+  REASON_REQUIRED: "Revisa el motivo: la nota debe tener de 10 a 300 caracteres (obligatoria con «Otro motivo»).",
 };
 export function networkAdminErrorMessage(error: unknown, fallback = "Algo no salió bien. Inténtalo de nuevo."): string {
-  const e = error as { status?: number; code?: string } | undefined;
+  const e = error as { status?: number; code?: string; category?: string; word?: string; localMessage?: string } | undefined;
+  // N5C: validación local del motivo (no se llamó al servidor): el mismo texto que el campo con el error.
+  if (e?.code === "LOCAL_REASON" && e.localMessage) return e.localMessage;
   if (e?.status === 0) return "No pudimos conectar con ETNARA. Revisa tu conexión e inténtalo de nuevo.";
+  // N5C: la nota interna pasa por el mismo filtro que los motivos de Central (sin consultar ningún registro).
+  if (e?.code === "NETWORK_REASON_NOT_ALLOWED")
+    return e.category === "NAME" && e.word ? `«${e.word}» parece un nombre propio. La nota no puede llevar nombres de personas: quítalo o reescribe la frase. No se cambió nada.`
+      : "La nota no puede llevar teléfonos, correos, enlaces, usuarios, direcciones, datos de salud ni nombres. Quítalos; no se cambió nada.";
   if (e?.code && NETWORK_ADMIN_MESSAGES[e.code]) return NETWORK_ADMIN_MESSAGES[e.code];
   if (e?.status === 429) return "Demasiados intentos. Espera un momento.";
   if (e?.status === 401) return "Tu sesión terminó. Vuelve a iniciar sesión.";

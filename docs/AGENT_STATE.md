@@ -1,5 +1,14 @@
 # ETNARA Frontend Agent State
 
+## 2026-12-15 (20:15 →) — N5C · frontend de liberación individual, pausa voluntaria y reanudación (rama claude/n5c-network-liberacion-pausa, sobre N5B 919adc4)
+- Autorizado por Rafa (20:15): solo N5C (D1–D8). N5B congelado. Sin merge ni despliegue. No N5D ni N5E.
+- Organización (`NetworkAdminPages.tsx`): «Pausar» solo en publicadas, con motivo por categoría y nota interna opcional (obligatoria en «Otro»); aviso previo si hay seleccionadas esperando; reanudar la pausa propia (si el servidor la deja retenida por reportes se dice y no se ofrece reanudar); «Liberar la solicitud» solo en aceptadas (nunca contratadas) con confirmación que explica efectos; tarjeta «Historial de tus decisiones».
+- Cuidadora (`NetworkPages.tsx`): solicitud liberada con etiqueta «Liberada por la organización» y solo la categoría del motivo; avisos nuevos con texto propio.
+- Central: pausa voluntaria etiquetada y retenible; fuente «Decisiones de organizaciones» en la auditoría solo con `capabilities.orgDecisions`.
+- Todo depende de capacidades del servidor: sin 215 no aparece nada nuevo ni se llama a rutas nuevas (prueba F08).
+- Revisión independiente R1 (frontend y backend): APROBADO CON OBSERVACIONES. Corregido: liberar envía `confirm: true` (la API lo exige); error local que dice lo que falta y lleva el foco al campo; `Select`/`Textarea`/`Input` ligados a su error o ayuda (`aria-describedby`; el id que usaba `Input` no existía); foco al estado tras una decisión; resultado propio de las decisiones de organizaciones en la auditoría de Central; texto de límite «publicar o reanudar»; backend ficticio con los códigos reales (`NETWORK_OFFER_LIMIT`, `REASON_REQUIRED`, `NETWORK_REASON_NOT_ALLOWED` con `word`) y F05 comprobando el mensaje real. No aplicado por diseño: filtrar selecciones por plazo con el reloj del dispositivo (regla de N3).
+- Pruebas: `npm test` 727/727; `tsc -b` y build OK. Navegador (datos ficticios, `scripts/n5c-capturas/`): N5C 10/10; regresión N3 14/14, N4 17/17, N5A 20/20, N5B 22/22, N2 28/28 sin errores de consola. Accesibilidad: 8 pantallas × 5 tamaños sin problemas de diseño; axe solo contraste de la barra inferior y del logotipo «Care» compartidos (preexistentes, Issue #347).
+
 ## 2026-12-15 (18:16 →) — N5B · frontend de avisos de identidad, paginación, motivos por categoría y cursor (rama claude/n5b-network-avisos-paginacion, sobre N5A bac3d78)
 
 - Autorizado: solo N5B, en rama aislada sobre N5A, con datos ficticios y PR en borrador. N5A (#350) congelado y sin tocar. Productos siguen en solo lectura. No N5C, N5D ni N5E.

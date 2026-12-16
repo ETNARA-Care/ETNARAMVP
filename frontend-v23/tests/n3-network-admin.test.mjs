@@ -70,7 +70,8 @@ test("portal solo Network: mismas piezas del portal administrativo, sin pantalla
 
 // ------------------------------------------------------------------------------------------- ofertas
 test("acciones de una oferta según su estado en el servidor", () => {
-  assert.deepEqual(rules.offerActions(offer({ status: "DRAFT" }), true), { edit: true, publish: true, publishBlockedByIdentity: false, resume: false, close: true, duplicate: true, applications: false });
+  // N5C: sin capacidades (backend anterior) no hay pausa voluntaria.
+  assert.deepEqual(rules.offerActions(offer({ status: "DRAFT" }), true), { pause: false, edit: true, publish: true, publishBlockedByIdentity: false, resume: false, close: true, duplicate: true, applications: false });
   assert.equal(rules.offerActions(offer({ status: "DRAFT" }), false).publish, false, "sin identidad no se publica");
   assert.equal(rules.offerActions(offer({ status: "DRAFT" }), false).publishBlockedByIdentity, true);
   for (const s of ["PUBLISHED", "PAUSED", "FILLED", "CLOSED", "EXPIRED"]) assert.equal(rules.offerActions(offer({ status: s }), true).edit, false, `${s}: no se edita`);
@@ -207,7 +208,9 @@ test("contacto y credenciales: solo con autorización vigente, a petición y sin
 test("cliente: solo las rutas de organización de 198 con el cliente compartido", () => {
   const paths = [...api.matchAll(/`\$\{base\(orgId\)\}([^`]*)`/g)].map((m) => m[1].replace(/\$\{[^}]+\}/g, ":x")).sort();
   assert.deepEqual(paths, ["/applications/:x/contact", "/applications/:x/credentials", "/applications/:x/decision", "/applications/:x/hire", "/identity", "/offers",
-    "/offers", "/offers/:x", "/offers/:x", "/offers/:x/applications", "/offers/:x/close", "/offers/:x/publish", "/offers/:x/resume"].sort());
+    "/offers", "/offers/:x", "/offers/:x", "/offers/:x/applications", "/offers/:x/close", "/offers/:x/publish", "/offers/:x/resume",
+    // N5C (215): ficha con capacidades, pausar, liberar e historial.
+    "/offers/:x", "/offers/:x/pause", "/applications/:x/release", "/offers/:x/decisions"].sort());
   assert.match(api, /const base = \(orgId: string\) => `\/organizations\/\$\{enc\(orgId\)\}\/network`;/);
   assert.doesNotMatch(api + pages, /fetch\(|https?:\/\/[a-z]/i);
 });

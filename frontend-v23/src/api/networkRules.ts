@@ -38,6 +38,8 @@ export interface NetworkOffer {
 
 /** Fila de `app_network_cg_applications` (198). */
 export interface NetworkApplication {
+  /** N5C (215): si la organización liberó la solicitud aceptada, SOLO la categoría y la fecha (nunca su nota interna). */
+  release?: { reasonCode: string; reasonLabel: string; releasedAt: string } | null;
   id: string;
   offerId: string;
   status: ApplicationStatus;
@@ -262,6 +264,10 @@ export const NETWORK_SUMMARIES: Record<string, string> = {
   NETWORK_APPLICATION_REJECTED: "Una solicitud tuya no fue seleccionada",
   NETWORK_APPLICATION_EXPIRED: "Venció una solicitud tuya",
   NETWORK_APPLICATION_CLOSED: "Se cerró una oferta a la que solicitaste",
+  // N5C (215)
+  NETWORK_APPLICATION_RELEASED: "La organización liberó una solicitud que habías aceptado",
+  NETWORK_OFFER_PAUSED_BY_ORG: "La organización pausó una oferta a la que solicitaste",
+  NETWORK_OFFER_RESUMED_BY_ORG: "La organización reanudó una oferta a la que solicitaste",
 };
 export const isNetworkCaregiverNotice = (type: string) => Object.prototype.hasOwnProperty.call(NETWORK_SUMMARIES, type);
 
