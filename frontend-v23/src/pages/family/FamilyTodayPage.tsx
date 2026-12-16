@@ -157,7 +157,7 @@ export function FamilyTodayPage() {
             <button key={item.id} onClick={() => navigate("/family/activity")} className="flex w-full gap-3 py-3 text-left">
               <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#eef3e9] text-[#55734e]"><Clock3 size={15}/></div>
               <div className="min-w-0 flex-1">
-                <div className="flex justify-between gap-3"><p className="font-medium text-[#173154]">{item.title}</p><span className="shrink-0 text-xs text-[#98a2b3]">{time(item.occurredAt)}</span></div>
+                <div className="flex justify-between gap-3"><p className="font-medium text-[#173154]">{item.title}</p><span className="shrink-0 text-xs text-[#5d6678]">{time(item.occurredAt)}</span></div>
                 <p className="mt-0.5 line-clamp-2 text-sm text-[#5d6678]">{item.summary}</p>
               </div>
             </button>

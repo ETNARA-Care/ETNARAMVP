@@ -11,7 +11,7 @@ function useDismiss(open: boolean, close: () => void, trigger: { current: HTMLBu
     if (!open) return;
     const down = (e: MouseEvent | TouchEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) close(); };
     // N5D (WCAG 2.4.3): con Esc el foco vuelve al botón que abrió el panel (no se pierde en la página).
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape") { close(); trigger.current?.focus(); } };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") { close(); trigger.current?.focus({ preventScroll: true }); } };
     document.addEventListener("mousedown", down);
     document.addEventListener("touchstart", down);
     document.addEventListener("keydown", key);

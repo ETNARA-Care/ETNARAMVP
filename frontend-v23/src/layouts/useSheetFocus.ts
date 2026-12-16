@@ -16,7 +16,7 @@ export function useSheetFocus(open: boolean, close: () => void) {
     if (!open) return;
     opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     restore.current = true;
-    sheet.current?.querySelector<HTMLElement>("[data-sheet-close]")?.focus();
+    sheet.current?.querySelector<HTMLElement>("[data-sheet-close]")?.focus({ preventScroll: true });
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") { e.preventDefault(); close(); return; }
       if (e.key !== "Tab" || !sheet.current) return;
@@ -30,7 +30,7 @@ export function useSheetFocus(open: boolean, close: () => void) {
     return () => {
       document.removeEventListener("keydown", key);
       const back = opener.current;
-      if (restore.current && back) requestAnimationFrame(() => back.isConnected && back.focus());
+      if (restore.current && back) requestAnimationFrame(() => back.isConnected && back.focus({ preventScroll: true }));
     };
   }, [open, close]);
   /** Llamar antes de cerrar al elegir un destino: no se devuelve el foco a la pestaña. */

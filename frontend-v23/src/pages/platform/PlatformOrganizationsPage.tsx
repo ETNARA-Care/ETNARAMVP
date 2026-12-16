@@ -140,16 +140,29 @@ export function PlatformOrganizationsPage() {
 
   // N5D (observación móvil 4): «Renovar en Organizaciones» abre directamente la ficha (?organizacion=<id>), una vez, con
   // el mismo «Ver resumen» de siempre. Un id que no está en la lista no abre nada.
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const deepLinked = useRef(false);
   useEffect(() => {
     const id = params.get("organizacion");
-    if (deepLinked.current || !id || !organizations) return;
+    if (!id) { deepLinked.current = false; return; }  // un enlace posterior vuelve a abrir
+    if (deepLinked.current || !organizations) return;
     deepLinked.current = true;
     const org = organizations.find((o) => o.id === id);
     if (org) void inspect(org);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al cargar la lista
   }, [organizations, params]);
+
+  /** Cierra la ficha. Si vino por enlace, quita ?organizacion= (recargar o volver no la reabre) y lleva el foco a su
+   *  «Ver resumen» en la lista (no se pierde en la página: WCAG 2.4.3). */
+  function closeOverview() {
+    const id = selectedOrg?.id;
+    setSelectedOrg(null);
+    if (!params.get("organizacion")) return;
+    const next = new URLSearchParams(params); next.delete("organizacion"); setParams(next, { replace: true });
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      [...document.querySelectorAll<HTMLElement>(`[data-org-overview="${id}"]`)].find((e) => e.offsetParent !== null)?.focus();
+    }));
+  }
 
   async function inspectEstablishment(locationId: string) {
     const token = getToken();
@@ -333,12 +346,12 @@ export function PlatformOrganizationsPage() {
                 <ResidentialSubscriptionBadge subscription={org.residentialSubscription} />
 
                 <div className="mt-4 flex gap-2 md:hidden">
-                  <Button className="flex-1" onClick={() => void inspect(org)}>Ver resumen</Button>
+                  <Button className="flex-1" data-org-overview={org.id} onClick={() => void inspect(org)}>Ver resumen</Button>
                   <Button variant="secondary" icon={<MailPlus size={16}/>} onClick={() => openInvite(org)} aria-label={`Invitar administrador a ${org.name}`}>Invitar</Button>
                   {actions.length > 0 && <IconButton variant="secondary" icon={<MoreHorizontal size={18}/>} label={`Más acciones para ${org.name}`} onClick={() => setMoreOrg(org)} />}
                 </div>
                 <div className="mt-5 hidden gap-2 md:grid md:grid-cols-2">
-                  <Button onClick={() => void inspect(org)}>Ver resumen</Button>
+                  <Button data-org-overview={org.id} onClick={() => void inspect(org)}>Ver resumen</Button>
                   <Button variant="secondary" icon={<MailPlus size={16}/>} onClick={() => openInvite(org)}>Invitar admin</Button>
                   {actions.map((action) => <Button key={action} variant="secondary" onClick={() => openLifecycle(org, action)}>{LIFECYCLE_LABEL[action]}</Button>)}
                 </div>
@@ -362,7 +375,7 @@ export function PlatformOrganizationsPage() {
         )}
       </Modal>
 
-      <Modal sheetOnMobile wide open={selectedOrg !== null} onClose={() => setSelectedOrg(null)} eyebrow="Resumen de la organización" title={selectedOrg?.name ?? "Organización"} footer={<Button onClick={() => setSelectedOrg(null)}>Cerrar</Button>}>
+      <Modal sheetOnMobile wide open={selectedOrg !== null} onClose={closeOverview} eyebrow="Resumen de la organización" title={selectedOrg?.name ?? "Organización"} footer={<Button onClick={closeOverview}>Cerrar</Button>}>
         {loadingOverview ? <Skeleton className="h-40"/> : overview ? (
           <div className="space-y-4">
             <div className="grid grid-cols-3 gap-2">

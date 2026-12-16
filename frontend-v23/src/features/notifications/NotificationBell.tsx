@@ -19,8 +19,8 @@ export function NotificationBell({ onDark = false }: { onDark?: boolean } = {}) 
   const panelRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
-    panelRef.current?.focus();
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpen(false); bellRef.current?.focus(); } };
+    panelRef.current?.focus({ preventScroll: true });
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpen(false); bellRef.current?.focus({ preventScroll: true }); } };
     document.addEventListener("keydown", key);
     return () => document.removeEventListener("keydown", key);
   }, [open]);
@@ -218,7 +218,7 @@ export function NotificationBell({ onDark = false }: { onDark?: boolean } = {}) 
                 <span className="flex shrink-0 items-center gap-2 whitespace-nowrap">
                   {/* The bell already shows the count; on phones the title and «Marcar todas» need the room. */}
                   <span className="hidden sm:inline-flex"><Badge tone="accent">{t("notifications.unread", { count: unread })}</Badge></span>
-                  <button type="button" onClick={() => void markAllRead()}
+                  <button type="button" onClick={() => { void markAllRead(); panelRef.current?.focus({ preventScroll: true }); }}
                     className="min-h-11 rounded-md px-2 text-[var(--text-caption)] font-medium text-[var(--color-accent-700)] hover:underline">
                     {t("notifications.markAll")}
                   </button>

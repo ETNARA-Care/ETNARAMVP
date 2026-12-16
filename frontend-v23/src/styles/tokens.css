@@ -23,17 +23,17 @@
 
   --color-surface: #FFFFFF;
 
-  --color-slate-600: #5B6B85;
+  --color-slate-600: #505C71; /* N5D: ≥ 5.3:1 también sobre marfil 200 y los fondos de color 100 (antes #5B6B85, 4.3:1) */
   --color-slate-400: #8996AC;
-  /* N5D (WCAG 1.4.3): texto atenuado con contraste ≥ 4.5:1 sobre blanco, marfil 50 y el fondo de Familia. El 400 queda para
-     puntos y bordes decorativos. */
-  --color-slate-500: #607089;
+  /* N5D (WCAG 1.4.3): texto atenuado ≥ 4.5:1 sobre blanco, marfil 50/100/200, el fondo de Familia y los fondos de color 100
+     (éxito, aviso, peligro, acento); sigue más claro que el secundario. El 400 queda para puntos y bordes decorativos. */
+  --color-slate-500: #59657B;
   --color-slate-200: #DCE1EA;
 
   --color-success-700: #3E6B4B;
   --color-success-100: #E3EFE6;
 
-  --color-warning-700: #9C5E1F;
+  --color-warning-700: #8E5419; /* N5D: ≥ 5:1 sobre aviso 100 (antes 4.28) */
   --color-warning-100: #F5E7D3;
 
   --color-danger-700: #8F3434;
@@ -219,4 +219,10 @@ html {
 }
 @media (min-width: 1024px) {
   html:has([data-portal="admin"]), html:has([data-portal="platform"]) { scroll-padding-bottom: 1rem; }
+}
+/* Lo que está DENTRO del encabezado fijo o de las barras inferiores no debe mover la página al recibir el foco (revisión N5D):
+   el margen negativo anula el de arriba solo para esos controles. */
+header.sticky *, [data-portal-nav] *, [data-ui="platform-bottom-nav"] * {
+  scroll-margin-top: calc(-1 * (var(--demo-banner-offset, 0px) + 5.5rem));
+  scroll-margin-bottom: calc(-1 * (env(safe-area-inset-bottom, 0px) + 6.5rem));
 }

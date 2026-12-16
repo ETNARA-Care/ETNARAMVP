@@ -88,8 +88,9 @@ export function PortalBottomNav({ tabs: allTabs, button: ownButton, hideFrom, mo
       data-portal-nav
       className="pointer-events-auto mx-auto mb-2.5 w-full max-w-[32rem] rounded-[26px] border border-[var(--color-border)] bg-[var(--color-surface)]/92 p-1.5 shadow-[0_14px_38px_rgba(15,24,48,.20),0_2px_6px_rgba(15,24,48,.08)] backdrop-blur-xl"
     >
-      {/* N5D: columnas iguales; con cinco pestañas en 320 px cada una mide ≥ 44 px de ancho (antes, «Más» quedaba en 36). */}
-      <ul className="grid w-full" style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}>
+      {/* N5D: cada pestaña mide al menos 44 px de ancho (antes, «Más» quedaba en 36 px en 320) sin recortar las etiquetas
+          largas: columnas según su contenido con un mínimo de 2.75rem. */}
+      <ul className="grid w-full" style={{ gridTemplateColumns: `repeat(${count}, minmax(2.75rem, auto))` }}>
         {tabs.map((t) => (
           <li key={t.to} className="min-w-0">
             <NavLink to={t.to} end={t.end} className={({ isActive }) => itemClass(isActive)}>

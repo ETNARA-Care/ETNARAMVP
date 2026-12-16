@@ -71,7 +71,7 @@ export function AdminLogo({ inverted = false, compact = false }: { inverted?: bo
  /* N5D: logotipo («ETNARA Care»), exento de contraste (WCAG 1.4.3, «Logotipos»); se anuncia una vez como imagen. */
  <span role="img" aria-label="ETNARA Care" className="whitespace-nowrap leading-none">
  <span aria-hidden className={`font-display text-[1.3rem] font-semibold tracking-[0.04em] ${inverted ? "text-white" : "text-[var(--color-navy-900)]"}`}>ETNARA</span>
- <span aria-hidden className={`ml-1.5 font-display text-[1.3rem] italic ${inverted ? "text-[var(--color-sage-300)]" : "text-[var(--color-success-700)]"}`}>Care</span>
+ <span aria-hidden className={`ml-1.5 font-display text-[1.3rem] italic ${inverted ? "text-[var(--color-sage-300)]" : "text-[#567A60]"}`}>Care</span>
  </span>
  )}
  </span>
