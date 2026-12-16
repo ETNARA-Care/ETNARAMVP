@@ -1,5 +1,11 @@
 # ETNARA Frontend Agent State
 
+## 2026-12-16 (06:57 →) — N5D · Accesibilidad y usabilidad (rama claude/n5d-accesibilidad-usabilidad, sobre N5P 2f289a3)
+- Autorizado por Rafa (06:57): N5P congelado (backend #355 `0470a87`, frontend #353 `2f289a3`); solo N5D; sin merge ni despliegue; no N5E. Condiciones de N5E registradas en el backlog.
+- Resueltos los 7 puntos del Issue #347 y las 7 observaciones móviles de N5B, más lo que encontró la revisión WCAG 2.2 AA (foco tapado, hojas «Más», campana, contraste de Familia, objetivos de 44 px en 5 tamaños). Detalle: `docs/N5D_ACCESIBILIDAD.md`.
+- Medición (21 pantallas × 5 tamaños, 4 portales): contraste de axe 123 → 5 nodos (los 5 son el logotipo, exento); críticos 6 → 0; objetivos < 44 px 346 → 0; foco tapado 244 → 0. Flujos con teclado 6/6; espaciado de texto y zoom al 200 % 21/21.
+- Pruebas: `npm test` 739/739; navegador N3 14/14, N4 17/17, N5A 20/20, N5B 22/22 (F26 versionada: grupos plegables; F22 espera el foco), N5C 10/10, N5P 3/3, N2 28/28.
+
 ## 2026-12-15 (21:26 →) — N5P · privacidad de las horas de reportes (rama claude/n5p-network-privacidad-horas, sobre N5C 2087776)
 - Autorizado por Rafa (21:26). El contrato de la API no cambia (backend 216: listas de reportes con la misma firma, `createdAt` = mediodía de la fecha). Frontend: solo textos.
   - Central: la lista de reportes explica que cada reporte lleva solo su fecha y que, dentro del día, el orden no indica cuál llegó antes.
