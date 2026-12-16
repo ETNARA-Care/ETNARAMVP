@@ -23,7 +23,7 @@ export function LanguageSwitcher({ tone = "dark", className = "" }: { tone?: "da
             aria-pressed={selected}
             aria-label={t("language.switchTo", { language: t(`language.${language}`) })}
             onClick={() => { if (!selected) setLanguage(language); }}
-            className={`min-h-9 min-w-11 rounded-full px-3 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 ${selected ? on : "hover:text-current"}`}>
+            className={`min-h-11 min-w-11 rounded-full px-3 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 ${selected ? on : "hover:text-current"}`}>
             {language.toUpperCase()}
           </button>
         );

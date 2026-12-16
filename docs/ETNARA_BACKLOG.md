@@ -2,6 +2,14 @@
 
 ## In Progress
 
+### NETWORK-N5E — Condiciones obligatorias registradas por Rafa (16-dic 06:57; N5E sin autorizar)
+1. Verificar `NETWORK_JOB=on` antes de aplicar la migración 216.
+2. Verificar el orden real de ejecución de las migraciones y el despliegue del backend.
+3. Establecer vigilancia de avisos pendientes, entregas fallidas y retrasos (cola de la 216).
+4. Documentar los riesgos residuales de inferencia temporal y no prometer anonimato absoluto.
+5. Verificar que el conteo de pruebas del backend no incluya duplicados de archivos compilados.
+- Congelados: N5P backend #355 `0470a87`, frontend #353 `2f289a3` (16-dic). Rafa aceptó el bloqueo añadido a la reversión de la 215 y los ajustes de los verificadores.
+
 ### NETWORK-N5P — Textos de privacidad de las horas de reportes (backend 216)
 - Rama claude/n5p-network-privacidad-horas (sobre N5C `2087776`), PR en borrador. Solo textos; compatible con cualquier backend. NO autorizado: merge ni despliegue.
 
@@ -27,7 +35,16 @@
 - **Pruebas de integración con el backend real (N1 · 198).** Las pruebas de navegador de N2 y N3 usan un backend ficticio, que no reproduce: el límite de ofertas activas, la modalidad, todos los formatos, end_application, el filtro de texto completo, los permisos reales (RLS y roles) ni los tiempos reales de la tarea periódica. Hay que hacerlas en staging, después de desplegar N1 allí con autorización, con datos ficticios, cubriendo los 14 flujos de N3 y los de N2. Son requisito para fusionar y, sobre todo, para encender SHIFT_BOARD.
 - **N4 (Central):** los mismos dos requisitos. Su PR apunta a la rama de N3, sin CI oficial hasta cambiar la base. La integración real tiene que cubrir los 14 flujos de N4 con un usuario de plataforma de prueba.
 
-### NETWORK-N5D-MOVIL — Observaciones de usabilidad móvil de ETNARA Central · Network (para N5D; sin autorizar)
+### NETWORK-N5D — Accesibilidad y usabilidad (WCAG 2.2 AA) · implementado en borrador (16-dic)
+- Rama claude/n5d-accesibilidad-usabilidad (sobre N5P `2f289a3`), PR en borrador. NO autorizado: merge ni despliegue.
+- Resuelve el Issue #347 (7 puntos) y NETWORK-N5D-MOVIL (7 observaciones). Detalle y medición: `docs/N5D_ACCESIBILIDAD.md`.
+- Pendiente recomendado antes de la apertura comercial: prueba con VoiceOver y TalkBack en teléfonos reales.
+- Observaciones menores (anteriores a N5D o de bajo impacto):
+  - En la barra inferior de Central, a 320 px, «Contratos» se corta.
+  - En inglés, a 320 px, las pestañas de la organización caben justas.
+  - En Administración, el texto secundario y el atenuado quedan muy parecidos.
+
+### NETWORK-N5D-MOVIL — Observaciones de usabilidad móvil de ETNARA Central · Network (RESUELTAS en N5D)
 Registradas al cerrar N5B (15-dic), con las capturas de 320–390 px. No se corrigen fuera de N5D.
 1. Pestañas de la sección: con 6 pestañas, en 390 px «Límites», «Auditoría» e «Identidades» quedan fuera de la pantalla; solo se descubren deslizando. Evaluar un indicador de desplazamiento o un selector.
 2. El aviso fijo de SHIFT_BOARD ocupa unas 5 líneas arriba de cada pestaña en móvil: el contenido real empieza bajo el primer pliegue (Identidades, Límites). Evaluar plegarlo o mostrarlo una vez.

@@ -3,14 +3,14 @@
  * 403 PLATFORM_ADMIN_REQUIRED en el servidor). Decisiones siempre individuales, con su efecto y confirmación explícita.
  * Las rutas de Central no dependen de SHIFT_BOARD: el interruptor no protege nada de lo que se hace aquí.
  */
-import { useMemo, useRef, useState, type ReactNode } from "react";
-import { Link, NavLink, Outlet, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, BadgeCheck, Briefcase, CalendarClock, ChevronRight, Flag, Gauge, History, MapPin, RefreshCw, ShieldCheck, Users, Wallet } from "lucide-react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { Link, NavLink, Outlet, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { ArrowLeft, BadgeCheck, Briefcase, CalendarClock, ChevronLeft, ChevronRight, Info, Flag, Gauge, History, MapPin, RefreshCw, ShieldCheck, Users, Wallet } from "lucide-react";
 import { Button, Card, Input, Select, useToast } from "@/components/ui";
 import { getToken } from "@/auth/token";
 import { listPlatformOrganizations } from "@/api/platformOrganizations";
 import {
-  CENTRAL_OFFER_STATUSES, NO_SESSION, NOTE_WARNING, STORED_STATE_NOTICE, validUuid, OFFER_REASON_NOT_STORED, SETTINGS_RANGES, SWITCH_NOTICE, REPORT_STATUS_LABELS,
+  CENTRAL_OFFER_STATUSES, NO_SESSION, NOTE_WARNING, STORED_STATE_NOTICE, validUuid, OFFER_REASON_NOT_STORED, SETTINGS_RANGES, SWITCH_NOTICE, SWITCH_NOTICE_SHORT, REPORT_STATUS_LABELS,
   centralIndicators, centralOfferAction, centralOfferActions, centralPayLabel, dismissedEffect, formatInstant, formatReportDay,
   getCentralSettings, groupReports, CENTRAL_MESSAGES, isTruncated, listCentralOffers, listCentralReports, offerStatusLabel, pausedLabel,
   OFFER_TONE, putCentralSettings, redactReporterNote, reportReasonLabel, reportStatusLabel, reviewCentralReport, settingsPayload, settingsProblems,
@@ -49,18 +49,66 @@ export function NetworkCentralLayout() {
         <h1 className="mt-1.5 font-display text-[length:1.875rem] leading-none md:mt-2 md:text-[length:clamp(2rem,5vw,3.25rem)]">ETNARA Network</h1>
         <p className="mt-2 hidden max-w-[46rem] text-[length:var(--text-small)] leading-5 text-white/70 sm:block md:mt-3 md:text-sm md:leading-6">Supervisión de ofertas de trabajo, reportes y límites. La verificación de identidad y los productos de cada organización están en su ficha, en Organizaciones.</p>
       </section>
-      <nav aria-label="Secciones de ETNARA Network" className="-mx-4 flex gap-1 overflow-x-auto px-4 [scrollbar-width:thin] sm:mx-0 sm:px-0">
-        {TABS.filter((t) => !("needs" in t) || caps.data?.[t.needs]).map(({ to, end, label, icon: Icon }) => (
+      <SectionTabs tabs={TABS.filter((t) => !("needs" in t) || caps.data?.[t.needs])} />
+      <SwitchNotice />
+      {caps.error ? <LoadError error={caps.error} onRetry={() => void caps.reload()} /> : caps.data ? <Outlet /> : <Loading />}
+    </div>
+    </CentralCapabilitiesContext.Provider>
+    </CentralCapabilitiesReloadContext.Provider>
+  );
+}
+
+/**
+ * N5D (observación móvil 1): las pestañas siguen siendo una fila desplazable, pero se ve que hay más (degradado y flecha en
+ * el borde que tiene contenido oculto) y la pestaña activa se lleva a la vista al cambiar de sección.
+ */
+function SectionTabs({ tabs }: { tabs: readonly { to: string; end?: boolean; label: string; icon: typeof Gauge }[] }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const { pathname } = useLocation();
+  const [edges, setEdges] = useState({ left: false, right: false });
+  const measure = () => {
+    const el = ref.current; if (!el) return;
+    setEdges({ left: el.scrollLeft > 4, right: el.scrollLeft + el.clientWidth < el.scrollWidth - 4 });
+  };
+  useEffect(() => {
+    const el = ref.current; if (!el) return;
+    el.querySelector<HTMLElement>('[aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "center" });
+    measure();
+    const ro = new ResizeObserver(measure); ro.observe(el);
+    return () => ro.disconnect();
+  }, [pathname, tabs.length]);
+  const fade = "pointer-events-none absolute inset-y-0 flex w-10 items-center text-[var(--color-text-secondary)]";
+  return (
+    <div className="relative -mx-4 sm:mx-0" data-testid="central-tabs">
+      <nav ref={ref} onScroll={measure} aria-label="Secciones de ETNARA Network" className="flex gap-1 overflow-x-auto px-4 [scrollbar-width:none] sm:px-0 [&::-webkit-scrollbar]:hidden">
+        {tabs.map(({ to, end, label, icon: Icon }) => (
           <NavLink key={to} to={to} end={end} className={({ isActive }) => `inline-flex min-h-11 shrink-0 items-center gap-2 rounded-[var(--radius-pill)] border px-4 text-[length:var(--text-small)] font-semibold ${isActive ? "border-[var(--color-navy-950)] bg-[var(--color-navy-950)] text-white" : "border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-primary)]"}`}>
             <Icon size={16} aria-hidden />{label}
           </NavLink>
         ))}
       </nav>
-      <Notice testId="switch-notice">{SWITCH_NOTICE}</Notice>
-      {caps.error ? <LoadError error={caps.error} onRetry={() => void caps.reload()} /> : caps.data ? <Outlet /> : <Loading />}
+      {edges.left && <span aria-hidden data-testid="tabs-more-left" className={`${fade} left-0 justify-start bg-gradient-to-r from-[var(--color-bg)] to-transparent pl-1`}><ChevronLeft size={18} /></span>}
+      {edges.right && <span aria-hidden data-testid="tabs-more-right" className={`${fade} right-0 justify-end bg-gradient-to-l from-[var(--color-bg)] to-transparent pr-1`}><ChevronRight size={18} /></span>}
     </div>
-    </CentralCapabilitiesContext.Provider>
-    </CentralCapabilitiesReloadContext.Provider>
+  );
+}
+
+/**
+ * N5D (observación móvil 2): el recordatorio del interruptor completo en el Resumen; en las demás secciones, una línea con
+ * lo esencial y el texto completo al desplegarla (en el teléfono ocupaba unas cinco líneas antes de cada lista).
+ */
+function SwitchNotice() {
+  const onSummary = /\/platform\/network\/?$/.test(useLocation().pathname);
+  if (onSummary) return <Notice testId="switch-notice">{SWITCH_NOTICE}</Notice>;
+  return (
+    <details data-testid="switch-notice" className="group rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-ivory-50)] text-[length:var(--text-small)] leading-5 text-[var(--color-text-secondary)]">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 [&::-webkit-details-marker]:hidden">
+        <Info size={16} aria-hidden className="shrink-0" />
+        <span className="min-w-0 flex-1">{SWITCH_NOTICE_SHORT}</span>
+        <ChevronRight size={16} aria-hidden className="shrink-0 transition-transform group-open:rotate-90" />
+      </summary>
+      <p className="px-3 pb-2.5 pl-9">{SWITCH_NOTICE}</p>
+    </details>
   );
 }
 
@@ -123,7 +171,8 @@ export function NetworkCentralSummaryPage() {
       <Notice testId="stored-state">{STORED_STATE_NOTICE}</Notice>
       {ind.offersCut && <TruncatedNotice what="ofertas" />}
       {ind.reportsCut && <TruncatedNotice what="reportes pendientes" />}
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-4 md:gap-3">
+      {/* N5D (observación móvil 5): con un número impar de casillas, la última ocupa la fila entera en el teléfono. */}
+      <div className={`grid grid-cols-2 gap-2 md:gap-3 [&>*:last-child:nth-child(odd)]:col-span-2 md:[&>*:last-child:nth-child(odd)]:col-span-1 ${data.expiring ? "md:grid-cols-5" : "md:grid-cols-4"}`}>
         <IndicatorTile i={ind.pendingReports} to={`${BASE}/reportes`} testId="ind-pending" />
         <IndicatorTile i={ind.offersWithReports} to={`${BASE}/reportes`} testId="ind-offers-reported" />
         <IndicatorTile i={ind.countingReports} testId="ind-counting" />
@@ -132,7 +181,7 @@ export function NetworkCentralSummaryPage() {
       </div>
       <Card className="space-y-3">
         <h3 className="font-sans text-[length:0.9375rem] font-semibold">Ofertas por estado</h3>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5 [&>*:last-child:nth-child(odd)]:col-span-2 sm:[&>*:last-child:nth-child(odd)]:col-span-1">
           {ind.byStatus.map((i, n) => <IndicatorTile key={i.label} i={i} to={`${BASE}/ofertas?estado=${CENTRAL_OFFER_STATUSES[n]}`} testId={`ind-status-${CENTRAL_OFFER_STATUSES[n]}`} />)}
         </div>
         {ind.pausedBy.length > 0 && (
@@ -377,12 +426,35 @@ function ReportItem({ r, onDecide }: { r: CentralReport; onDecide?: (r: CentralR
   );
 }
 
+/**
+ * N5D (observación móvil 6): un grupo con muchos reportes muestra los dos primeros y un botón para ver el resto, para que
+ * «Cargar más» no quede lejos. Tras «Cargar más» todo se muestra (el foco va al primer reporte nuevo).
+ */
+function GroupReports<T extends { id: string }>({ reports, render, expanded }: { reports: T[]; render: (r: T) => ReactNode; expanded: boolean }) {
+  const [open, setOpen] = useState(false);
+  const listId = useId();
+  const collapsible = reports.length > 3 && !expanded;
+  const shown = collapsible && !open ? reports.slice(0, 2) : reports;
+  return (
+    <>
+      <ul id={listId} className="divide-y divide-[var(--color-border)]">{shown.map(render)}</ul>
+      {collapsible && (
+        <button type="button" aria-expanded={open} aria-controls={listId} data-testid="report-group-toggle" onClick={() => setOpen(!open)}
+          className="inline-flex min-h-11 items-center gap-1 text-[length:var(--text-small)] font-semibold text-[var(--color-navy-800)]">
+          {open ? "Mostrar menos" : `Ver ${reports.length - 2} reportes más de esta oferta`}<ChevronRight size={16} aria-hidden className={open ? "-rotate-90" : "rotate-90"} />
+        </button>
+      )}
+    </>
+  );
+}
+
 export function NetworkCentralReportsPage() {
   const [params, setParams] = useSearchParams();
   const status = (REPORT_TABS.find((t) => t.id === params.get("estado"))?.id ?? "PENDING") as ReportStatus;
   const offerId = validUuid(params.get("oferta"));
   const toast = useToast();
   const reloadCaps = useReloadCentralCapabilities();
+  const [expandAll, setExpandAll] = useState(false);
   const [deciding, setDeciding] = useState<{ r: CentralReport; d: "UPHELD" | "DISMISSED" } | null>(null);
   const caps = useCentralCapabilities();
   // Con auditV2 el filtro por oferta lo hace el servidor (también ofertas antiguas); si no, se filtra la lista.
@@ -427,12 +499,12 @@ export function NetworkCentralReportsPage() {
               <h3 className="font-semibold text-[var(--color-text-primary)]">{g.offerTitle}</h3>
               <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">{g.organizationName}</p>
               {caps.offerById && <Link data-testid="report-offer-link" to={`${BASE}/ofertas/${encodeURIComponent(g.offerId)}`} className="inline-flex min-h-11 items-center gap-1 text-[length:var(--text-small)] font-semibold text-[var(--color-navy-800)]">Abrir la oferta <ChevronRight size={16} aria-hidden /></Link>}
-              <ul className="divide-y divide-[var(--color-border)]">{g.reports.map((r) => <ReportItem key={r.id} r={r} onDecide={status === "PENDING" ? (rr, d) => setDeciding({ r: rr, d }) : undefined} />)}</ul>
+              <GroupReports reports={g.reports} expanded={expandAll} render={(r) => <ReportItem key={r.id} r={r} onDecide={status === "PENDING" ? (rr, d) => setDeciding({ r: rr, d }) : undefined} />} />
             </Card>
           ))}
           </div>
           {caps.pagedLists && <LoadMore testId="reports-more" cursor={paged.cursor} loading={paged.loadingMore} error={paged.moreError} announce={paged.announce}
-            onClick={() => void paged.loadMore().then((r) => focusNew(listRef.current, r ? `[data-report-id="${r.id}"]` : null))} />}
+            onClick={() => { setExpandAll(true); void paged.loadMore().then((r) => focusNew(listRef.current, r ? `[data-report-id="${r.id}"]` : null)); }} />}
           {status !== "PENDING" && !caps.auditV2 && <p className="text-[length:var(--text-caption)] text-[var(--color-text-secondary)]">El servidor no devuelve cuándo ni quién decidió cada reporte, ni un motivo (ampliaciones A2 y A3).</p>}
         </>
       )}
@@ -716,13 +788,14 @@ export function NetworkCentralIdentitiesPage() {
   const set = (v: string) => { const p = new URLSearchParams(params); p.set("dias", v); setParams(p, { replace: true }); };
   return (
     <div className="space-y-4">
-      <SectionTitle title="Identidades por vencer" action={<RefreshButton onClick={() => void reload()} />}>Verificaciones vigentes que vencen pronto y las vencidas en los últimos 30 días. Los días se cuentan en la fecha de Puerto Rico. Al vencer, las ofertas de la organización se pausan.</SectionTitle>
-      <Notice testId="identity-alerts-notice">ETNARA Central recibe un aviso a los 30 días, a los 7 días y al vencer; la organización, a los 30 y a los 7. Cada aviso se envía una sola vez por verificación. Para renovar, verifica de nuevo en la ficha de la organización.</Notice>
-      <Card className="grid gap-3 sm:grid-cols-2">
+      {/* N5D (observación móvil 3): en el teléfono la primera identidad quedaba bajo el pliegue. El selector va junto al
+          título, sin tarjeta, y el aviso de cómo funcionan los avisos pasa debajo de la lista. */}
+      <SectionTitle title="Identidades por vencer" action={<RefreshButton onClick={() => void reload()} />}>Vencen pronto o vencieron en los últimos 30 días (fecha de Puerto Rico). Al vencer, las ofertas de la organización se pausan.</SectionTitle>
+      <div className="max-w-[20rem]">
         <Select data-testid="identity-window" label="Vencen en los próximos" value={String(days)} onChange={(e) => set(e.target.value)}>
           {EXPIRY_WINDOWS.map((d) => <option key={d} value={d}>{d} días</option>)}
         </Select>
-      </Card>
+      </div>
       {error ? <LoadError error={error} onRetry={() => void reload()} /> : !data ? <Loading /> : data.length === 0
         ? <Card className="py-8 text-center text-[length:var(--text-small)] text-[var(--color-text-secondary)]" data-testid="identities-empty">Ninguna identidad vence en los próximos {days} días ni venció en los últimos 30.</Card> : (
         <Card>
@@ -737,14 +810,15 @@ export function NetworkCentralIdentitiesPage() {
                 <p className="font-semibold text-[var(--color-text-primary)]">{i.organizationName}</p>
                 <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]" data-testid="identity-alerts">{i.alerts.length ? `Central: ${i.alerts.map((a) => IDENTITY_ALERT_LABELS[a] ?? a).join(" · ")}` : "Central: todavía sin avisos (se envían con la tarea periódica)."}{i.orgAlerts ? ` · Organización: ${i.orgAlerts.length ? i.orgAlerts.map((a) => IDENTITY_ALERT_LABELS[a] ?? a).join(" · ") : "todavía sin avisos"}` : ""}{i.offersPausedIdentity > 0 ? ` · ${i.offersPausedIdentity} ${i.offersPausedIdentity === 1 ? "oferta pausada" : "ofertas pausadas"} por identidad` : ""}</p>
                 <div className="flex flex-wrap gap-x-4">
-                  <Link to="/platform/organizations" className="inline-flex min-h-11 items-center gap-1 text-[length:var(--text-small)] font-semibold text-[var(--color-navy-800)]">Renovar en Organizaciones <ChevronRight size={16} aria-hidden /></Link>
-                  <Link to={`${BASE}/ofertas?organizacion=${encodeURIComponent(i.organizationId)}`} className="inline-flex min-h-11 items-center gap-1 text-[length:var(--text-small)] font-semibold text-[var(--color-navy-800)]">Ver sus ofertas <ChevronRight size={16} aria-hidden /></Link>
+                  <Link to={`/platform/organizations?organizacion=${encodeURIComponent(i.organizationId)}`} aria-label={`Renovar en Organizaciones: ${i.organizationName}`} className="inline-flex min-h-11 items-center gap-1 text-[length:var(--text-small)] font-semibold text-[var(--color-navy-800)]">Renovar en Organizaciones <ChevronRight size={16} aria-hidden /></Link>
+                  <Link to={`${BASE}/ofertas?organizacion=${encodeURIComponent(i.organizationId)}`} aria-label={`Ver sus ofertas: ${i.organizationName}`} className="inline-flex min-h-11 items-center gap-1 text-[length:var(--text-small)] font-semibold text-[var(--color-navy-800)]">Ver sus ofertas <ChevronRight size={16} aria-hidden /></Link>
                 </div>
               </li>
             ))}
           </ul>
         </Card>
       )}
+      <Notice testId="identity-alerts-notice">ETNARA Central recibe un aviso a los 30 días, a los 7 días y al vencer; la organización, a los 30 y a los 7. Cada aviso se envía una sola vez por verificación. Para renovar, verifica de nuevo en la ficha de la organización.</Notice>
     </div>
   );
 }

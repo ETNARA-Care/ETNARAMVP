@@ -657,6 +657,8 @@ def interaccion():
         assert loaded == total > 200, (loaded, total)
         titles = rows.locator("td:first-child a").all_inner_texts()
         assert len(titles) == len(set(titles)) == total
+        # El foco se mueve en el siguiente cuadro (requestAnimationFrame): se espera a que llegue, sin depender del tiempo.
+        pg.wait_for_function("t => document.activeElement && document.activeElement.innerText === t", arg=titles[200], timeout=5000)
         focused = pg.evaluate("document.activeElement && document.activeElement.innerText")
         assert focused == titles[200], (focused, titles[200])
         expect(pg.get_by_test_id("offers-more-announce")).to_contain_text("no hay más")
@@ -725,6 +727,9 @@ def interaccion():
         """N5B · revisión R2: foco en el primer reporte nuevo (por id, aunque se agrupe en una oferta ya cargada); auditoría: recargar
         lleva el foco a la primera fila y lo anuncia; un cursor caducado (más de 30 min) vuelve al principio con su explicación."""
         ctx, pg, be, errs = open_page(b, "/platform/network/reportes", {"manyReports": True})
+        # N5D: los grupos con más de tres reportes se muestran plegados (dos visibles y «Ver N más»); se despliegan para contar.
+        for t in pg.get_by_test_id("report-group-toggle").all():
+            t.click()
         expect(pg.get_by_test_id("report-item")).to_have_count(50)
         pg.get_by_test_id("reports-more").click()
         expect(pg.get_by_test_id("report-item")).to_have_count(100)

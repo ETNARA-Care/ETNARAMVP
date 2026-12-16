@@ -473,6 +473,8 @@ export const NO_SESSION = { status: 401, code: "SESSION_REQUIRED" };
 /** Recordatorio honesto: el interruptor SHIFT_BOARD no protege las operaciones de Central. */
 export const SWITCH_NOTICE =
   "Estas acciones no dependen del interruptor de ETNARA Network (SHIFT_BOARD): funcionan aunque Network esté apagado y tienen efecto inmediato. El interruptor no es una protección para lo que se hace aquí.";
+/** N5D: la línea visible del recordatorio fuera del Resumen (el texto completo se despliega). */
+export const SWITCH_NOTICE_SHORT = "Efecto inmediato: no depende del interruptor de Network.";
 
 // ------------------------------------------------------------------------------------------------ A3 · auditoría (212)
 export const AUDIT_SOURCES = [
