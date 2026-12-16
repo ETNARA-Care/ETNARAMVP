@@ -168,10 +168,12 @@ def r7(pg, pasos):
     bell.click(); pg.wait_for_timeout(600)
     panel = pg.get_by_role("dialog").first.inner_text()
     pasos.append(("el aviso de pausa por reportes está en la campana", re.search(r"paus", panel, re.I) is not None, panel[:200]))
-    # Revisión N5E (N5): además del texto, la base confirma exactamente un aviso NETWORK_OFFERS_PAUSED para esta administración.
+    # Revisión N5E (N5): además del texto, la base confirma que el aviso DIFERIDO de F6 (la oferta de la cola de la 216) llegó
+    # exactamente una vez y con la hora de la ventana, no la del reporte. (La pausa de Central de F10 avisa al momento: es otro aviso.)
     uid0 = sql(f"select id from users where email='{ESC['accounts']['adminA']}'")
-    pasos.append(("exactamente un aviso NETWORK_OFFERS_PAUSED en la base para esta administración",
-                  sql(f"select count(*) from notifications where user_id='{uid0}' and notification_type='NETWORK_OFFERS_PAUSED'") == "1"))
+    fila = sql(f"select count(*), to_char(min(n.created_at) at time zone 'America/Puerto_Rico','HH24:MI') from notifications n join network_deferred_org_notices d "
+               f"on d.offer_id = n.related_entity_id where n.user_id='{uid0}' and n.notification_type='NETWORK_OFFERS_PAUSED'")
+    pasos.append(("el aviso diferido de F6 está una sola vez y con la hora de la ventana (07:00 o 17:00)", fila.split("|")[0] == "1" and fila.split("|")[1] in ("07:00", "17:00"), fila))
     pg.screenshot(path=f"{OUT}/r7_campana.png")
     uid = sql(f"select id from users where email='{ESC['accounts']['adminA']}'")
     sql(f"update notifications set read_at = null where user_id='{uid}'")  # repetible: parte siempre con avisos sin leer
