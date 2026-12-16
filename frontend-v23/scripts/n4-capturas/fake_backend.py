@@ -244,12 +244,20 @@ class Backend:
         rows.sort(key=lambda x: (x["occurredAt"], x["src"], x["key"]), reverse=True)
         return rows
 
+    def _report_time(self, iso):
+        """N5P (216, ficticio): con {"n5p": True} Central recibe solo la fecha de Puerto Rico (mediodía, 16:00 UTC)."""
+        if not self.s.get("n5p"):
+            return iso
+        from datetime import datetime, timedelta
+        day = (datetime.fromisoformat(iso.replace("Z", "+00:00")) - timedelta(hours=4)).date().isoformat()
+        return f"{day}T16:00:00.000000Z"
+
     def _report_view(self, r):
         o = next(x for x in self.offers if x["id"] == r["offerId"])
         extra = {"reviewedAt": r.get("_reviewedAt"), "reviewerEmail": ADMIN_EMAIL if r.get("_reviewedAt") else None, "reviewReason": r.get("_reviewReason"),
                  "reviewBatchOf": r.get("_batchOf")} if self.audit_v2 else {}
         return {**extra, "id": r["id"], "offerId": r["offerId"], "organizationName": o["organizationName"], "offerTitle": o["title"], "offerStatus": o["status"],
-                "reason": r["reason"], "note": r["note"], "status": r["status"], "createdAt": r["createdAt"], "pendingForOffer": len(self._pending(o["id"])),
+                "reason": r["reason"], "note": r["note"], "status": r["status"], "createdAt": self._report_time(r["createdAt"]), "pendingForOffer": len(self._pending(o["id"])),
                 "countsForPause": r["countsForPause"]}
 
     def reason_of(self, body, decision):

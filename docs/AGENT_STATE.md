@@ -1,5 +1,12 @@
 # ETNARA Frontend Agent State
 
+## 2026-12-15 (21:26 →) — N5P · privacidad de las horas de reportes (rama claude/n5p-network-privacidad-horas, sobre N5C 2087776)
+- Autorizado por Rafa (21:26). El contrato de la API no cambia (backend 216: listas de reportes con la misma firma, `createdAt` = mediodía de la fecha). Frontend: solo textos.
+  - Central: la lista de reportes explica que cada reporte lleva solo su fecha y que, dentro del día, el orden no indica cuál llegó antes.
+  - Organización: la pausa por reportes explica que el aviso llega en la siguiente ventana (7:00 a. m. o 5:00 p. m.).
+- Funciona igual con un backend con o sin la 216; se puede desplegar antes o después del backend.
+- Pruebas: `npm test` 730/730; navegador N5P 3/3 (`scripts/n5p-capturas/`, con el backend ficticio de Central en modo 216), regresión N3 14/14, N4 17/17, N5A 20/20, N5B 22/22, N5C 10/10, N2 28/28; accesibilidad sin problemas de diseño (solo el contraste compartido de #347).
+
 ## 2026-12-15 (20:15 →) — N5C · frontend de liberación individual, pausa voluntaria y reanudación (rama claude/n5c-network-liberacion-pausa, sobre N5B 919adc4)
 - Autorizado por Rafa (20:15): solo N5C (D1–D8). N5B congelado. Sin merge ni despliegue. No N5D ni N5E.
 - Organización (`NetworkAdminPages.tsx`): «Pausar» solo en publicadas, con motivo por categoría y nota interna opcional (obligatoria en «Otro»); aviso previo si hay seleccionadas esperando; reanudar la pausa propia (si el servidor la deja retenida por reportes se dice y no se ofrece reanudar); «Liberar la solicitud» solo en aceptadas (nunca contratadas) con confirmación que explica efectos; tarjeta «Historial de tus decisiones».

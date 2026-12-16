@@ -49,7 +49,7 @@ export const OFFER_STATUS_LABELS: Record<OfferStatus, string> = {
   DRAFT: "Borrador", PUBLISHED: "Publicada", PAUSED: "En pausa", FILLED: "Cubierta", CLOSED: "Cerrada", EXPIRED: "Vencida",
 };
 export const PAUSED_REASON_LABELS: Record<PausedReason, string> = {
-  REPORTS: "Recibió reportes y ETNARA la está revisando. No puedes reanudarla tú: si ETNARA la reanuda, volverá a «Publicadas».",
+  REPORTS: "Recibió reportes y ETNARA la está revisando. No puedes reanudarla tú: si ETNARA la reanuda, volverá a «Publicadas». Para proteger a quien reporta, el aviso de esta pausa llega en la siguiente ventana (7:00 a. m. o 5:00 p. m.), no en el momento.",
   CENTRAL: "ETNARA la pausó para revisarla. No puedes reanudarla tú: si ETNARA la reanuda, volverá a «Publicadas».",
   IDENTITY: "La identidad verificada de tu organización no está vigente. Cuando ETNARA la renueve, podrás reanudarla.",
   NETWORK_OFF: "ETNARA Network estuvo desactivado para tu organización. Si ya está activo, puedes reanudarla.",
