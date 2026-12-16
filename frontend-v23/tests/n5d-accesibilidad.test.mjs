@@ -116,3 +116,10 @@ test("Revisión independiente: sin saltos de la página al enfocar el encabezado
   assert.match(read("src/layouts/PortalBottomNav.tsx"), /repeat\(\$\{count\}, minmax\(2\.75rem, auto\)\)/);
   for (const f of ["FamilyTodayPage", "FamilyHistoryPage", "FamilySupportPages"]) assert.doesNotMatch(read(`src/pages/family/${f}.tsx`), /text-\[#98a2b3\]/);
 });
+
+test("revisión N5D · la lista de avisos se desplaza sola al tabular (el margen del encabezado fijo no la deja tapada)", () => {
+  const bell = read("src/features/notifications/NotificationBell.tsx");
+  assert.match(bell, /data-ui="notification-list"[\s\S]{0,200}onFocus=\{\(e\) => \{/);
+  assert.match(bell, /list\.scrollTop -= c\.top - r\.top/);
+  assert.match(bell, /list\.scrollTop \+= r\.bottom - c\.bottom/);
+});

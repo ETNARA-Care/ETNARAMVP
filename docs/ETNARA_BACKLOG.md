@@ -39,6 +39,10 @@
 - Rama claude/n5d-accesibilidad-usabilidad (sobre N5P `2f289a3`), PR en borrador. NO autorizado: merge ni despliegue.
 - Resuelve el Issue #347 (7 puntos) y NETWORK-N5D-MOVIL (7 observaciones). Detalle y medición: `docs/N5D_ACCESIBILIDAD.md`.
 - Pendiente recomendado antes de la apertura comercial: prueba con VoiceOver y TalkBack en teléfonos reales.
+- Observaciones menores (anteriores a N5D o de bajo impacto):
+  - En la barra inferior de Central, a 320 px, «Contratos» se corta.
+  - En inglés, a 320 px, las pestañas de la organización caben justas.
+  - En Administración, el texto secundario y el atenuado quedan muy parecidos.
 
 ### NETWORK-N5D-MOVIL — Observaciones de usabilidad móvil de ETNARA Central · Network (RESUELTAS en N5D)
 Registradas al cerrar N5B (15-dic), con las capturas de 320–390 px. No se corrigen fuera de N5D.

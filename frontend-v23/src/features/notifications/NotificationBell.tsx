@@ -225,7 +225,21 @@ export function NotificationBell({ onDark = false }: { onDark?: boolean } = {}) 
                 </span>
               )}
             </div>
-            <div className="max-h-[min(360px,calc(100dvh-8rem))] overflow-y-auto overscroll-contain">
+            {/* El margen negativo del encabezado fijo (tokens.css) impide que el navegador desplace esta lista al
+                recibir el foco; se ajusta a mano solo la lista, nunca la página (WCAG 2.4.11, revisión N5D). */}
+            <div
+              data-ui="notification-list"
+              className="max-h-[min(360px,calc(100dvh-8rem))] overflow-y-auto overscroll-contain"
+              onFocus={(e) => {
+                const list = e.currentTarget;
+                const item = e.target as HTMLElement;
+                if (item === list) return;
+                const r = item.getBoundingClientRect();
+                const c = list.getBoundingClientRect();
+                if (r.top < c.top) list.scrollTop -= c.top - r.top;
+                else if (r.bottom > c.bottom) list.scrollTop += r.bottom - c.bottom;
+              }}
+            >
               {error ? (
                 <button
                   type="button"
