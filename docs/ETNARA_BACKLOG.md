@@ -2,6 +2,10 @@
 
 ## In Progress
 
+### NETWORK-N5E — Integración y validación (L1–L7 en curso, 16-dic)
+- PR #355 (borrador, contra main). Pendiente de autorización: entorno aislado y pruebas en dispositivos reales (docs/N5E_GUION_DISPOSITIVOS.md).
+- Resueltos los 3 detalles visuales menores de N5D; las 3 incidencias de target-size se reproducen solo con la página desplazada (fila bajo el encabezado fijo).
+
 ### NETWORK-N5E — Condiciones obligatorias registradas por Rafa (16-dic 06:57; N5E sin autorizar)
 1. Verificar `NETWORK_JOB=on` antes de aplicar la migración 216.
 2. Verificar el orden real de ejecución de las migraciones y el despliegue del backend.

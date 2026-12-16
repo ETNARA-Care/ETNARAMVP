@@ -1,5 +1,14 @@
 # ETNARA Frontend Agent State
 
+## 2026-12-16 (10:08 →) — N5E · Integración y validación (L1–L7 y G1), rama integracion/network-frontend (sobre N5D 2047527)
+- PR #355 en borrador contra main (fusionar = publicar en GitHub Pages: NO autorizado). Ramas congeladas intactas.
+- L3: scripts/n5e-real (recorrido de portales, flujos de Network F1–F10, regresión de Care R1–R8 con MFA obligatorio) contra el
+  backend real local de la rama de integración del backend, solo datos ficticios.
+- L5: barra inferior de Central sin recortar «Contratos» a 320 px; más espacio en teléfonos de 360 px o menos; secundario de
+  Administración #4A5361 (separado del atenuado); las 3 incidencias de target-size reproducidas (scripts/n5e-real/target_size.py).
+- L6: docs/N5E_GUION_DISPOSITIVOS.md (Safari iOS, VoiceOver y TalkBack; pendiente de I1/I3).
+- Siguiente: L7 y detenerse.
+
 ## 2026-12-16 (06:57 →) — N5D · Accesibilidad y usabilidad (rama claude/n5d-accesibilidad-usabilidad, sobre N5P 2f289a3)
 - Autorizado por Rafa (06:57): N5P congelado (backend #355 `0470a87`, frontend #353 `2f289a3`); solo N5D; sin merge ni despliegue; no N5E. Condiciones de N5E registradas en el backlog.
 - Resueltos los 7 puntos del Issue #347 y las 7 observaciones móviles de N5B, más lo que encontró la revisión WCAG 2.2 AA (foco tapado, hojas «Más», campana, contraste de Familia, objetivos de 44 px en 5 tamaños). Detalle: `docs/N5D_ACCESIBILIDAD.md`.
