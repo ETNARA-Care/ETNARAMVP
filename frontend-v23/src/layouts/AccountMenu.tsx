@@ -78,7 +78,7 @@ export function AccountMenu({ userLabel, roleLabel, settingsTo, onLogout, canSwi
         {showDetailsFrom === "xl" && (
           <span className="hidden max-w-[180px] text-left leading-tight xl:block">
             <span className="block truncate text-sm font-medium text-[var(--color-text-primary)]">{userLabel}</span>
-            <span className="block text-xs text-[var(--color-text-muted)]">{roleLabel}</span>
+            <span className="block text-xs text-[var(--color-text-secondary)]">{roleLabel}</span>
           </span>
         )}
       </button>
