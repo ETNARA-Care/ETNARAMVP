@@ -171,10 +171,10 @@ class Backend:
             self.base_audit += [
                 {"occurredAt": "2026-12-14T15:00:00.000000Z", "src": 5, "key": "o00000000000000000001", "source": "ORGANIZATION", "kind": "ORG_RELEASE", "action": "RELEASE",
                  "result": "CLOSED", "dayOnly": False, "organizationId": ORG_A, "organizationName": NAME[ORG_A], "offerId": uid(101), "offerTitle": "Cuidado nocturno en Ponce",
-                 "actorEmail": "admin.agencia@example.invalid", "reason": "El turno quedó cubierto. Se cubrió con personal propio de la agencia (dato ficticio)."},
+                 "actorEmail": "admin.agencia@example.invalid", "reason": "La organización cubrió el turno de otra forma. Se cubrió con personal propio de la agencia (dato ficticio)."},
                 {"occurredAt": "2026-12-14T14:00:00.000000Z", "src": 5, "key": "o00000000000000000002", "source": "ORGANIZATION", "kind": "ORG_PAUSE", "action": "PAUSE",
                  "result": "PAUSED", "dayOnly": False, "organizationId": ORG_A, "organizationName": NAME[ORG_A], "offerId": uid(101), "offerTitle": "Cuidado nocturno en Ponce",
-                 "actorEmail": "admin.agencia@example.invalid", "reason": "Revisión interna"},
+                 "actorEmail": "admin.agencia@example.invalid", "reason": "Revisión interna de la oferta"},
             ]
         if self.s.get("manyAudit"):
             for i in range(130):

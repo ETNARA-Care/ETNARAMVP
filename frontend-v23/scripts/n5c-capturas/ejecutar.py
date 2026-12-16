@@ -75,7 +75,7 @@ def open_central(browser, url, scenario=None, viewport=DESKTOP):
 
 RELEASED = cg.application(8, status="CLOSED", organizationName="Agencia Ficticia Cuidar Bien", title="Cuidado de tarde en Ponce", acceptedAt="2026-12-14T18:00:00Z",
                           credentialsIncluded=0, offerActionable=False,
-                          release={"reasonCode": "TURNO_CUBIERTO", "reasonLabel": "El turno quedó cubierto", "releasedAt": "2026-12-15T10:00:00Z"})
+                          release={"reasonCode": "TURNO_CUBIERTO", "reasonLabel": "La organización cubrió el turno de otra forma", "releasedAt": "2026-12-15T10:00:00Z"})
 PAUSED_ACCEPTED = cg.application(9, status="ACCEPTED", organizationName="Agencia Ficticia Cuidar Bien", title="Acompañante en Juana Díaz", municipality="Juana Díaz",
                                  acceptedAt="2026-12-13T18:00:00Z", offerPaused=True, offerActionable=False)
 CG_NOTIFS = {"items": [
@@ -133,7 +133,7 @@ def interaccion():
         expect(pg.get_by_test_id("offer-status")).to_have_text("En pausa")
         assert posts(be, "/pause")[-1]["body"] == {"reasonCode": "PAUSA_TEMPORAL", "reasonNote": "La familia pidió esperar unos días."}, posts(be, "/pause")
         expect(pg.get_by_test_id("org-decision").first).to_contain_text("Pausaste la oferta")
-        expect(pg.get_by_test_id("org-decision").first).to_contain_text("Pausa temporal — La familia pidió esperar unos días.")
+        expect(pg.get_by_test_id("org-decision").first).to_contain_text("Pausa temporal de la organización — La familia pidió esperar unos días.")
         expect(pg.get_by_test_id("pause-offer")).to_have_count(0)
         shot(pg, "i03_pausada_historial")
         assert len(be.notified) == 2 and len(set(be.notified)) == 2, be.notified  # SUBMITTED + ACCEPTED, una vez cada una
@@ -173,7 +173,7 @@ def interaccion():
         ctx, pg, be, errs = open_org(b, f"{OFF}/{O13}", {"reportsReached": True}, viewport=MOBILE)
         pg.get_by_role("button", name=re.compile("Reanudar")).first.click()
         pg.get_by_test_id("confirm-action").click()
-        expect(pg.get_by_text("alcanzó el umbral de reportes")).to_be_visible()
+        expect(pg.get_by_text("No se publicó: alcanzó el umbral de reportes")).to_be_visible()
         expect(pg.get_by_test_id("offer-status")).to_have_text("En pausa")
         expect(pg.get_by_test_id("org-decision").first).to_contain_text("quedó retenida por reportes")
         expect(pg.get_by_role("button", name=re.compile("Reanudar"))).to_have_count(0)
@@ -244,7 +244,7 @@ def interaccion():
         """Cuidadora: solo la categoría (nunca la nota), etiqueta propia y avisos con texto propio."""
         ctx, pg, seen, errs = open_cg(b, "/profesional/ofertas/solicitudes")
         card = pg.get_by_test_id("release-notice")
-        expect(card).to_contain_text("Motivo: El turno quedó cubierto")
+        expect(card).to_contain_text("Motivo: La organización cubrió el turno de otra forma")
         expect(card).to_contain_text("tus documentos siguen en tu Wallet")
         assert NOTE_PRIVATE not in pg.content()
         expect(pg.get_by_text("Liberada por la organización").first).to_be_visible()
@@ -265,7 +265,7 @@ def interaccion():
         items = pg.get_by_test_id("audit-item")
         expect(items).to_have_count(2)
         expect(items.first).to_contain_text("La organización liberó una solicitud aceptada")
-        expect(items.first).to_contain_text("El turno quedó cubierto")
+        expect(items.first).to_contain_text("La organización cubrió el turno de otra forma")
         req = [r for r in be.log if r["path"] == "/platform/network/audit"]
         assert req, be.log
         shot(pg, "i15_central_auditoria_org")

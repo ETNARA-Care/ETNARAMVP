@@ -20,8 +20,9 @@ n3 = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(n3)
 NOW, ORG_CN, ORG_NO, TOKEN, appl, iso, offer, text_problem, ts, uid = n3.NOW, n3.ORG_CN, n3.ORG_NO, n3.TOKEN, n3.appl, n3.iso, n3.offer, n3.text_problem, n3.ts, n3.uid
 
-LABELS = {"TURNO_CUBIERTO": "El turno quedó cubierto", "SERVICIO_CAMBIO": "Cambió el servicio", "REQUISITOS": "No cumple los requisitos del servicio",
-          "COORDINACION": "No fue posible coordinar", "REVISION_INTERNA": "Revisión interna", "PAUSA_TEMPORAL": "Pausa temporal", "OTRO_ORG": "Otro motivo"}
+LABELS = {"TURNO_CUBIERTO": "La organización cubrió el turno de otra forma", "SERVICIO_CAMBIO": "El servicio se canceló o cambió",
+          "REQUISITOS": "No se cumplen los requisitos del puesto", "COORDINACION": "No fue posible coordinar el turno",
+          "REVISION_INTERNA": "Revisión interna de la oferta", "PAUSA_TEMPORAL": "Pausa temporal de la organización", "OTRO_ORG": "Otro motivo de la organización"}  # = 215
 ALLOWED = {"RELEASE": {"TURNO_CUBIERTO", "SERVICIO_CAMBIO", "REQUISITOS", "COORDINACION", "OTRO_ORG"},
            "PAUSE": {"REVISION_INTERNA", "SERVICIO_CAMBIO", "PAUSA_TEMPORAL", "OTRO_ORG"}}
 ADMIN = "admin.ficticia@example.invalid"
