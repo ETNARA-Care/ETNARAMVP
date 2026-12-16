@@ -408,7 +408,7 @@ export function NetworkCentralReportsPage() {
   }
   return (
     <div className="space-y-4">
-      <SectionTitle title="Reportes" action={<RefreshButton onClick={() => void reload()} />}>Agrupados por oferta. Quien reportó nunca aparece: el servidor no lo envía y esta pantalla no lo pide.</SectionTitle>
+      <SectionTitle title="Reportes" action={<RefreshButton onClick={() => void reload()} />}>Agrupados por oferta. Quien reportó nunca aparece: el servidor no lo envía y esta pantalla no lo pide. Para proteger a quien reporta, cada reporte lleva solo su fecha (no la hora) y, dentro del mismo día, el orden no indica cuál llegó antes.</SectionTitle>
       <div role="group" aria-label="Estado de los reportes" className="flex gap-1 overflow-x-auto">
         {REPORT_TABS.map((t) => (
           <button key={t.id} type="button" aria-pressed={t.id === status} data-testid={`tab-${t.id}`} onClick={() => setTab(t.id)}

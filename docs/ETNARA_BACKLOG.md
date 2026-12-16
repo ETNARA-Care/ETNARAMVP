@@ -2,6 +2,9 @@
 
 ## In Progress
 
+### NETWORK-N5P — Textos de privacidad de las horas de reportes (backend 216)
+- Rama claude/n5p-network-privacidad-horas (sobre N5C `2087776`), PR en borrador. Solo textos; compatible con cualquier backend. NO autorizado: merge ni despliegue.
+
 ### NETWORK-N5C — Frontend de liberación, pausa voluntaria y reanudación por la organización
 - Rama claude/n5c-network-liberacion-pausa (sobre N5B `919adc4`), PR en borrador. Depende del backend N5C (215). NO autorizado: merge ni despliegue.
 - Antes de la apertura privada (obligatorio): privacidad de las horas exactas de reportes y avisos (backend NETWORK-PRIV-HORAS).
