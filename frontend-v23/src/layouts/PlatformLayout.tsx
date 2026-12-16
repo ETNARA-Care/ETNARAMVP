@@ -71,7 +71,9 @@ export function PlatformLayout() {
 
       <nav data-ui="platform-bottom-nav" aria-label={t("platform.nav")}
         className="fixed inset-x-0 bottom-0 z-[var(--z-header)] border-t border-white/10 bg-[var(--color-navy-950)]/95 px-2 pt-1.5 pb-[max(.5rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(12,24,48,.18)] backdrop-blur md:hidden">
-        <div className="mx-auto grid w-full max-w-[30rem] grid-cols-5 gap-1">
+        {/* N5E (detalle de N5D): columnas al ancho de su etiqueta con un mínimo de 44 px, como PortalBottomNav; con
+            columnas iguales, «Contratos» se cortaba a 320 px. */}
+        <div className="mx-auto grid w-full max-w-[30rem] gap-1" style={{ gridTemplateColumns: `repeat(${NAV.length}, minmax(2.75rem, auto))` }}>
           {NAV.map(({ to, end, icon: Icon, shortKey }) => (
             <NavLink key={to} to={to} end={end} className={bottomNavClass}>
               {({ isActive }) => (

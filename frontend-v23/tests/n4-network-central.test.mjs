@@ -194,7 +194,9 @@ test("solo las rutas de 198 y la lectura de 197; nada para uso sin conexión", (
 test("la sección vive dentro de PlatformGuard y en la navegación de Central", () => {
   assert.match(app, /<Route path="\/platform" element=\{<PlatformGuard><PlatformLayout\/><\/PlatformGuard>\}>.*<Route path="network" element=\{<NetworkCentralLayout\/>\}>/);
   assert.match(layout, /to: "\/platform\/network"/);
-  assert.match(layout, /grid-cols-5/);
+  // N5E: cinco columnas al ancho de su etiqueta (mínimo 44 px), ya no iguales; siguen siendo las cinco entradas de NAV.
+  assert.match(layout, /repeat\(\$\{NAV\.length\}, minmax\(2\.75rem, auto\)\)/);
+  assert.equal((layout.match(/\{ to: "\/platform/g) ?? []).length, 5);
   assert.match(orgPage, /<OrganizationProductsCard organizationId=\{selectedOrg\.id\}\/>/);
   assert.match(orgPage, /<OrganizationNetworkIdentityCard /);
 });

@@ -82,11 +82,13 @@ export function PortalBottomNav({ tabs: allTabs, button: ownButton, hideFrom, mo
       </div>
     )}
     {/* Menú flotante (8-dic): la franja exterior reserva el área segura de Safari y no intercepta toques. */}
-    <div className={`pointer-events-none fixed inset-x-0 bottom-0 z-[var(--z-nav)] px-3 pb-[env(safe-area-inset-bottom,0px)] ${hideFrom === "lg" ? "lg:hidden" : ""}`}>
+    {/* N5E (detalle de N5D): en teléfonos de 360 px o menos se reducen los márgenes laterales (12 px más para las
+        pestañas), para que las etiquetas en inglés no queden al límite con el espaciado de texto aumentado. */}
+    <div className={`pointer-events-none fixed inset-x-0 bottom-0 z-[var(--z-nav)] px-2 min-[361px]:px-3 pb-[env(safe-area-inset-bottom,0px)] ${hideFrom === "lg" ? "lg:hidden" : ""}`}>
     <nav
       aria-label={t("nav.main")}
       data-portal-nav
-      className="pointer-events-auto mx-auto mb-2.5 w-full max-w-[32rem] rounded-[26px] border border-[var(--color-border)] bg-[var(--color-surface)]/92 p-1.5 shadow-[0_14px_38px_rgba(15,24,48,.20),0_2px_6px_rgba(15,24,48,.08)] backdrop-blur-xl"
+      className="pointer-events-auto mx-auto mb-2.5 w-full max-w-[32rem] rounded-[26px] border border-[var(--color-border)] bg-[var(--color-surface)]/92 p-1 min-[361px]:p-1.5 shadow-[0_14px_38px_rgba(15,24,48,.20),0_2px_6px_rgba(15,24,48,.08)] backdrop-blur-xl"
     >
       {/* N5D: cada pestaña mide al menos 44 px de ancho (antes, «Más» quedaba en 36 px en 320) sin recortar las etiquetas
           largas: columnas según su contenido con un mínimo de 2.75rem. */}

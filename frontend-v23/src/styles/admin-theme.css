@@ -17,7 +17,7 @@
  --color-navy-900: #13294B;
  --color-navy-800: #203A62;
  --color-navy-700: #2B4A78;
- --color-slate-600: #545E6E;
+ --color-slate-600: #4A5361; /* N5E: secundario más oscuro (7.8:1) para separarlo del atenuado #5A626E (6.2:1); antes #545E6E (6.6:1) */
  --color-slate-400: #808894;
  /* N5D (WCAG 1.4.3): texto atenuado ≥ 4.5:1 sobre blanco, marfil 50/100/200 y los fondos de color 100 del portal. */
  --color-slate-500: #5A626E;
