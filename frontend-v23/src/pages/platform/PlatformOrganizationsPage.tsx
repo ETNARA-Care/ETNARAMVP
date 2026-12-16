@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Building2, ChevronRight, MailPlus, MoreHorizontal, Plus, RefreshCw, Search, ShieldCheck } from "lucide-react";
 import { getToken } from "@/auth/token";
 import { OrganizationFeaturesCard } from "@/features/platform/OrganizationFeaturesCard";
@@ -136,6 +137,19 @@ export function PlatformOrganizationsPage() {
       setLoadingOverview(false);
     }
   }
+
+  // N5D (observación móvil 4): «Renovar en Organizaciones» abre directamente la ficha (?organizacion=<id>), una vez, con
+  // el mismo «Ver resumen» de siempre. Un id que no está en la lista no abre nada.
+  const [params] = useSearchParams();
+  const deepLinked = useRef(false);
+  useEffect(() => {
+    const id = params.get("organizacion");
+    if (deepLinked.current || !id || !organizations) return;
+    deepLinked.current = true;
+    const org = organizations.find((o) => o.id === id);
+    if (org) void inspect(org);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al cargar la lista
+  }, [organizations, params]);
 
   async function inspectEstablishment(locationId: string) {
     const token = getToken();
@@ -291,7 +305,7 @@ export function PlatformOrganizationsPage() {
         <label className="relative block">
           <span className="sr-only">Buscar organización</span>
           <Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]"/>
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar organización" className="min-h-11 w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-white pl-10 pr-3 text-[length:1rem] outline-none md:text-sm"/>
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar organización" aria-label="Buscar organización" className="min-h-11 w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-white pl-10 pr-3 text-[length:1rem] outline-none focus-visible:border-[var(--color-accent-700)] focus-visible:ring-2 focus-visible:ring-[var(--color-accent-700)]/40 md:text-sm"/>
         </label>
       </div>
 
