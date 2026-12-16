@@ -357,4 +357,47 @@ def teclado():
     print(f"{sum(r['resultado'] == 'OK' for r in results)}/{len(results)}")
 
 
-{"medir": medir, "capturas": capturas, "teclado": teclado}[MODE]()
+SPACING_CSS = "* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; } p { margin-bottom: 2em !important; }"
+CLIP_JS = r"""
+() => {
+  const out = { overflowX: document.documentElement.scrollWidth > innerWidth + 1, clipped: [] };
+  for (const el of document.querySelectorAll("body *")) {
+    const s = getComputedStyle(el); const r = el.getBoundingClientRect();
+    if (!r.width || !r.height || s.visibility === "hidden" || el.closest('[aria-hidden="true"]')) continue;
+    if (r.width <= 1 && r.height <= 1) continue;  // texto solo para lectores de pantalla (sr-only): oculto a propósito
+    const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+    if (!own) continue;
+    const hidesX = ["hidden", "clip"].includes(s.overflowX), hidesY = ["hidden", "clip"].includes(s.overflowY);
+    const intentional = s.textOverflow === "ellipsis" || s.webkitLineClamp !== "none" && s.webkitLineClamp !== "";
+    if (((hidesX && el.scrollWidth > el.clientWidth + 2) || (hidesY && el.scrollHeight > el.clientHeight + 2)) && !intentional)
+      out.clipped.push((el.textContent || "").trim().replace(/\s+/g, " ").slice(0, 50));
+  }
+  return out;
+}
+"""
+
+
+def espaciado():
+    """WCAG 1.4.12 (espaciado de texto del criterio) y 1.4.4 (zoom al 200 %: ventana de 640 px a escala 2)."""
+    out = {}
+    with sync_playwright() as p:
+        b = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+        for sc in SCREENS:
+            row = {}
+            for label, vp, scale in (("espaciado_390", (390, 844), 1), ("espaciado_1280", (1280, 800), 1), ("zoom200", (640, 400), 2)):
+                ctx, page, errors = opener(sc[1], sc[2], sc[3])(b, vp)
+                if sc[4]:
+                    sc[4](page)
+                if label.startswith("espaciado"):
+                    page.add_style_tag(content=SPACING_CSS); page.wait_for_timeout(250)
+                row[label] = page.evaluate(CLIP_JS)
+                ctx.close()
+            out[sc[0]] = row
+        b.close()
+    (OUT / "espaciado.json").write_text(json.dumps(out, ensure_ascii=False, indent=1))
+    for name, row in out.items():
+        bad = {k: v for k, v in row.items() if v["overflowX"] or v["clipped"]}
+        print(("OK   " if not bad else "VER  ") + name, json.dumps(bad, ensure_ascii=False)[:300] if bad else "")
+
+
+{"medir": medir, "capturas": capturas, "teclado": teclado, "espaciado": espaciado}[MODE]()
