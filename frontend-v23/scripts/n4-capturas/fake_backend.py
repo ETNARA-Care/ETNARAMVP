@@ -166,6 +166,16 @@ class Backend:
             {"occurredAt": "2026-10-20T15:00:00.000000Z", "src": 3, "key": "00000000000000000090", "source": "EVENT", "kind": "CENTRAL_CLOSE", "action": None, "result": None,
              "dayOnly": False, "organizationId": ORG_B, "organizationName": NAME[ORG_B], "offerId": uid(109), "offerTitle": "Cerrada antes por ETNARA", "actorEmail": ADMIN_EMAIL},
         ]
+        if self.s.get("n5c"):
+            # N5C (215, ficticio): decisiones de organizaciones (liberar con categoría y nota interna; pausa voluntaria).
+            self.base_audit += [
+                {"occurredAt": "2026-12-14T15:00:00.000000Z", "src": 5, "key": "o00000000000000000001", "source": "ORGANIZATION", "kind": "ORG_RELEASE", "action": "RELEASE",
+                 "result": "CLOSED", "dayOnly": False, "organizationId": ORG_A, "organizationName": NAME[ORG_A], "offerId": uid(101), "offerTitle": "Cuidado nocturno en Ponce",
+                 "actorEmail": "admin.agencia@example.invalid", "reason": "El turno quedó cubierto. Se cubrió con personal propio de la agencia (dato ficticio)."},
+                {"occurredAt": "2026-12-14T14:00:00.000000Z", "src": 5, "key": "o00000000000000000002", "source": "ORGANIZATION", "kind": "ORG_PAUSE", "action": "PAUSE",
+                 "result": "PAUSED", "dayOnly": False, "organizationId": ORG_A, "organizationName": NAME[ORG_A], "offerId": uid(101), "offerTitle": "Cuidado nocturno en Ponce",
+                 "actorEmail": "admin.agencia@example.invalid", "reason": "Revisión interna"},
+            ]
         if self.s.get("manyAudit"):
             for i in range(130):
                 self.base_audit.append({"occurredAt": f"2026-09-{1 + i % 28:02d}T{10 + i % 10:02d}:00:00.000000Z", "src": 3, "key": f"{1000 + i:020d}", "source": "EVENT",
@@ -455,6 +465,8 @@ class Backend:
         caps = {"auditV2": True, "offerById": True, "reasonRequired": True} if self.audit_v2 else None
         if caps and self.n5b:
             caps.update({"reasonCodes": True, "pagedLists": True, "identityExpiring": True, "auditAsOf": True})
+        if caps and self.n5b and self.s.get("n5c"):
+            caps["orgDecisions"] = True  # N5C (215): fuente ORGANIZATION en la auditoría
 
         def reject(e):
             return route.fulfill(status=e[1], content_type="application/json", headers=CORS, body=json.dumps({"error": e[0], **e[2]}))

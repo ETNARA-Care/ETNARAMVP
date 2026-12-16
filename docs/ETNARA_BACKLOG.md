@@ -2,6 +2,10 @@
 
 ## In Progress
 
+### NETWORK-N5C — Frontend de liberación, pausa voluntaria y reanudación por la organización
+- Rama claude/n5c-network-liberacion-pausa (sobre N5B `919adc4`), PR en borrador. Depende del backend N5C (215). NO autorizado: merge ni despliegue.
+- Antes de la apertura privada (obligatorio): privacidad de las horas exactas de reportes y avisos (backend NETWORK-PRIV-HORAS).
+
 ### A11Y-COMPARTIDO — Pendientes OBLIGATORIOS antes de la apertura comercial (registrado por Rafa, 14-dic-2026)
 - Issue #347. Origen: comprobación de accesibilidad de N2 (axe-core 4.10.3, 5 tamaños). Afecta a componentes compartidos por todos los portales (también agencias).
 - (1) NotificationBell: el botón «Marcar todas» mide 32 px de alto (`min-h-8`); el mínimo es 44 px.

@@ -13,7 +13,7 @@ import { OFFER_STATUS_LABELS } from "./networkAdminRules.ts";
 
 // ------------------------------------------------------------------------------------------------ tipos (contratos 198)
 export type CentralOfferStatus = "PUBLISHED" | "PAUSED" | "FILLED" | "CLOSED" | "EXPIRED";
-export type CentralPausedReason = "REPORTS" | "CENTRAL" | "IDENTITY" | "NETWORK_OFF" | "SUSPENDED";
+export type CentralPausedReason = "REPORTS" | "CENTRAL" | "IDENTITY" | "NETWORK_OFF" | "SUSPENDED" | "ORGANIZATION";
 export type ReportStatus = "PENDING" | "UPHELD" | "DISMISSED";
 export type EvidenceType = "MERCHANT_REGISTRY" | "LEGAL_ENTITY_REGISTRY" | "LICENSE" | "REPRESENTATIVE_ID";
 
@@ -35,13 +35,16 @@ export interface CentralReport {
 /** Lo que admite el backend (GET /platform/network/settings). Ausente = backend anterior (N1 sin 212). */
 export interface CentralCapabilities {
   auditV2: boolean; offerById: boolean; reasonRequired: boolean;
+  /** 215 (N5C): fuente ORGANIZATION en la auditoría. */
+  orgDecisions?: boolean;
   /** 214 (N5B): motivos por categoría, ofertas y reportes paginados, identidades por vencer, auditoría con «hasta» fijo. */
   reasonCodes: boolean; pagedLists: boolean; identityExpiring: boolean; auditAsOf: boolean;
 }
 export const NO_CAPABILITIES: CentralCapabilities = { auditV2: false, offerById: false, reasonRequired: false, reasonCodes: false, pagedLists: false, identityExpiring: false, auditAsOf: false };
 export const capabilitiesOf = (c: Partial<CentralCapabilities> | null | undefined): CentralCapabilities =>
   ({ auditV2: c?.auditV2 === true, offerById: c?.offerById === true, reasonRequired: c?.reasonRequired === true,
-     reasonCodes: c?.reasonCodes === true, pagedLists: c?.pagedLists === true, identityExpiring: c?.identityExpiring === true, auditAsOf: c?.auditAsOf === true });
+     reasonCodes: c?.reasonCodes === true, pagedLists: c?.pagedLists === true, identityExpiring: c?.identityExpiring === true, auditAsOf: c?.auditAsOf === true,
+     ...(c?.orgDecisions === true ? { orgDecisions: true } : {}) });
 /** A3: una fila de la auditoría unificada. `dayOnly`: solo se muestra el día (retención por reportes). */
 export interface AuditItem {
   occurredAt: string; src: number; key: string; source: "DECISION" | "EVENT" | "IDENTITY" | "PRODUCT" | string; kind: string; action: string | null;
@@ -79,6 +82,7 @@ export const CENTRAL_PAUSED_LABELS: Record<CentralPausedReason, string> = {
   IDENTITY: "Identidad de la organización no vigente",
   NETWORK_OFF: "Network desactivado para la organización",
   SUSPENDED: "Organización suspendida",
+  ORGANIZATION: "Pausada por la organización",
 };
 export const pausedLabel = (r: string | null | undefined) => (r ? (CENTRAL_PAUSED_LABELS as Record<string, string>)[r] ?? "Motivo desconocido" : null);
 export const reportReasonLabel = (r: string) => REPORT_REASONS.find((x) => x.value === r)?.label ?? "Motivo desconocido";
@@ -208,7 +212,8 @@ export function centralOfferActions(o: Pick<CentralOffer, "status" | "pausedReas
   const closedBy = o.closedReason === undefined ? undefined : o.closedReason;
   const out: OfferActionOption[] = [];
   const s = o.status, r = o.pausedReason ?? "";
-  if (s === "PUBLISHED" || (s === "PAUSED" && ["IDENTITY", "NETWORK_OFF", "SUSPENDED"].includes(r))) {
+  // N5C: Central también retiene una oferta en pausa voluntaria de la organización (pasa a retención de Central).
+  if (s === "PUBLISHED" || (s === "PAUSED" && ["IDENTITY", "NETWORK_OFF", "SUSPENDED", "ORGANIZATION"].includes(r))) {
     out.push({ action: "PAUSE", label: "Retener (pausar)", effect: s === "PUBLISHED"
       ? "La oferta deja de verse y nadie puede solicitarla. Queda «retenida por ETNARA Central»: la organización no puede reanudarla; solo Central. Se avisa a la organización."
       : "La oferta ya estaba en pausa por un motivo que la organización podría resolver. Pasa a «retenida por ETNARA Central»: la organización ya no podrá reanudarla; solo Central. Se avisa a la organización." });
@@ -476,6 +481,8 @@ export const AUDIT_SOURCES = [
   { value: "IDENTITY", label: "Identidad" },
   { value: "PRODUCT", label: "Productos" },
 ] as const;
+/** N5C (215, capacidad orgDecisions): decisiones de las organizaciones (liberar, pausar, reanudar). */
+export const AUDIT_SOURCE_ORGANIZATION = { value: "ORGANIZATION", label: "Decisiones de organizaciones" } as const;
 const ACTION_LABELS: Record<string, string> = {
   PAUSE: "Retener (pausar) la oferta", RESUME: "Liberar (reanudar) la oferta", CLOSE: "Cerrar la oferta por ETNARA",
   UPHELD: "Mantener el reporte", DISMISSED: "Descartar el reporte", SET: "Cambiar los límites operativos",
@@ -495,6 +502,7 @@ const EVENT_LABELS: Record<string, string> = {
 };
 export function auditTitle(i: Pick<AuditItem, "source" | "kind" | "action">): string {
   if (i.source === "DECISION") return ACTION_LABELS[i.action ?? ""] ?? "Decisión de Central";
+  if (i.source === "ORGANIZATION") return i.action === "RELEASE" ? "La organización liberó una solicitud aceptada" : i.action === "PAUSE" ? "La organización pausó la oferta" : "La organización reanudó la oferta";
   if (i.source === "PRODUCT") return `${EVENT_LABELS[i.kind] ?? "Producto"} ${i.action === "ENABLED" ? "activado" : "desactivado"}`;
   if (i.kind.startsWith("OFFERS_PAUSED_")) return "Ofertas de la organización en pausa";
   if (i.kind.startsWith("APPLICATION_HIRED_")) return "La organización confirmó una contratación";

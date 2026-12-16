@@ -11,7 +11,8 @@ import { orgProducts } from "@/auth/products";
 import {
   APPLICATION_GROUPS, EMPTY_FORM, EXPERIENCE_LABELS, OFFER_ROLES, OFFER_STATUS_LABELS, OFFER_TABS, PAUSED_REASON_LABELS, REQUIRABLE_CODES,
   accessProblemOf, applicationActions, closeOffer, confirmHire, createOffer, decideApplication, duplicateForm, estimateTotalCents, formFromOffer,
-  getApplicationContact, getApplicationCredentials, getOrgIdentity, getOrgOffer, hireModeConflictLikely, hireModeOf, listOfferApplications, listOrgOffers,
+  getApplicationContact, getApplicationCredentials, getOrgIdentity, getOrgOffer, getOrgOfferFull, hireModeConflictLikely, pauseOffer, releaseApplication, listOfferDecisions,
+  ORG_REASON_CODES, ORG_REASON_LABELS, ORG_NOTE_MAX, ORG_DECISION_LABELS, NO_ORG_CAPABILITIES, orgReasonProblem, type OrgCapabilities, hireModeOf, listOfferApplications, listOrgOffers,
   networkAdminErrorMessage, offerActions, offersInTab, orgApplicationLabel, parseMoneyToCents, prDateTimeToIso, profileVisible, publishOffer, resumeOffer,
   updateOffer, validateOfferForm,
   type AccessProblem, type OfferDraftForm, type OfferTab, type OrgApplication, type OrgCredential, type OrgOffer,
@@ -104,6 +105,29 @@ function Back({ to, label }: { to: string; label: string }) {
   return <Link to={to} className="inline-flex min-h-11 items-center gap-1.5 self-start text-[length:var(--text-small)] text-[var(--color-text-secondary)]"><ArrowLeft size={16} aria-hidden /> {label}</Link>;
 }
 
+function PauseDialog({ offer, onClose, onDone }: { offer: OrgOffer; onClose: () => void; onDone: () => Promise<void> }) {
+  const { orgId } = useScope();
+  const r = useOrgReason("PAUSE");
+  return (
+    <Confirm title="Pausar oferta" confirmLabel="Pausar oferta" onClose={onClose}
+      text={<>Dejará de verse y de recibir solicitudes. <strong>Las solicitudes existentes se mantienen</strong>: las aceptadas quedan en espera (no podrás confirmar contrataciones ni ver contactos o credenciales mientras dure la pausa) y cada cuidadora puede retirarse. <strong>Ningún plazo se amplía</strong>: si la oferta vence estando en pausa, vence. Avisaremos a las cuidadoras con solicitud abierta o aceptada.</>}
+      onConfirm={async () => { r.touch(); if (r.invalid) throw { code: "REASON_REQUIRED" }; await pauseOffer(tokenOrThrow(), orgId, offer.id, r.code, r.note); await onDone(); }}>
+      {r.fields}
+    </Confirm>
+  );
+}
+function ReleaseDialog({ a, onClose, onDone }: { a: OrgApplication; onClose: () => void; onDone: () => Promise<void> }) {
+  const { orgId } = useScope();
+  const r = useOrgReason("RELEASE");
+  return (
+    <Confirm title="Liberar la solicitud aceptada" danger confirmLabel="Liberar la solicitud" onClose={onClose}
+      text={<>La solicitud <strong>termina</strong> y la plaza queda libre. Dejarás de ver sus credenciales compartidas y su contacto; sus documentos siguen en su Wallet. Las demás solicitudes y las contrataciones confirmadas no cambian. La cuidadora recibirá un aviso y verá <strong>solo la categoría del motivo</strong>, nunca tu nota. No se puede deshacer.</>}
+      onConfirm={async () => { r.touch(); if (r.invalid) throw { code: "REASON_REQUIRED" }; await releaseApplication(tokenOrThrow(), orgId, a.id, r.code, r.note); await onDone(); }}>
+      {r.fields}
+    </Confirm>
+  );
+}
+
 function Confirm({ title, text, confirmLabel, danger = false, onConfirm, onClose, children }: {
   title: string; text: ReactNode; confirmLabel: string; danger?: boolean; onConfirm: () => Promise<void>; onClose: () => void; children?: ReactNode;
 }) {
@@ -129,6 +153,49 @@ function Confirm({ title, text, confirmLabel, danger = false, onConfirm, onClose
         <InlineError>{problem}</InlineError>
       </div>
     </Modal>
+  );
+}
+
+/** N5C: motivo de la organización (categoría obligatoria y nota interna opcional, 10–300). */
+function useOrgReason(action: "RELEASE" | "PAUSE") {
+  const [code, setCode] = useState(""); const [note, setNote] = useState(""); const [touched, setTouched] = useState(false);
+  const errors = orgReasonProblem(action, code, note);
+  const fields = (
+    <>
+      <Select data-testid="org-reason-code" label="Motivo" required value={code} onChange={(e) => setCode(e.target.value)} onBlur={() => setTouched(true)}
+        error={touched && errors.code ? errors.code : undefined}>
+        <option value="">Elige un motivo</option>
+        {ORG_REASON_CODES[action].map((c) => <option key={c} value={c}>{ORG_REASON_LABELS[c]}</option>)}
+      </Select>
+      <Textarea data-testid="org-reason-note" label={code === "OTRO_ORG" ? "Nota interna (obligatoria con «Otro motivo»)" : "Nota interna (opcional)"} rows={2}
+        required={code === "OTRO_ORG"} maxLength={ORG_NOTE_MAX + 50} value={note} onChange={(e) => setNote(e.target.value)} onBlur={() => setTouched(true)}
+        error={touched && errors.note ? errors.note : undefined} hint={`${[...note.trim()].length}/${ORG_NOTE_MAX} caracteres. Sin nombres ni datos de contacto.`} />
+    </>
+  );
+  return { code, note, fields, invalid: !!(errors.code || errors.note), touch: () => setTouched(true) };
+}
+
+/** N5C: historial de decisiones de la organización sobre la oferta (quién, cuándo, motivo). */
+function OrgDecisionsCard({ offerId, version }: { offerId: string; version: number }) {
+  const { orgId } = useScope();
+  const { load, reload } = useLoad((t) => listOfferDecisions(t, orgId, offerId), `${orgId}|${offerId}|decisions|${version}`);
+  return (
+    <Card className="flex flex-col gap-2" data-testid="org-decisions">
+      <h2 className="font-display text-[1.1rem] text-[var(--color-text-primary)]">Historial de tus decisiones</h2>
+      {load.state === "loading" ? <Spinner /> : load.state === "error" ? <ErrorBox error={load.error} onRetry={() => void reload()} />
+        : load.data.length === 0 ? <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">Todavía no hay decisiones registradas en esta oferta.</p> : (
+          <ul className="divide-y divide-[var(--color-border)]">
+            {load.data.map((d) => (
+              <li key={d.id} className="py-2.5 text-[length:var(--text-small)]" data-testid="org-decision">
+                <p className="font-medium text-[var(--color-text-primary)]">{ORG_DECISION_LABELS[d.action] ?? d.action}{d.result === "PAUSED_REPORTS" ? " (quedó retenida por reportes)" : ""}</p>
+                <p className="text-[var(--color-text-secondary)]">{formatMoment(d.occurredAt)}{d.actorEmail ? ` · ${d.actorEmail}` : ""}{d.notified > 0 ? ` · avisadas: ${d.notified}` : ""}</p>
+                {d.reasonLabel && <p className="break-words">Motivo: {d.reasonLabel}{d.reason ? ` — ${d.reason}` : ""}</p>}
+              </li>
+            ))}
+          </ul>
+        )}
+      <p className="text-[length:var(--text-caption)] text-[var(--color-text-secondary)]">ETNARA conserva este historial. La cuidadora solo ve la categoría del motivo, nunca tu nota interna.</p>
+    </Card>
   );
 }
 
@@ -478,11 +545,12 @@ export function NetworkAdminOfferPage() {
   const { offerId = "" } = useParams();
   const { show } = useToast();
   const { load, reload } = useLoad(async (t) => {
-    const offer = await getOrgOffer(t, orgId, offerId);
+    const { offer, capabilities } = await getOrgOfferFull(t, orgId, offerId);
     const applications = offer.status === "DRAFT" ? [] : await listOfferApplications(t, orgId, offerId);
-    return { offer, applications };
+    return { offer, applications, capabilities };
   }, `${orgId}|${offerId}`);
-  const [dialog, setDialog] = useState<null | "close" | "resume">(null);
+  const [dialog, setDialog] = useState<null | "close" | "resume" | "pause">(null);
+  const [historyVersion, setHistoryVersion] = useState(0);
   if (load.state === "loading") return <Spinner />;
   if (load.state === "error") {
     const gone = (load.error as { code?: string })?.code === "NETWORK_OFFER_NOT_FOUND" || (load.error as { code?: string })?.code === "INVALID_ID";
@@ -491,8 +559,9 @@ export function NetworkAdminOfferPage() {
       {gone ? <NotInThisOrganization what="oferta" /> : <ErrorBox error={load.error} onRetry={() => void reload()} />}
     </>;
   }
-  const { offer: o, applications } = load.data;
-  const a = offerActions(o, identityVerified);
+  const { offer: o, applications, capabilities: caps } = load.data;
+  const a = offerActions(o, identityVerified, caps);
+  const liveSelections = applications.filter((x) => x.status === "SELECTED").length;
   return (
     <>
       <Back to={base} label="Ofertas de trabajo" />
@@ -524,11 +593,14 @@ export function NetworkAdminOfferPage() {
           {o.status === "DRAFT" && <Link to={`${base}/ofertas/${o.id}/publicar`} className="block"><Button fullWidth icon={<Eye size={18} />} data-testid="preview-offer">Vista previa y publicar</Button></Link>}
           {a.publishBlockedByIdentity && <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">Publicar requiere la identidad verificada por ETNARA.</p>}
           {a.resume && <Button fullWidth onClick={() => setDialog("resume")} data-testid="resume-offer">Reanudar</Button>}
+          {a.pause && <Button fullWidth variant="secondary" icon={<PauseCircle size={18} />} onClick={() => setDialog("pause")} data-testid="pause-offer">Pausar</Button>}
+          {a.pause && liveSelections > 0 && <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]" data-testid="pause-blocked">Con {liveSelections === 1 ? "una cuidadora seleccionada esperando" : `${liveSelections} cuidadoras seleccionadas esperando`} para responder no se puede pausar.</p>}
           <Link to={`${base}/nueva?duplicar=${o.id}`} className="block"><Button fullWidth variant="secondary" icon={<Copy size={18} />} data-testid="duplicate-offer">Duplicar como borrador</Button></Link>
           {a.close && <Button fullWidth variant="ghost" onClick={() => setDialog("close")} data-testid="close-offer">Cerrar oferta</Button>}
           {!a.edit && o.status !== "DRAFT" && <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">Una oferta publicada no se edita: ciérrala y duplícala para cambiarla.</p>}
         </Card>
-        {a.applications && <div className="min-w-0 lg:col-start-1 lg:row-start-2"><ApplicationsList offer={o} applications={applications} /></div>}
+        {a.applications && <div className="flex min-w-0 flex-col gap-4 lg:col-start-1 lg:row-start-2"><ApplicationsList offer={o} applications={applications} />
+          {caps.decisions && <OrgDecisionsCard offerId={o.id} version={historyVersion} />}</div>}
       </div>
       {dialog === "close" && (
         <Confirm title="Cerrar oferta" danger confirmLabel="Cerrar oferta" onClose={() => setDialog(null)}
@@ -537,9 +609,16 @@ export function NetworkAdminOfferPage() {
       )}
       {dialog === "resume" && (
         <Confirm title="Reanudar oferta" confirmLabel="Reanudar" onClose={() => setDialog(null)}
-          text="Volverá a estar publicada si ETNARA confirma que tu organización está activa, con la identidad vigente y sin reportes pendientes."
-          onConfirm={async () => { await resumeOffer(tokenOrThrow(), orgId, o.id); show("Oferta reanudada", "success"); await reload(true); }} />
+          text={o.pausedReason === "ORGANIZATION"
+            ? <>Volverá a estar publicada si sigue vigente, tu organización está activa con la identidad vigente, no superas el máximo de ofertas activas y no alcanzó el umbral de reportes. <strong>Ningún plazo se amplía.</strong> Avisaremos a las cuidadoras que tienen una solicitud abierta o aceptada.</>
+            : "Volverá a estar publicada si ETNARA confirma que tu organización está activa, con la identidad vigente y sin reportes pendientes."}
+          onConfirm={async () => {
+            const r = await resumeOffer(tokenOrThrow(), orgId, o.id);
+            show(r.status === "PAUSED" ? "No se publicó: alcanzó el umbral de reportes y ETNARA la está revisando." : "Oferta reanudada", r.status === "PAUSED" ? "info" : "success");
+            setHistoryVersion((v) => v + 1); await reload(true);
+          }} />
       )}
+      {dialog === "pause" && <PauseDialog offer={o} onClose={() => setDialog(null)} onDone={async () => { show("Oferta en pausa", "success"); setHistoryVersion((v) => v + 1); await reload(true); }} />}
     </>
   );
 }
@@ -586,8 +665,8 @@ export function NetworkAdminApplicationPage() {
   const { base, orgId } = useScope();
   const { offerId = "", applicationId = "" } = useParams();
   const { load, reload } = useLoad(async (t) => {
-    const [offer, applications] = await Promise.all([getOrgOffer(t, orgId, offerId), listOfferApplications(t, orgId, offerId)]);
-    return { offer, application: applications.find((x) => x.id === applicationId) ?? null };
+    const [full, applications] = await Promise.all([getOrgOfferFull(t, orgId, offerId), listOfferApplications(t, orgId, offerId)]);
+    return { offer: full.offer, capabilities: full.capabilities, application: applications.find((x) => x.id === applicationId) ?? null };
   }, `${orgId}|${offerId}|${applicationId}`);
   return (
     <>
@@ -595,19 +674,21 @@ export function NetworkAdminApplicationPage() {
       {load.state === "loading" ? <Spinner /> : load.state === "error"
         ? (["NETWORK_OFFER_NOT_FOUND", "INVALID_ID"].includes((load.error as { code?: string })?.code ?? "") ? <NotInThisOrganization what="solicitud" /> : <ErrorBox error={load.error} onRetry={() => void reload()} />)
         : !load.data.application ? <NotInThisOrganization what="solicitud" />
-        : <ApplicationDetail key={load.data.application.status} offer={load.data.offer} a={load.data.application} onChanged={() => reload(true)} />}
+        : <ApplicationDetail key={load.data.application.status} offer={load.data.offer} a={load.data.application} caps={load.data.capabilities} onChanged={() => reload(true)} />}
     </>
   );
 }
 
-function ApplicationDetail({ offer, a, onChanged }: { offer: OrgOffer; a: OrgApplication; onChanged: () => Promise<void> }) {
+function ApplicationDetail({ offer, a, caps = NO_ORG_CAPABILITIES, onChanged }: { offer: OrgOffer; a: OrgApplication; caps?: OrgCapabilities; onChanged: () => Promise<void> }) {
   const { orgId, careKnownOff } = useScope();
   const { show } = useToast();
   const { identityVerified } = useScope();
   const act = applicationActions(a, offer, identityVerified);
   const st = orgApplicationLabel(a.status);
   const mode = hireModeOf(a);
-  const [dialog, setDialog] = useState<null | "select" | "reject" | "hire">(null);
+  const [dialog, setDialog] = useState<null | "select" | "reject" | "hire" | "release">(null);
+  // N5C (D3): liberar una aceptada en cualquier estado de la oferta; nunca una contratación confirmada.
+  const canRelease = caps.release && a.status === "ACCEPTED";
   const [modeChanged, setModeChanged] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -663,8 +744,9 @@ function ApplicationDetail({ offer, a, onChanged }: { offer: OrgOffer; a: OrgApp
           {modeChanged && <ModeChangedPanel offer={offer} />}
           {a.status === "ACCEPTED" && offer.status === "PAUSED" && <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">La oferta está en pausa: no se puede confirmar la contratación mientras siga en pausa. Revisa el motivo en la oferta.</p>}
           {act.blockedByIdentity && <p className="text-[length:var(--text-small)] text-[var(--color-text-primary)]" data-testid="identity-blocks">La identidad verificada de tu organización no está vigente: hasta que ETNARA la renueve no puedes seleccionar, ver contactos o credenciales ni confirmar contrataciones.</p>}
+          {canRelease && <Button fullWidth variant="ghost" onClick={() => setDialog("release")} data-testid="release">Liberar la solicitud</Button>}
           {act.reject && <Button fullWidth variant="ghost" onClick={() => setDialog("reject")} data-testid="reject">{a.status === "SELECTED" ? "Retirar la selección" : "Rechazar"}</Button>}
-          {!act.shortlist && !act.select && !act.reject && !act.hire && !modeChanged && !act.blockedByIdentity && !(a.status === "ACCEPTED" && offer.status === "PAUSED") && <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">No hay decisiones pendientes en esta solicitud.</p>}
+          {!act.shortlist && !act.select && !act.reject && !act.hire && !canRelease && !modeChanged && !act.blockedByIdentity && !(a.status === "ACCEPTED" && offer.status === "PAUSED") && <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">No hay decisiones pendientes en esta solicitud.</p>}
           <InlineError>{problem}</InlineError>
         </Card>
         {(a.credentialsIncluded > 0 || act.contact) && (
@@ -674,6 +756,7 @@ function ApplicationDetail({ offer, a, onChanged }: { offer: OrgOffer; a: OrgApp
           </div>
         )}
       </div>
+      {dialog === "release" && <ReleaseDialog a={a} onClose={() => setDialog(null)} onDone={async () => { show("Solicitud liberada: la plaza quedó libre", "success"); await onChanged(); }} />}
       {dialog === "select" && (
         <Confirm title="Seleccionar" confirmLabel="Seleccionar" onClose={() => setDialog(null)}
           text={<>Le avisaremos y tendrá <strong>hasta 48 horas</strong> (o hasta el inicio del turno, si es antes) para aceptar o rechazar. Seleccionar <strong>no es contratar</strong>: la contratación la confirmas tú después de que acepte. Ocupa una plaza mientras espera.</>}
