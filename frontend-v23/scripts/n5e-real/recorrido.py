@@ -18,6 +18,7 @@ CUENTAS = [  # (clave, cuenta, organización a elegir si pide)
     ("org_brisa", "adminA", "Agencia Ficticia Brisa"), ("org_red", "adminN", None), ("central", "central", None),
     ("cuidadora_ana", "ana", None), ("demo_admin", "demoAdmin", None), ("demo_supervisor", "supervisor", None),
     ("demo_maria", "maria", None), ("demo_carlos", "carlos", None), ("demo_familia", "familia", None),
+    ("hogar_admin", "adminH", None), ("hogar_familia", "famH", None), ("hogar_cuidadora", "cgH", None),
 ]
 
 

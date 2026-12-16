@@ -168,6 +168,10 @@ def r7(pg, pasos):
     bell.click(); pg.wait_for_timeout(600)
     panel = pg.get_by_role("dialog").first.inner_text()
     pasos.append(("el aviso de pausa por reportes está en la campana", re.search(r"paus", panel, re.I) is not None, panel[:200]))
+    # Revisión N5E (N5): además del texto, la base confirma exactamente un aviso NETWORK_OFFERS_PAUSED para esta administración.
+    uid0 = sql(f"select id from users where email='{ESC['accounts']['adminA']}'")
+    pasos.append(("exactamente un aviso NETWORK_OFFERS_PAUSED en la base para esta administración",
+                  sql(f"select count(*) from notifications where user_id='{uid0}' and notification_type='NETWORK_OFFERS_PAUSED'") == "1"))
     pg.screenshot(path=f"{OUT}/r7_campana.png")
     uid = sql(f"select id from users where email='{ESC['accounts']['adminA']}'")
     sql(f"update notifications set read_at = null where user_id='{uid}'")  # repetible: parte siempre con avisos sin leer
