@@ -2,6 +2,14 @@
 
 ## In Progress
 
+### NETWORK-N5E — Condiciones obligatorias registradas por Rafa (16-dic 06:57; N5E sin autorizar)
+1. Verificar `NETWORK_JOB=on` antes de aplicar la migración 216.
+2. Verificar el orden real de ejecución de las migraciones y el despliegue del backend.
+3. Establecer vigilancia de avisos pendientes, entregas fallidas y retrasos (cola de la 216).
+4. Documentar los riesgos residuales de inferencia temporal y no prometer anonimato absoluto.
+5. Verificar que el conteo de pruebas del backend no incluya duplicados de archivos compilados.
+- Congelados: N5P backend #355 `0470a87`, frontend #353 `2f289a3` (16-dic). Rafa aceptó el bloqueo añadido a la reversión de la 215 y los ajustes de los verificadores.
+
 ### NETWORK-N5P — Textos de privacidad de las horas de reportes (backend 216)
 - Rama claude/n5p-network-privacidad-horas (sobre N5C `2087776`), PR en borrador. Solo textos; compatible con cualquier backend. NO autorizado: merge ni despliegue.
 
