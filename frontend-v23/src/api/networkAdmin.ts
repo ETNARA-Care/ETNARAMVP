@@ -25,7 +25,8 @@ export const pauseOffer = (token: string, orgId: string, offerId: string, code: 
   apiClient.post<{ status: "PAUSED"; pausedReason: "ORGANIZATION" }>(`${base(orgId)}/offers/${enc(offerId)}/pause`, reasonBody(code, note), token);
 /** N5C (215): liberar una solicitud aceptada (nunca una contratación confirmada). */
 export const releaseApplication = (token: string, orgId: string, applicationId: string, code: string, note: string) =>
-  apiClient.post<{ status: "CLOSED" }>(`${base(orgId)}/applications/${enc(applicationId)}/release`, reasonBody(code, note), token);
+  // La confirmación del diálogo viaja también al servidor (215 la exige).
+  apiClient.post<{ status: "CLOSED" }>(`${base(orgId)}/applications/${enc(applicationId)}/release`, { ...reasonBody(code, note), confirm: true }, token);
 export const listOfferDecisions = async (token: string, orgId: string, offerId: string) =>
   (await apiClient.get<{ items: OrgDecision[] }>(`${base(orgId)}/offers/${enc(offerId)}/decisions`, token)).items;
 export const createOffer = (token: string, orgId: string, input: OfferInput) => apiClient.post<{ id: string }>(`${base(orgId)}/offers`, input, token);

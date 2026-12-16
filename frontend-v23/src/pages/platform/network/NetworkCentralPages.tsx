@@ -16,7 +16,7 @@ import {
   OFFER_TONE, putCentralSettings, redactReporterNote, reportReasonLabel, reportStatusLabel, reviewCentralReport, settingsPayload, settingsProblems,
   upheldEffect, centralErrorMessage, getCentralSettingsFull, getCentralOffer, listCentralAudit, REASON_STORED, reasonContactProblem, NO_CAPABILITIES,
   auditTitle, auditReasonText, settingsChangeText, closedByLabel, AUDIT_SOURCES, formatDay, listCentralOffersPage, listCentralReportsPage, listIdentityExpiring,
-  REASON_CODES_NOTE, IDENTITY_ALERT_LABELS, AUDIT_SOURCE_ORGANIZATION, daysLeftText, daysLeftTone, AUDIT_LATE_ROWS, type ReasonChoice, type ReasonDecision, type AuditItem, type CentralOffer, type CentralReport, type CentralSettings, type Indicator, type OfferActionOption, type ReportStatus, type SettingsKey,
+  REASON_CODES_NOTE, IDENTITY_ALERT_LABELS, AUDIT_SOURCE_ORGANIZATION, auditResultLabel, daysLeftText, daysLeftTone, AUDIT_LATE_ROWS, type ReasonChoice, type ReasonDecision, type AuditItem, type CentralOffer, type CentralReport, type CentralSettings, type Indicator, type OfferActionOption, type ReportStatus, type SettingsKey,
 } from "@/api/networkCentral";
 import { formatMoment } from "@/api/networkRules";
 import { CentralConfirm, Chip, InlineError, LoadError, Loading, Notice, TruncatedNotice } from "@/features/platform/network/centralUi";
@@ -591,7 +591,7 @@ function AuditRow({ i }: { i: AuditItem }) {
         <Chip tone={i.source === "DECISION" ? "action" : i.source === "IDENTITY" || i.source === "ORGANIZATION" ? "info" : "muted"}>{i.source === "ORGANIZATION" ? AUDIT_SOURCE_ORGANIZATION.label : AUDIT_SOURCES.find((x) => x.value === i.source)?.label ?? i.source}</Chip>
         <span className="text-[length:var(--text-caption)] text-[var(--color-text-secondary)]" data-testid="audit-when">{i.dayOnly ? formatDay(new Date(new Date(i.occurredAt).getTime() - 4 * 3600000).toISOString().slice(0, 10)) : formatInstant(i.occurredAt)}</span>
       </div>
-      <p className="font-medium text-[var(--color-text-primary)]">{auditTitle(i)}{i.result ? ` → ${offerStatusLabel(i.result)}` : ""}{i.batchOfReportId ? " (en bloque)" : ""}</p>
+      <p className="font-medium text-[var(--color-text-primary)]">{auditTitle(i)}{auditResultLabel(i) ? ` → ${auditResultLabel(i)}` : ""}{i.batchOfReportId ? " (en bloque)" : ""}</p>
       <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">
         {[i.organizationName, i.offerTitle].filter(Boolean).join(" · ")}{i.actorEmail ? `${i.organizationName || i.offerTitle ? " · " : ""}${i.actorEmail}` : ""}
       </p>

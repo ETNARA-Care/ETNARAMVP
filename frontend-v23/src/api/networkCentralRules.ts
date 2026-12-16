@@ -500,6 +500,15 @@ const EVENT_LABELS: Record<string, string> = {
   REPORT_DISMISSED: "Central descartó un reporte (anterior a la auditoría: sin motivo)", SETTINGS_UPDATED: "Central cambió los límites (anterior a la auditoría: sin motivo ni valores)",
   IDENTITY_VERIFIED: "Identidad verificada", IDENTITY_REVOKED: "Identidad revocada", PRODUCT_CARE: "Producto ETNARA Care", PRODUCT_NETWORK: "Producto ETNARA Network",
 };
+/** Resultado que acompaña al título de una fila. En las decisiones de organizaciones no siempre es un estado de la oferta. */
+export function auditResultLabel(i: Pick<AuditItem, "source" | "action" | "result">): string | null {
+  if (!i.result) return null;
+  if (i.source === "ORGANIZATION") {
+    if (i.action === "RELEASE") return "solicitud cerrada; la oferta sigue igual";
+    if (i.result === "PAUSED_REPORTS") return "quedó retenida por reportes";
+  }
+  return offerStatusLabel(i.result);
+}
 export function auditTitle(i: Pick<AuditItem, "source" | "kind" | "action">): string {
   if (i.source === "DECISION") return ACTION_LABELS[i.action ?? ""] ?? "Decisión de Central";
   if (i.source === "ORGANIZATION") return i.action === "RELEASE" ? "La organización liberó una solicitud aceptada" : i.action === "PAUSE" ? "La organización pausó la oferta" : "La organización reanudó la oferta";

@@ -9,6 +9,7 @@ N5C · backend FICTICIO del portal de organizaciones (N5C_FICTICIO). Extiende el
 Con el escenario {"legacy": True} se comporta como el backend sin 215 (sin capacidades ni rutas nuevas): compatibilidad.
 Todos los datos son inventados. No es el backend: lo autorizado de verdad lo decide 215.
 """
+import json
 import re
 import sys
 from pathlib import Path
@@ -46,18 +47,25 @@ class Backend(n3.Backend):
 
     # ------------------------------------------------------------------ reglas 215
     def _reason(self, action, body):
-        if not isinstance(body, dict) or set(body) - {"reasonCode", "reasonNote"}:
+        """Mismos códigos que las rutas y la 215: REASON_REQUIRED (400) y NETWORK_REASON_NOT_ALLOWED (422, category/word)."""
+        allowed = {"reasonCode", "reasonNote"} | ({"confirm"} if action == "RELEASE" else set())
+        if not isinstance(body, dict) or set(body) - allowed or (action == "RELEASE" and body.get("confirm") is not True):
             return ("INVALID_PAYLOAD", 400)
         code, note = body.get("reasonCode"), (body.get("reasonNote") or "").strip()
         if code not in ALLOWED[action]:
             return ("NETWORK_REASON_CODE_INVALID", 400)
         if code == "OTRO_ORG" and not note:
-            return ("NETWORK_REASON_REQUIRED", 400)
+            return ("REASON_REQUIRED", 400)
         if note and not 10 <= len(note) <= 300:
-            return ("NETWORK_REASON_REQUIRED", 400)
+            return ("REASON_REQUIRED", 400)
         if note and text_problem(note):
-            return ("NETWORK_TEXT_NOT_ALLOWED", 422)
+            return ("NETWORK_REASON_NOT_ALLOWED", 422, {"category": text_problem(note)})
+        # Regla de nombres de N5B: palabra de 3+ letras con mayúscula a media frase (versión reducida).
+        for m in re.finditer(r"(?<![.!?¡¿:;\n])\s([A-ZÁÉÍÓÚÑ][a-záéíóúñ]{2,})", note or ""):
+            if m.group(1) not in {"ETNARA"}:
+                return ("NETWORK_REASON_NOT_ALLOWED", 422, {"category": "NAME", "word": m.group(1)})
         return None
+
 
     def _decide(self, o, action, result, code=None, note=None, app_id=None, notified=0):
         lst = self.decisions.setdefault(o["id"], [])
@@ -78,6 +86,11 @@ class Backend(n3.Backend):
 
     def network(self, org, rest, method, body, ok, err, route):
         s = self.s
+
+        def fail(problem):
+            """Error con sus datos (p. ej. category y word de NETWORK_REASON_NOT_ALLOWED), como las rutas reales."""
+            extra = problem[2] if len(problem) > 2 else {}
+            return route.fulfill(status=problem[1], content_type="application/json", headers=n3.CORS, body=json.dumps({"error": problem[0], **extra}))
         if s.get("legacy"):
             if rest.endswith(("/pause", "/release", "/decisions")):
                 return err("NOT_FOUND", 404)
@@ -96,7 +109,7 @@ class Backend(n3.Backend):
             if o and sub == "/pause" and method == "POST":
                 problem = self._reason("PAUSE", body)
                 if problem:
-                    return err(*problem)
+                    return fail(problem)
                 if o["status"] != "PUBLISHED":
                     return err("NETWORK_OFFER_NOT_PAUSABLE", 409)
                 if any(a["status"] == "SELECTED" and ts(a["acceptanceDeadline"]) > NOW for a in self.apps.get(o["id"], [])):
@@ -114,7 +127,7 @@ class Backend(n3.Backend):
                 if ts(o["expiresAt"]) <= NOW or ts(o["startsAt"]) <= NOW or s.get("orgSuspended"):
                     return err("NETWORK_OFFER_NOT_RESUMABLE", 409)
                 if s.get("atLimit"):
-                    return err("NETWORK_ACTIVE_OFFER_LIMIT", 409)
+                    return err("NETWORK_OFFER_LIMIT", 409)
                 if s.get("reportsReached"):
                     o.update({"pausedReason": "REPORTS"})
                     self._decide(o, "RESUME", "PAUSED_REPORTS")
@@ -129,7 +142,7 @@ class Backend(n3.Backend):
                 return err("NETWORK_APPLICATION_NOT_FOUND", 404)
             problem = self._reason("RELEASE", body)
             if problem:
-                return err(*problem)
+                return fail(problem)
             if a["status"] != "ACCEPTED":
                 return err("NETWORK_APPLICATION_STATE", 409)
             # 198 app_network_end_application(CLOSED): borra los vínculos de credenciales; el contacto deja de leerse; la plaza se libera.

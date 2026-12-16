@@ -175,6 +175,9 @@ class Backend:
                 {"occurredAt": "2026-12-14T14:00:00.000000Z", "src": 5, "key": "o00000000000000000002", "source": "ORGANIZATION", "kind": "ORG_PAUSE", "action": "PAUSE",
                  "result": "PAUSED", "dayOnly": False, "organizationId": ORG_A, "organizationName": NAME[ORG_A], "offerId": uid(101), "offerTitle": "Cuidado nocturno en Ponce",
                  "actorEmail": "admin.agencia@example.invalid", "reason": "Revisión interna de la oferta"},
+                {"occurredAt": "2026-12-14T13:00:00.000000Z", "src": 5, "key": "o00000000000000000003", "source": "ORGANIZATION", "kind": "ORG_RESUME", "action": "RESUME",
+                 "result": "PAUSED_REPORTS", "dayOnly": False, "organizationId": ORG_A, "organizationName": NAME[ORG_A], "offerId": uid(101), "offerTitle": "Cuidado nocturno en Ponce",
+                 "actorEmail": "admin.agencia@example.invalid", "reason": None},
             ]
         if self.s.get("manyAudit"):
             for i in range(130):

@@ -65,3 +65,33 @@ test("Central: pausa voluntaria etiquetada, retenible por Central, y fuente de a
   assert.equal(central.capabilitiesOf({ orgDecisions: true }).orgDecisions, true);
   assert.equal(central.auditTitle({ source: "ORGANIZATION", kind: "ORG_RELEASE", action: "RELEASE" }), "La organización liberó una solicitud aceptada");
 });
+
+// ---- Revisión independiente R1 ----
+test("R1: liberar envía la confirmación al servidor; los motivos usan los códigos reales del backend", () => {
+  assert.match(api, /\{ \.\.\.reasonBody\(code, note\), confirm: true \}/);
+  assert.equal(rules.networkAdminErrorMessage({ code: "NETWORK_OFFER_LIMIT" }), "Llegaste al máximo de ofertas activas. Cierra alguna para publicar o reanudar otra.");
+  assert.match(rules.networkAdminErrorMessage({ code: "NETWORK_REASON_NOT_ALLOWED", category: "NAME", word: "Zuleika" }), /«Zuleika» parece un nombre propio/);
+});
+
+test("R1: el error local dice lo que falta de verdad (categoría antes que nota) y no llama al servidor", () => {
+  assert.equal(rules.networkAdminErrorMessage({ code: "LOCAL_REASON", localMessage: "Elige un motivo." }), "Elige un motivo.");
+  assert.match(pages, /const local = r\.check\(\); if \(local\) throw \{ code: "LOCAL_REASON", localMessage: local \};/);
+  assert.equal(rules.orgReasonProblem("PAUSE", "", "").code, "Elige un motivo.");
+  assert.equal(rules.orgReasonProblem("PAUSE", "", "").note, undefined);
+});
+
+test("R1: Central — resultado propio de las decisiones de organizaciones", () => {
+  assert.equal(central.auditResultLabel({ source: "ORGANIZATION", action: "RESUME", result: "PAUSED_REPORTS" }), "quedó retenida por reportes");
+  assert.equal(central.auditResultLabel({ source: "ORGANIZATION", action: "RELEASE", result: "CLOSED" }), "solicitud cerrada; la oferta sigue igual");
+  assert.equal(central.auditResultLabel({ source: "ORGANIZATION", action: "PAUSE", result: "PAUSED" }), central.offerStatusLabel("PAUSED"));
+  assert.equal(central.auditResultLabel({ source: "DECISION", action: "PAUSE", result: null }), null);
+});
+
+test("R1: el aviso de selecciones no usa el reloj del dispositivo; foco al estado tras una decisión; campos ligados a su error o ayuda", () => {
+  assert.match(pages, /const liveSelections = applications\.filter\(\(x\) => x\.status === "SELECTED"\)\.length;/, "sin reloj del dispositivo (N3)");
+  assert.match(pages, /statusRef\.current\?\.focus\(\)/);
+  const form = read("src/components/ui/Form.tsx");
+  assert.equal((form.match(/aria-describedby=\{describedBy\(fieldId, error, hint\)\}/g) ?? []).length, 3, "Input, Textarea y Select");
+  assert.match(form, /id=\{`\$\{htmlFor\}-err`\}/);
+  assert.match(form, /id=\{`\$\{htmlFor\}-hint`\}/);
+});

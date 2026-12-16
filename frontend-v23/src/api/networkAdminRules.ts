@@ -298,7 +298,7 @@ export const NETWORK_ADMIN_MESSAGES: Record<string, string> = {
   NETWORK_OFFER_NOT_FOUND: "Esta oferta ya no existe.",
   NETWORK_APPLICATION_NOT_FOUND: "Esta solicitud ya no existe.",
   NETWORK_OFFER_NOT_EDITABLE: "Solo se pueden editar o publicar borradores. Para cambiar una oferta publicada, ciérrala y duplícala.",
-  NETWORK_OFFER_LIMIT: "Llegaste al máximo de ofertas activas. Cierra alguna para publicar otra.",
+  NETWORK_OFFER_LIMIT: "Llegaste al máximo de ofertas activas. Cierra alguna para publicar o reanudar otra.",
   NETWORK_DRAFT_LIMIT: "Llegaste al máximo de 100 borradores.",
   NETWORK_IDENTITY_REQUIRED: "La identidad de tu organización tiene que estar verificada y vigente por ETNARA para publicar, seleccionar, ver contactos o credenciales y confirmar contrataciones.",
   NETWORK_OFFER_NOT_RESUMABLE: "Esta oferta no se puede reanudar: ya venció, el turno empezó, la organización no está activa o tiene reportes pendientes.",
@@ -320,7 +320,9 @@ export const NETWORK_ADMIN_MESSAGES: Record<string, string> = {
   REASON_REQUIRED: "Revisa el motivo: la nota debe tener de 10 a 300 caracteres (obligatoria con «Otro motivo»).",
 };
 export function networkAdminErrorMessage(error: unknown, fallback = "Algo no salió bien. Inténtalo de nuevo."): string {
-  const e = error as { status?: number; code?: string; category?: string; word?: string } | undefined;
+  const e = error as { status?: number; code?: string; category?: string; word?: string; localMessage?: string } | undefined;
+  // N5C: validación local del motivo (no se llamó al servidor): el mismo texto que el campo con el error.
+  if (e?.code === "LOCAL_REASON" && e.localMessage) return e.localMessage;
   if (e?.status === 0) return "No pudimos conectar con ETNARA. Revisa tu conexión e inténtalo de nuevo.";
   // N5C: la nota interna pasa por el mismo filtro que los motivos de Central (sin consultar ningún registro).
   if (e?.code === "NETWORK_REASON_NOT_ALLOWED")

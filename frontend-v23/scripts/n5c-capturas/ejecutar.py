@@ -123,7 +123,10 @@ def interaccion():
         pg.get_by_test_id("pause-offer").click()
         expect(pg.get_by_role("dialog")).to_contain_text("Ningún plazo se amplía")
         pg.get_by_test_id("confirm-action").click()
-        expect(pg.get_by_role("dialog")).to_contain_text("Elige")
+        # R1: el aviso dice lo que falta (la categoría), no la longitud de la nota; el foco va al campo.
+        expect(pg.get_by_role("dialog").get_by_role("alert").last).to_have_text("Elige un motivo.")
+        assert pg.evaluate("document.activeElement?.dataset?.testid") == "org-reason-code", pg.evaluate("document.activeElement?.outerHTML")
+        assert pg.get_by_test_id("org-reason-code").get_attribute("aria-describedby"), "el campo está ligado a su error"
         assert not posts(be, "/pause"), "sin motivo no se envía"
         shot(pg, "i01_pausa_sin_motivo")
         pg.get_by_test_id("org-reason-code").select_option("PAUSA_TEMPORAL")
@@ -186,10 +189,11 @@ def interaccion():
         ctx, pg, be, errs = open_org(b, f"{OFF}/{O13}", {"atLimit": True}, viewport=MOBILE)
         pg.get_by_role("button", name=re.compile("Reanudar")).first.click()
         pg.get_by_test_id("confirm-action").click()
-        expect(pg.get_by_role("dialog")).to_contain_text(re.compile("máximo|límite", re.I))
+        # R1: el mensaje real del servidor (NETWORK_OFFER_LIMIT) en el aviso del diálogo, no el texto de confirmación.
+        expect(pg.get_by_role("dialog").get_by_role("alert").last).to_have_text("Llegaste al máximo de ofertas activas. Cierra alguna para publicar o reanudar otra.")
         shot(pg, "i08_reanudar_limite")
         ctx.close(); assert not errs, errs
-        return ["409 NETWORK_ACTIVE_OFFER_LIMIT mostrado"]
+        return ["409 NETWORK_OFFER_LIMIT con su mensaje propio en el aviso"]
 
     def f6(b):
         """Liberar una aceptada: motivo y confirmación; plaza libre; sin contacto ni credenciales; contratada intacta."""
@@ -201,11 +205,17 @@ def interaccion():
         assert not posts(be, "/release"), "«Otro» sin nota no se envía"
         shot(pg, "i09_liberar_otro_sin_nota")
         pg.get_by_test_id("org-reason-code").select_option("TURNO_CUBIERTO")
+        pg.get_by_test_id("org-reason-note").fill("Lo cubrió Zuleika del personal propio")
+        pg.get_by_test_id("confirm-action").click()
+        expect(pg.get_by_role("dialog").get_by_role("alert").last).to_contain_text("«Zuleika» parece un nombre propio")
+        shot(pg, "i10b_liberar_nombre")
         pg.get_by_test_id("org-reason-note").fill(NOTE_PRIVATE)
         shot(pg, "i10_liberar_confirmar")
         pg.get_by_test_id("confirm-action").click()
         expect(pg.get_by_text("la plaza quedó libre")).to_be_visible()
-        assert posts(be, "/release")[-1]["body"] == {"reasonCode": "TURNO_CUBIERTO", "reasonNote": NOTE_PRIVATE}
+        assert posts(be, "/release")[-1]["body"] == {"reasonCode": "TURNO_CUBIERTO", "reasonNote": NOTE_PRIVATE, "confirm": True}, posts(be, "/release")[-1]
+        pg.wait_for_timeout(300)
+        assert pg.evaluate("document.activeElement?.dataset?.testid") == "org-application-status-focus", pg.evaluate("document.activeElement?.outerHTML?.slice(0, 120)")
         expect(pg.get_by_test_id("release")).to_have_count(0)
         shot(pg, "i11_liberada")
         other = [a for a in be.apps[O12] if a["id"] != A15]
@@ -215,7 +225,7 @@ def interaccion():
         pg.goto(BASE + f"{OFF}/{O12}"); pg.wait_for_load_state("networkidle")
         expect(pg.get_by_test_id("org-decision").first).to_contain_text("Liberaste una solicitud aceptada")
         ctx.close(); assert not errs, errs
-        return ["«Otro» exige nota", "POST /release exacto", "botón desaparece", "otras solicitudes sin cambios", "contratada sin botón liberar", "historial RELEASE"]
+        return ["«Otro» exige nota", "nombre propio en la nota: mensaje con la palabra (422 real)", "POST /release exacto con confirm:true", "foco al estado nuevo", "botón desaparece", "otras solicitudes sin cambios", "contratada sin botón liberar", "historial RELEASE"]
 
     def f7(b):
         """D3: liberar una aceptada en una oferta en pausa voluntaria."""
@@ -263,7 +273,8 @@ def interaccion():
         assert "Decisiones de organizaciones" in opts, opts
         pg.get_by_test_id("audit-source").select_option("ORGANIZATION"); pg.wait_for_load_state("networkidle"); pg.wait_for_timeout(400)
         items = pg.get_by_test_id("audit-item")
-        expect(items).to_have_count(2)
+        expect(items).to_have_count(3)
+        expect(pg.get_by_text("La organización reanudó la oferta → quedó retenida por reportes")).to_be_visible()
         expect(items.first).to_contain_text("La organización liberó una solicitud aceptada")
         expect(items.first).to_contain_text("La organización cubrió el turno de otra forma")
         req = [r for r in be.log if r["path"] == "/platform/network/audit"]

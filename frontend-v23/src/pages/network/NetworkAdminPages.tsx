@@ -111,7 +111,7 @@ function PauseDialog({ offer, onClose, onDone }: { offer: OrgOffer; onClose: () 
   return (
     <Confirm title="Pausar oferta" confirmLabel="Pausar oferta" onClose={onClose}
       text={<>Dejará de verse y de recibir solicitudes. <strong>Las solicitudes existentes se mantienen</strong>: las aceptadas quedan en espera (no podrás confirmar contrataciones ni ver contactos o credenciales mientras dure la pausa) y cada cuidadora puede retirarse. <strong>Ningún plazo se amplía</strong>: si la oferta vence estando en pausa, vence. Avisaremos a las cuidadoras con solicitud abierta o aceptada.</>}
-      onConfirm={async () => { r.touch(); if (r.invalid) throw { code: "REASON_REQUIRED" }; await pauseOffer(tokenOrThrow(), orgId, offer.id, r.code, r.note); await onDone(); }}>
+      onConfirm={async () => { const local = r.check(); if (local) throw { code: "LOCAL_REASON", localMessage: local }; await pauseOffer(tokenOrThrow(), orgId, offer.id, r.code, r.note); await onDone(); }}>
       {r.fields}
     </Confirm>
   );
@@ -122,7 +122,7 @@ function ReleaseDialog({ a, onClose, onDone }: { a: OrgApplication; onClose: () 
   return (
     <Confirm title="Liberar la solicitud aceptada" danger confirmLabel="Liberar la solicitud" onClose={onClose}
       text={<>La solicitud <strong>termina</strong> y la plaza queda libre. Dejarás de ver sus credenciales compartidas y su contacto; sus documentos siguen en su Wallet. Las demás solicitudes y las contrataciones confirmadas no cambian. La cuidadora recibirá un aviso y verá <strong>solo la categoría del motivo</strong>, nunca tu nota. No se puede deshacer.</>}
-      onConfirm={async () => { r.touch(); if (r.invalid) throw { code: "REASON_REQUIRED" }; await releaseApplication(tokenOrThrow(), orgId, a.id, r.code, r.note); await onDone(); }}>
+      onConfirm={async () => { const local = r.check(); if (local) throw { code: "LOCAL_REASON", localMessage: local }; await releaseApplication(tokenOrThrow(), orgId, a.id, r.code, r.note); await onDone(); }}>
       {r.fields}
     </Confirm>
   );
@@ -160,19 +160,27 @@ function Confirm({ title, text, confirmLabel, danger = false, onConfirm, onClose
 function useOrgReason(action: "RELEASE" | "PAUSE") {
   const [code, setCode] = useState(""); const [note, setNote] = useState(""); const [touched, setTouched] = useState(false);
   const errors = orgReasonProblem(action, code, note);
+  const codeRef = useRef<HTMLSelectElement>(null); const noteRef = useRef<HTMLTextAreaElement>(null);
+  /** Antes de enviar: si falta algo, muestra el error en su campo, lleva el foco allí y devuelve el mismo texto. */
+  const check = (): string | null => {
+    setTouched(true);
+    if (errors.code) { codeRef.current?.focus(); return errors.code; }
+    if (errors.note) { noteRef.current?.focus(); return errors.note; }
+    return null;
+  };
   const fields = (
     <>
-      <Select data-testid="org-reason-code" label="Motivo" required value={code} onChange={(e) => setCode(e.target.value)} onBlur={() => setTouched(true)}
+      <Select ref={codeRef} data-testid="org-reason-code" label="Motivo" required value={code} onChange={(e) => setCode(e.target.value)} onBlur={() => setTouched(true)}
         error={touched && errors.code ? errors.code : undefined}>
         <option value="">Elige un motivo</option>
         {ORG_REASON_CODES[action].map((c) => <option key={c} value={c}>{ORG_REASON_LABELS[c]}</option>)}
       </Select>
-      <Textarea data-testid="org-reason-note" label={code === "OTRO_ORG" ? "Nota interna (obligatoria con «Otro motivo»)" : "Nota interna (opcional)"} rows={2}
+      <Textarea ref={noteRef} data-testid="org-reason-note" label={code === "OTRO_ORG" ? "Nota interna (obligatoria con «Otro motivo»)" : "Nota interna (opcional)"} rows={2}
         required={code === "OTRO_ORG"} maxLength={ORG_NOTE_MAX + 50} value={note} onChange={(e) => setNote(e.target.value)} onBlur={() => setTouched(true)}
         error={touched && errors.note ? errors.note : undefined} hint={`${[...note.trim()].length}/${ORG_NOTE_MAX} caracteres. Sin nombres ni datos de contacto.`} />
     </>
   );
-  return { code, note, fields, invalid: !!(errors.code || errors.note), touch: () => setTouched(true) };
+  return { code, note, fields, check };
 }
 
 /** N5C: historial de decisiones de la organización sobre la oferta (quién, cuándo, motivo). */
@@ -561,6 +569,8 @@ export function NetworkAdminOfferPage() {
   }
   const { offer: o, applications, capabilities: caps } = load.data;
   const a = offerActions(o, identityVerified, caps);
+  // Aviso orientativo: el reloj del dispositivo no decide nada (regla de N3); el servidor solo bloquea con plazos abiertos
+  // y el botón sigue disponible, así que una selección ya vencida que la tarea aún no procesó no impide intentarlo.
   const liveSelections = applications.filter((x) => x.status === "SELECTED").length;
   return (
     <>
@@ -668,18 +678,24 @@ export function NetworkAdminApplicationPage() {
     const [full, applications] = await Promise.all([getOrgOfferFull(t, orgId, offerId), listOfferApplications(t, orgId, offerId)]);
     return { offer: full.offer, capabilities: full.capabilities, application: applications.find((x) => x.id === applicationId) ?? null };
   }, `${orgId}|${offerId}|${applicationId}`);
+  // Tras una decisión el detalle se vuelve a montar con el estado nuevo: el foco va a ese estado (no se pierde en la página).
+  const [changed, setChanged] = useState(false);
   return (
     <>
       <Back to={`${base}/ofertas/${offerId}`} label="Volver a la oferta" />
       {load.state === "loading" ? <Spinner /> : load.state === "error"
         ? (["NETWORK_OFFER_NOT_FOUND", "INVALID_ID"].includes((load.error as { code?: string })?.code ?? "") ? <NotInThisOrganization what="solicitud" /> : <ErrorBox error={load.error} onRetry={() => void reload()} />)
         : !load.data.application ? <NotInThisOrganization what="solicitud" />
-        : <ApplicationDetail key={load.data.application.status} offer={load.data.offer} a={load.data.application} caps={load.data.capabilities} onChanged={() => reload(true)} />}
+        : <ApplicationDetail key={load.data.application.status} offer={load.data.offer} a={load.data.application} caps={load.data.capabilities} focusStatus={changed}
+            onChanged={async () => { await reload(true); setChanged(true); }} />}
     </>
   );
 }
 
-function ApplicationDetail({ offer, a, caps = NO_ORG_CAPABILITIES, onChanged }: { offer: OrgOffer; a: OrgApplication; caps?: OrgCapabilities; onChanged: () => Promise<void> }) {
+function ApplicationDetail({ offer, a, caps = NO_ORG_CAPABILITIES, focusStatus = false, onChanged }: { offer: OrgOffer; a: OrgApplication; caps?: OrgCapabilities; focusStatus?: boolean; onChanged: () => Promise<void> }) {
+  const statusRef = useRef<HTMLDivElement>(null);
+  // Después de que el diálogo se cierre (devuelve el foco a un botón que ya no existe).
+  useEffect(() => { if (!focusStatus) return; const t = setTimeout(() => statusRef.current?.focus(), 80); return () => clearTimeout(t); }, [focusStatus]);
   const { orgId, careKnownOff } = useScope();
   const { show } = useToast();
   const { identityVerified } = useScope();
@@ -706,7 +722,9 @@ function ApplicationDetail({ offer, a, caps = NO_ORG_CAPABILITIES, onChanged }: 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,360px)] lg:items-start">
         <div className="flex flex-col gap-4 lg:col-start-1 lg:row-start-1">
           <Card className="flex flex-col gap-3" data-testid="application-profile">
-            <Chip tone={st.tone} testId="org-application-status">{st.label}</Chip>
+            <div ref={statusRef} tabIndex={-1} className="w-fit rounded-[var(--radius-pill)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-navy-700)]" data-testid="org-application-status-focus">
+              <Chip tone={st.tone} testId="org-application-status">{st.label}</Chip>
+            </div>
             {a.status === "SELECTED" && (
               <p className="rounded-[var(--radius-md)] bg-[var(--color-ivory-100)] px-3 py-2.5 text-[length:var(--text-small)] text-[var(--color-text-primary)]" data-testid="selected-note">
                 La seleccionaste: <strong>todavía no es una contratación</strong>. Tiene hasta el {formatMoment(a.acceptanceDeadline)} (hora de Puerto Rico) para aceptar o rechazar; el plazo lo controla ETNARA.
