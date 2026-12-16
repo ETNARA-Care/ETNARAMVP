@@ -2,6 +2,131 @@
 
 ## In Progress
 
+### NETWORK-N5E — Integración y validación (L1–L7 en curso, 16-dic)
+- PR #355 (borrador, contra main). Pendiente de autorización: entorno aislado y pruebas en dispositivos reales (docs/N5E_GUION_DISPOSITIVOS.md).
+- Resueltos los 3 detalles visuales menores de N5D; las 3 incidencias de target-size se reproducen solo con la página desplazada (fila bajo el encabezado fijo).
+
+### NETWORK-N5E — Condiciones obligatorias registradas por Rafa (16-dic 06:57; N5E sin autorizar)
+1. Verificar `NETWORK_JOB=on` antes de aplicar la migración 216.
+2. Verificar el orden real de ejecución de las migraciones y el despliegue del backend.
+3. Establecer vigilancia de avisos pendientes, entregas fallidas y retrasos (cola de la 216).
+4. Documentar los riesgos residuales de inferencia temporal y no prometer anonimato absoluto.
+5. Verificar que el conteo de pruebas del backend no incluya duplicados de archivos compilados.
+- Congelados: N5P backend #355 `0470a87`, frontend #353 `2f289a3` (16-dic). Rafa aceptó el bloqueo añadido a la reversión de la 215 y los ajustes de los verificadores.
+
+### NETWORK-N5P — Textos de privacidad de las horas de reportes (backend 216)
+- Rama claude/n5p-network-privacidad-horas (sobre N5C `2087776`), PR en borrador. Solo textos; compatible con cualquier backend. NO autorizado: merge ni despliegue.
+
+### NETWORK-N5C — Frontend de liberación, pausa voluntaria y reanudación por la organización
+- Rama claude/n5c-network-liberacion-pausa (sobre N5B `919adc4`), PR en borrador. Depende del backend N5C (215). NO autorizado: merge ni despliegue.
+- Antes de la apertura privada (obligatorio): privacidad de las horas exactas de reportes y avisos (backend NETWORK-PRIV-HORAS).
+
+### A11Y-COMPARTIDO — Pendientes OBLIGATORIOS antes de la apertura comercial (registrado por Rafa, 14-dic-2026)
+- Issue #347. Origen: comprobación de accesibilidad de N2 (axe-core 4.10.3, 5 tamaños). Afecta a componentes compartidos por todos los portales (también agencias).
+- (1) NotificationBell: el botón «Marcar todas» mide 32 px de alto (`min-h-8`); el mínimo es 44 px.
+- (2) PortalBottomNav: las etiquetas inactivas usan `--color-text-muted` (slate-400) y no llegan al contraste 4.5:1 (axe color-contrast, grave).
+- Propuesta: un PR pequeño y separado con comparación visual de todos los portales. Bloquea la apertura comercial; no bloquea N1, N2 ni N3.
+- Encontrados además en la comprobación de N3 (14-dic), en componentes compartidos anteriores a N3, con el mismo resultado en main; se propone incluirlos en el mismo PR:
+  - (3) AccountMenu: los botones de idioma miden 36 px de alto y «Cerrar sesión» 40 px; el contenedor `role="menu"` no cumple aria-required-children (axe, crítico).
+  - (4) AdminLogo: «Care» en itálica `--color-success-700` no llega a 4.5:1.
+  - (5) Rótulos de grupo de la navegación administrativa (`text-xs`) por debajo de 4.5:1.
+- Encontrados en la comprobación de N4 (14-dic), iguales en main:
+  - (6) Rótulo superior del Modal compartido («Resumen de la organización») y nota de privacidad de la ficha de organización en Central (`--color-text-muted`), por debajo de 4.5:1.
+  - (7) Resumen de Central: los botones de flecha de cada organización son enlaces sin nombre accesible (axe link-name).
+
+### NETWORK-ANTES-DE-FUSIONAR-Y-ACTIVAR — Requisitos obligatorios antes de fusionar N1/N2/N3 y encender Network (Rafa, 14-dic, 19:40)
+- **CI oficial de GitHub en verde.** Hoy la CI (`etnara-frontend-ci.yml`) solo se ejecuta en PR hacia main. #346 apunta a main y está en verde; #348 apunta a la rama de N2, así que no tiene CI oficial: solo se repitieron en local los mismos pasos en un clon limpio (Node 22, npm ci). Antes de fusionar, #348 tiene que pasar la CI oficial, ya sea cambiando su base a main después de fusionar N2 o con una autorización expresa para ampliar la CI.
+- **Pruebas de integración con el backend real (N1 · 198).** Las pruebas de navegador de N2 y N3 usan un backend ficticio, que no reproduce: el límite de ofertas activas, la modalidad, todos los formatos, end_application, el filtro de texto completo, los permisos reales (RLS y roles) ni los tiempos reales de la tarea periódica. Hay que hacerlas en staging, después de desplegar N1 allí con autorización, con datos ficticios, cubriendo los 14 flujos de N3 y los de N2. Son requisito para fusionar y, sobre todo, para encender SHIFT_BOARD.
+- **N4 (Central):** los mismos dos requisitos. Su PR apunta a la rama de N3, sin CI oficial hasta cambiar la base. La integración real tiene que cubrir los 14 flujos de N4 con un usuario de plataforma de prueba.
+
+### NETWORK-N5D — Accesibilidad y usabilidad (WCAG 2.2 AA) · implementado en borrador (16-dic)
+- Rama claude/n5d-accesibilidad-usabilidad (sobre N5P `2f289a3`), PR en borrador. NO autorizado: merge ni despliegue.
+- Resuelve el Issue #347 (7 puntos) y NETWORK-N5D-MOVIL (7 observaciones). Detalle y medición: `docs/N5D_ACCESIBILIDAD.md`.
+- Pendiente recomendado antes de la apertura comercial: prueba con VoiceOver y TalkBack en teléfonos reales.
+- Observaciones menores (anteriores a N5D o de bajo impacto):
+  - En la barra inferior de Central, a 320 px, «Contratos» se corta.
+  - En inglés, a 320 px, las pestañas de la organización caben justas.
+  - En Administración, el texto secundario y el atenuado quedan muy parecidos.
+
+### NETWORK-N5D-MOVIL — Observaciones de usabilidad móvil de ETNARA Central · Network (RESUELTAS en N5D)
+Registradas al cerrar N5B (15-dic), con las capturas de 320–390 px. No se corrigen fuera de N5D.
+1. Pestañas de la sección: con 6 pestañas, en 390 px «Límites», «Auditoría» e «Identidades» quedan fuera de la pantalla; solo se descubren deslizando. Evaluar un indicador de desplazamiento o un selector.
+2. El aviso fijo de SHIFT_BOARD ocupa unas 5 líneas arriba de cada pestaña en móvil: el contenido real empieza bajo el primer pliegue (Identidades, Límites). Evaluar plegarlo o mostrarlo una vez.
+3. Identidades: título, descripción, botón y dos avisos antes de la lista; en 390 px la primera identidad aparece tras desplazarse.
+4. «Renovar en Organizaciones» abre la lista general: la página de Organizaciones no admite abrir una ficha por enlace (cambio fuera de Network).
+5. Resumen: con la casilla de identidades, la fila de indicadores queda impar (5 casillas en 2 columnas).
+6. Reportes agrupados: con muchas ofertas, los grupos largos alejan «Cargar más»; evaluar un resumen por grupo plegable.
+7. Compartidos de #347 que siguen: «Marcar todas» de 32 px, enlaces sin nombre accesible en avisos de Central y contraste del texto atenuado en la ficha.
+
+### NETWORK-N5B — Frontend de N5B (214): avisos de identidad, paginación, motivos por categoría, auditoría con asOf
+- Rama claude/n5b-network-avisos-paginacion (sobre N5A), PR en borrador. NO autorizado: merge ni despliegue. Depende del backend N5B (214) y de N5A.
+- Compatible con backends de N5A y N4 (todo depende de `capabilities`).
+- Numeración real (sustituye la del plan inicial): N5A 212 y 213; N5B 214; **N5C, propuesta 215**.
+
+### NETWORK-N5 — N5: endurecimiento final de ETNARA Network (plan para aprobación, 14-dic 21:14)
+- **N5A y N5A+ implementados (14-dic, autorización de 21:21).** Backend: 212 (fase 1) y 213 (fase 2). Frontend: rama claude/n5a-network-auditoria. PR en borrador, sin fusionar ni desplegar.
+- La fase 2 (213) tiene que estar aplicada antes de cualquier apertura operativa con usuarios reales.
+- N5B, N5C, N5D y N5E: sin autorizar.
+- Plan en docs/network/N5_PLAN_ENDURECIMIENTO.md (rama claude/n5-network-endurecimiento-plan). Sin código hasta aprobar el plan de N5A.
+- Bloques:
+  - N5A: A1, A2, A3 y A8 (migración 212). Motivo obligatorio al mantener y al descartar reportes; auditoría de solo adición y sin forma de identificar a quien reporta.
+  - N5B: A5 y A6 (migración 213).
+  - N5C: liberar una sola solicitud aceptada y pausa voluntaria (migración 214).
+  - N5D: los 7 puntos de accesibilidad de #347.
+  - N5E: integración real (flujos de N2, N3, los 15 de N4 y los de N5), CI oficial, apertura privada en staging con datos ficticios, requisitos legales y autorizaciones de activación.
+- Estimación: 16.75 jornadas (17.75 con A9 y A10 en N5A). Sustituye la cifra de 11.25 de la propuesta de N4.
+- Numeración de migraciones:
+  - 199 (MFA, main), 210 (#346), 211 (main) y 300–302 (Connect) están ocupadas;
+  - 212–214 se proponen como reserva para N5;
+  - 200–209 se dejan sin usar.
+- Productos en Central: solo lectura hasta una autorización separada.
+
+### NETWORK-N4-FE — N4: ETNARA Network en ETNARA Central
+- Status: implementado en la rama `claude/n4-network-central` (apilada sobre N3 b1c8c1a), PR en borrador. Plan aprobado por Rafa el 14-dic a las 20:16. Solo frontend; sin cambios en N1, N2 ni N3 (salvo la línea del aviso en la campana y una aserción de la prueba de N2 adaptada).
+- Productos: solo lectura, sin variable de compilación para habilitar cambios (condición 2). Editar productos exige autorización expresa y un cambio de código.
+- Las rutas de Central no dependen de SHIFT_BOARD: el interruptor no protege nada de N4.
+- **Ampliaciones de backend — OBLIGATORIAS antes de la apertura comercial (Rafa, 14-dic 20:16):**
+  - A1: guardar el motivo de pausar, reanudar o cerrar ofertas (hoy se exige y no se guarda).
+  - A2: motivo en la moderación de reportes. **Propuesta: obligatorio (10–300) para mantener y descartar**, guardado con fecha y persona; los reportes cerrados en bloque llevan el mismo motivo.
+  - A3: lectura de la auditoría network_events para Central (sin exponer reportantes).
+  - A8: historial de límites operativos (anterior, nuevo, actor, motivo obligatorio).
+- **Prioridad alta:** A5 (aviso a Central de identidades a 30 días de vencer) y A6 (paginación de ofertas y reportes).
+- **Prioridad media:** A4 (organizaciones con productos e identidad) y A7 (indicadores agregados). Propuestas nuevas, media: A9 (closedReason y aceptadas en la lista de Central) y A10 (oferta por id para Central).
+- Propuesta de endurecimiento final con estimaciones y dependencias: docs/network/N4_PROPUESTA_ENDURECIMIENTO_FINAL.md.
+
+### NETWORK-N3-FE — N3: portal administrativo de ETNARA Network
+- Status: implementado en la rama `claude/n3-network-admin` (apilada sobre N2 89d7105), PR en borrador. Plan aprobado por Rafa el 14-dic a las 18:34. Solo frontend; sin cambios en N1 ni N2.
+- Para usarlo de verdad: N1 desplegado (depende del Issue #349 del backend), N2 fusionado antes y SHIFT_BOARD encendido. Para ver credenciales hace falta además CAREGIVER_WALLET; para publicar, la identidad verificada por ETNARA.
+- Status (14-dic, 19:40): cierre funcional provisional aprobado en 3cdf301; las observaciones de R2c se cierran antes de congelar.
+- Detalles de texto de R2c:
+  (a) La prueba del mensaje «No hay decisiones pendientes» comprueba el código fuente, no la pantalla. Queda documentado y lo cubre el flujo F13 en navegador.
+  (b) El texto de una solicitud aceptada con la oferta en pausa estaba incompleto. Corregido.
+  (c) El texto de las credenciales no disponibles no mencionaba la organización inactiva. Corregido; la Wallet apagada se explica al pulsar, con el error del servidor.
+- Avisos con varias organizaciones: nunca se abre nada bajo otra organización (flujo F14).
+- Riesgos residuales:
+  (1) Abrir un aviso de solicitud busca la solicitud recorriendo las ofertas, porque N1 no tiene una ruta por id de solicitud.
+  (2) Los avisos no indican la organización: con varias organizaciones, un aviso de otra lleva a «cambiar de organización».
+  (3) Al recargar con varias organizaciones se vuelve a elegir (comportamiento existente).
+  (4) La lista de la organización no distingue «cerrada por ETNARA».
+
+### NETWORK-N1-SIGUIENTE — Mejoras de backend para después de desplegar N1 (cada una requiere autorización; NO modificar N1 ahora)
+- **PRIORIDAD ALTA antes de la apertura comercial** (Rafa, 14-dic, 18:34):
+  - Liberar individualmente una solicitud aceptada desde la organización. Hoy solo se puede cerrar toda la oferta, y es la salida directa a NETWORK_HIRE_MODE_CHANGED.
+  - Permitir que una organización pause voluntariamente sus ofertas. Hoy solo pausan ETNARA Central o los reportes.
+- Para evaluar más adelante:
+  - Exponer `closed_reason` en app_network_org_offers y `acceptMode` en app_network_cg_applications.
+  - Textos propios de los avisos de Network en summarizeType (hoy «Notificación»; los pone el frontend).
+  - Añadir `organizationId` a /me/notifications.
+  - Ruta para leer una solicitud por id.
+  - Borrar borradores.
+
+### NETWORK-N2-FE — N2: portal de la cuidadora de ETNARA Network
+- Status: PR en borrador (14-dic-2026), solo frontend. Depende de N1 (backend #339, migración 198) que sigue congelado y sin desplegar; su despliegue depende del Issue #349 (backend).
+- Para fusionar: N1 desplegado y aprobación de Rafa. Fusionar antes que N1 es inocuo (todas las rutas responden 404 y la pestaña muestra «Muy pronto»), pero no está autorizado.
+- Para activar (SHIFT_BOARD): consentimiento NETWORK_APPLICATIONS aprobado y publicado si se quieren incluir credenciales; N3 (portal de organizaciones) para que alguien revise las solicitudes.
+- Riesgos residuales: (1) la pista «quedan unas X h» usa la hora del teléfono (el plazo y el botón los decide el servidor); (2) el servidor aún no tiene texto propio para los avisos de Network (lo pone el frontend); (3) los códigos de credencial requeridos se muestran tal cual (p. ej. «CPR»); (4) sin caché sin conexión para las ofertas (a propósito: nada se envía sin señal); (5) Care/Network: cerrado. Es la misma columna; la diferencia por tiempo se resuelve recargando (docs/network/N2_INVESTIGACION_CARE_NETWORK.md). Sugerencia para N3: exponer `acceptMode` a la cuidadora y dar salida a NETWORK_HIRE_MODE_CHANGED.
+- Accesibilidad compartida (fuera de N2, afecta también a agencias): «Marcar todas» de la campana mide 32 px de alto; las etiquetas inactivas de PortalBottomNav (slate-400) no llegan a 4.5:1.
+
 ### CF-H15 — Una sola URL del backend en el frontend (Cloudflare Fase 0)
 - Status: PR en borrador (12-dic-2026). `.env.production` y `.env.example` sin VITE_API_URL; fuente única en deploy.yml. Pendiente: aprobación de Rafa para merge (el merge publica GitHub Pages, con el mismo backend 2a3a de hoy).
 

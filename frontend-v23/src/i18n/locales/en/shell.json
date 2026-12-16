@@ -36,6 +36,10 @@
       "workers": "Staff",
       "shifts": "Shifts",
       "smartmatch": "SmartMatch",
+      "network": "Job offers",
+      "networkNew": "New offer",
+      "networkShort": "Offers",
+      "networkNewShort": "New",
       "planning": "Planning",
       "timesheets": "Hours & billing",
       "staffHours": "Staff hours",
@@ -116,7 +120,9 @@
       "tower": "ETNARA Tower",
       "towerShort": "Tower",
       "contracts": "Contracts",
-      "contractsShort": "Contracts"
+      "contractsShort": "Contracts",
+      "network": "ETNARA Network",
+      "networkShort": "Network"
     }
   }
 }

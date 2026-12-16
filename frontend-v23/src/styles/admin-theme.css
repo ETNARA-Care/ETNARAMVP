@@ -17,11 +17,13 @@
  --color-navy-900: #13294B;
  --color-navy-800: #203A62;
  --color-navy-700: #2B4A78;
- --color-slate-600: #545E6E;
+ --color-slate-600: #4A5361; /* N5E: secundario más oscuro (7.8:1) para separarlo del atenuado #5A626E (6.2:1); antes #545E6E (6.6:1) */
  --color-slate-400: #808894;
- --color-success-700: #567A60;
+ /* N5D (WCAG 1.4.3): texto atenuado ≥ 4.5:1 sobre blanco, marfil 50/100/200 y los fondos de color 100 del portal. */
+ --color-slate-500: #5A626E;
+ --color-success-700: #4A6B53; /* N5D: texto ≥ 4.9:1 sobre éxito 100 y el fondo (antes #567A60, 4.0). La marca conserva #567A60 en el logotipo. */
  --color-success-100: #E4ECE2;
- --color-warning-700: #A06518;
+ --color-warning-700: #8F5713; /* N5D: ≥ 4.8:1 sobre aviso 100 (antes 3.95) */
  --color-warning-100: #F7ECD6;
  --color-danger-700: #9E3B32;
  --color-danger-100: #F6E2DE;
@@ -33,7 +35,7 @@
  --color-border: var(--color-ivory-200);
  --color-text-primary: #17202E;
  --color-text-secondary: var(--color-slate-600);
- --color-text-muted: var(--color-slate-400);
+ --color-text-muted: var(--color-slate-500);
  --color-brand: var(--color-navy-900);
  --color-brand-strong: var(--color-navy-950);
 

@@ -20,6 +20,9 @@ interface FieldWrapperProps {
   children: React.ReactNode;
 }
 
+/** El campo se describe con su error o, si no hay, con su ayuda (los mismos ids que pone FieldWrapper). */
+const describedBy = (fieldId: string, error?: string, hint?: string) => (error ? `${fieldId}-err` : hint ? `${fieldId}-hint` : undefined);
+
 function FieldWrapper({ label, error, hint, required, htmlFor, children }: FieldWrapperProps) {
   return (
     <div className="flex flex-col gap-1.5">
@@ -28,9 +31,9 @@ function FieldWrapper({ label, error, hint, required, htmlFor, children }: Field
       </label>
       {children}
       {error ? (
-        <p role="alert" className="text-[var(--text-caption)] text-[var(--color-danger-700)]">{error}</p>
+        <p id={`${htmlFor}-err`} role="alert" className="text-[var(--text-caption)] text-[var(--color-danger-700)]">{error}</p>
       ) : hint ? (
-        <p className="text-[var(--text-caption)] text-[var(--color-text-muted)]">{hint}</p>
+        <p id={`${htmlFor}-hint`} className="text-[var(--text-caption)] text-[var(--color-text-muted)]">{hint}</p>
       ) : null}
     </div>
   );
@@ -53,7 +56,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           id={fieldId}
           required={required}
           aria-invalid={!!error}
-          aria-describedby={error ? `${fieldId}-err` : undefined}
+          aria-describedby={describedBy(fieldId, error, hint)}
           className={`${fieldBase} ${fieldBorder(!!error)} ${className}`}
           {...rest}
         />
@@ -80,6 +83,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
           id={fieldId}
           required={required}
           aria-invalid={!!error}
+          aria-describedby={describedBy(fieldId, error, hint)}
           rows={4}
           className={`${fieldBase} h-auto py-2.5 resize-y ${fieldBorder(!!error)} ${className}`}
           {...rest}
@@ -107,6 +111,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
           id={fieldId}
           required={required}
           aria-invalid={!!error}
+          aria-describedby={describedBy(fieldId, error, hint)}
           className={`${fieldBase} ${fieldBorder(!!error)} ${className}`}
           {...rest}
         >
