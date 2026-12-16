@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Bell, Check } from "lucide-react";
@@ -14,6 +14,16 @@ import { useAuth } from "@/auth/AuthProvider";
 /** Campana conectada a la bandeja real del usuario autenticado. `onDark`: cabecera oscura (ETNARA central). */
 export function NotificationBell({ onDark = false }: { onDark?: boolean } = {}) {
   const [open, setOpen] = useState(false);
+  // N5D (WCAG 2.4.3, 2.1.2): al abrir, el foco entra en el panel; con Esc se cierra y vuelve a la campana.
+  const bellRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    panelRef.current?.focus();
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpen(false); bellRef.current?.focus(); } };
+    document.addEventListener("keydown", key);
+    return () => document.removeEventListener("keydown", key);
+  }, [open]);
   const navigate = useNavigate();
   const location = useLocation();
   const { items, unread, error, reload, markRead, markAllRead } = useNotifications();
@@ -162,9 +172,12 @@ export function NotificationBell({ onDark = false }: { onDark?: boolean } = {}) 
   }
 
   return (
-    <div className="relative">
+    // N5D (WCAG 2.4.11): si el foco sale del panel con el tabulador, se cierra (no tapa lo que se enfoca después).
+    <div className="relative" onBlur={(e) => { if (open && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) setOpen(false); }}>
       <div className="relative">
         <IconButton
+          ref={bellRef}
+          aria-expanded={open}
           icon={<Bell size={20} />}
           label={unread > 0 ? t("notifications.bellUnread", { count: unread }) : t("notifications.bell")}
           onClick={toggle}
@@ -186,6 +199,8 @@ export function NotificationBell({ onDark = false }: { onDark?: boolean } = {}) 
         <>
           <div className="fixed inset-0 z-[var(--z-overlay)]" onClick={() => setOpen(false)} aria-hidden />
           <div
+            ref={panelRef}
+            tabIndex={-1}
             role="dialog"
             aria-label={t("notifications.title")}
             // Phones: pinned to the screen with 12 px gutters, whatever sits right of the bell in each
@@ -204,7 +219,7 @@ export function NotificationBell({ onDark = false }: { onDark?: boolean } = {}) 
                   {/* The bell already shows the count; on phones the title and «Marcar todas» need the room. */}
                   <span className="hidden sm:inline-flex"><Badge tone="accent">{t("notifications.unread", { count: unread })}</Badge></span>
                   <button type="button" onClick={() => void markAllRead()}
-                    className="min-h-8 rounded-md px-1.5 text-[var(--text-caption)] font-medium text-[var(--color-accent-700)] hover:underline">
+                    className="min-h-11 rounded-md px-2 text-[var(--text-caption)] font-medium text-[var(--color-accent-700)] hover:underline">
                     {t("notifications.markAll")}
                   </button>
                 </span>
@@ -241,7 +256,7 @@ export function NotificationBell({ onDark = false }: { onDark?: boolean } = {}) 
                       className={`mt-1.5 h-2 w-2 rounded-full shrink-0 ${n.readAt ? "bg-transparent" : "bg-[var(--color-accent-700)]"}`}
                     />
                     <span className="flex-1">
-                      <span className="block text-[var(--text-small)] text-[var(--color-text-primary)]">{n.summary}</span>
+                      <span className="block text-[var(--text-small)] text-[var(--color-text-primary)]">{!n.readAt && <span className="sr-only">{t("notifications.unreadPrefix")}</span>}{n.summary}</span>
                       <span className="block text-[var(--text-caption)] text-[var(--color-text-muted)] mt-0.5">{notificationTime(n.createdAt, new Date(), language)}</span>
                     </span>
                     {!n.readAt && <Check size={14} className="text-[var(--color-text-muted)] mt-1.5" aria-hidden />}

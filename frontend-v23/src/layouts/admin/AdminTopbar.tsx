@@ -14,7 +14,7 @@ export function AdminTopbar({ organizationName, canSwitchOrganization, userLabel
  return (
  <header className="sticky top-[var(--demo-banner-offset)] z-[var(--z-header)] border-b border-[var(--color-border)]/70 bg-[var(--color-bg)]/85 backdrop-blur-md">
  <div className="flex h-14 items-center gap-2 px-3 sm:h-16 sm:px-6 lg:px-10">
- <Link to={homeTo} className="shrink-0 lg:hidden" aria-label={t("agency.homeLink")}><AdminLogo /></Link>
+ <Link to={homeTo} className="inline-flex min-h-11 shrink-0 items-center lg:hidden" aria-label={t("agency.homeLink")}><AdminLogo /></Link>
  <div className="hidden min-w-0 flex-1 items-center gap-2.5 px-1 sm:flex">
  <span className="hidden h-8 w-8 shrink-0 place-items-center rounded-lg bg-[var(--color-success-100)] text-[var(--color-success-700)] sm:grid"><Building2 size={16} aria-hidden /></span>
  <div className="min-w-0">
@@ -22,7 +22,7 @@ export function AdminTopbar({ organizationName, canSwitchOrganization, userLabel
  <p className="hidden truncate text-xs text-[var(--color-text-muted)] sm:block">{workspaceLabel ?? t("agency.workspace")}</p>
  </div>
  {canSwitchOrganization && (
- <Link to="/select-organization" className="ml-1 hidden shrink-0 items-center gap-1.5 rounded-[10px] px-2.5 py-1.5 text-xs font-medium text-[var(--color-text-secondary)] hover:bg-[var(--color-text-primary)]/5 hover:text-[var(--color-text-primary)] md:inline-flex">
+ <Link to="/select-organization" className="ml-1 hidden min-h-11 shrink-0 items-center gap-1.5 rounded-[10px] px-2.5 py-1.5 text-xs font-medium text-[var(--color-text-secondary)] hover:bg-[var(--color-text-primary)]/5 hover:text-[var(--color-text-primary)] md:inline-flex">
  <ArrowLeftRight size={14} aria-hidden />{t("account.switchOrganization")}
  </Link>
  )}

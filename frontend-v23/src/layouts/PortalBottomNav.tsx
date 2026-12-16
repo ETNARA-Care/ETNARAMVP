@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { X, type LucideIcon } from "lucide-react";
+import { useSheetFocus } from "./useSheetFocus";
 
 /**
  * Barra inferior única para los tres portales (Administrativo, Cuidador y
@@ -44,6 +45,7 @@ export function PortalBottomNav({ tabs: allTabs, button: ownButton, hideFrom, mo
   const { t } = useTranslation("shell");
   const { pathname } = useLocation();
   const [sheet, setSheet] = useState(false);
+  const closeSheet = useCallback(() => setSheet(false), []);
   const isSecondary = (tab: PortalTab) => !!moreSheet?.secondary.includes(tab.to);
   const collapse = !!moreSheet && !ownButton && allTabs.length > MAX_TABS && allTabs.some(isSecondary);
   const more = allTabs[allTabs.length - 1];
@@ -54,20 +56,22 @@ export function PortalBottomNav({ tabs: allTabs, button: ownButton, hideFrom, mo
     : ownButton;
   const count = tabs.length + (button ? 1 : 0);
   useEffect(() => { if (!sheet) return; document.body.style.overflow = "hidden"; return () => { document.body.style.overflow = ""; }; }, [sheet]);
+  // N5D: foco de la hoja «Más» (ver useSheetFocus).
+  const { sheet: sheetRef, navigated } = useSheetFocus(sheet, closeSheet);
   return (<>
     {collapse && sheet && (
-      <div className="fixed inset-0 z-[var(--z-modal)]" role="dialog" aria-modal="true" aria-label={t("nav.allSections")} data-more-sheet>
-        <button type="button" aria-label={t("actions.close", { ns: "common" })} className="absolute inset-0 bg-[var(--color-navy-950)]/50" onClick={() => setSheet(false)} />
+      <div ref={sheetRef} className="fixed inset-0 z-[var(--z-modal)]" role="dialog" aria-modal="true" aria-label={t("nav.allSections")} data-more-sheet>
+        <button type="button" tabIndex={-1} aria-hidden className="absolute inset-0 bg-[var(--color-navy-950)]/50" onClick={closeSheet} />
         <div className="absolute inset-x-0 bottom-0 rounded-t-[24px] bg-[var(--color-surface)] px-4 pb-[calc(env(safe-area-inset-bottom,0px)+1.25rem)] pt-3">
           <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--color-text-primary)]/15" aria-hidden />
           <div className="mb-3 flex items-center justify-between px-1">
             <p className="font-display text-xl text-[var(--color-text-primary)]">{more.label}</p>
-            <button type="button" onClick={() => setSheet(false)} aria-label={t("actions.close", { ns: "common" })} className="grid h-11 w-11 place-items-center rounded-full bg-[var(--color-text-primary)]/5 text-[var(--color-text-secondary)]"><X size={17} aria-hidden /></button>
+            <button type="button" data-sheet-close onClick={closeSheet} aria-label={t("actions.close", { ns: "common" })} className="grid h-11 w-11 place-items-center rounded-full bg-[var(--color-text-primary)]/5 text-[var(--color-text-secondary)]"><X size={17} aria-hidden /></button>
           </div>
           <ul className="mx-auto grid max-w-[32rem] grid-cols-2 gap-2">
             {hidden.map((tab) => (
               <li key={tab.to} className="min-w-0">
-                <NavLink to={tab.to} onClick={() => setSheet(false)} className={({ isActive }) => `flex min-h-14 min-w-0 items-center gap-3 rounded-[14px] border px-3.5 py-3 text-sm ${isActive ? "border-[var(--color-navy-900)]/30 bg-[var(--color-navy-900)]/5 font-medium text-[var(--color-navy-900)]" : "border-[var(--color-border)] text-[var(--color-text-primary)]"}`}>
+                <NavLink to={tab.to} onClick={() => { navigated(); closeSheet(); }} className={({ isActive }) => `flex min-h-14 min-w-0 items-center gap-3 rounded-[14px] border px-3.5 py-3 text-sm ${isActive ? "border-[var(--color-navy-900)]/30 bg-[var(--color-navy-900)]/5 font-medium text-[var(--color-navy-900)]" : "border-[var(--color-border)] text-[var(--color-text-primary)]"}`}>
                   <tab.icon size={19} strokeWidth={1.75} className="shrink-0" aria-hidden />
                   <span className="min-w-0 leading-tight">{tab.label}</span>
                 </NavLink>

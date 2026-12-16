@@ -19,6 +19,8 @@
  --color-navy-700: #2B4A78;
  --color-slate-600: #545E6E;
  --color-slate-400: #808894;
+ /* N5D (WCAG 1.4.3): texto atenuado ≥ 4.5:1 sobre el fondo y el blanco del portal. */
+ --color-slate-500: #656E7D;
  --color-success-700: #567A60;
  --color-success-100: #E4ECE2;
  --color-warning-700: #A06518;
@@ -33,7 +35,7 @@
  --color-border: var(--color-ivory-200);
  --color-text-primary: #17202E;
  --color-text-secondary: var(--color-slate-600);
- --color-text-muted: var(--color-slate-400);
+ --color-text-muted: var(--color-slate-500);
  --color-brand: var(--color-navy-900);
  --color-brand-strong: var(--color-navy-950);
 

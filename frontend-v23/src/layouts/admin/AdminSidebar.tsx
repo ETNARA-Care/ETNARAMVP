@@ -28,7 +28,7 @@ export function AdminSidebar({ groups, platformLink, organizationName, homeTo = 
  {platformLink && <div className="mb-5">{platformLink}</div>}
  {groups.map((g) => (
  <div key={g.label} className="mb-6">
- <p className="px-3 pb-2 text-xs text-white/45">{g.label}</p>
+ <p className="px-3 pb-2 text-xs text-white/70">{g.label}</p>
  <ul className="space-y-0.5">{g.items.map((i) => <li key={i.to}><AdminSideLink {...i} /></li>)}</ul>
  </div>
  ))}

@@ -40,11 +40,11 @@ export function FamilyShiftReportsPage() {
   const name = recipient ? familyRecipientName(recipient) : "tu familiar";
   return (
     <div className="space-y-5">
-      <Link to="/family/history" className="text-sm font-medium text-[#667085]">← Turnos</Link>
+      <Link to="/family/history" className="text-sm font-medium text-[#5d6678]">← Turnos</Link>
       <section>
-        <p className="text-sm font-medium text-[#66845f]">{independent ? "Informes del proveedor" : "Aprobados por la agencia"}</p>
+        <p className="text-sm font-medium text-[#55734e]">{independent ? "Informes del proveedor" : "Aprobados por la agencia"}</p>
         <h1 className="mt-1 font-display text-[2rem] leading-tight text-[#102b57]">Informes de {name}</h1>
-        <p className="mt-1 text-sm text-[#667085]">{independent ? "Un resumen de cada visita, publicado por el propio proveedor. ETNARA Care no lo revisa ni lo aprueba." : "Un resumen de cada turno, con lo que la agencia decidió compartir contigo."}</p>
+        <p className="mt-1 text-sm text-[#5d6678]">{independent ? "Un resumen de cada visita, publicado por el propio proveedor. ETNARA Care no lo revisa ni lo aprueba." : "Un resumen de cada turno, con lo que la agencia decidió compartir contigo."}</p>
       </section>
       {rows === null ? <div className="space-y-3"><Skeleton className="h-20" /><Skeleton className="h-20" /></div>
         : rows === "error" ? <ErrorState kind="network" onRetry={() => void load()} />
@@ -108,7 +108,7 @@ export function FamilyShiftReportPage() {
   if (report === "error") return <ErrorState kind="network" onRetry={() => void load()} />;
   return (
     <div className="space-y-4 pb-6">
-      <Link to="/family/shift-reports" className="text-sm font-medium text-[#667085]">← Informes</Link>
+      <Link to="/family/shift-reports" className="text-sm font-medium text-[#5d6678]">← Informes</Link>
       <section className="rounded-[22px] bg-[#102b57] p-5 text-white shadow-sm">
         <div className="flex items-start justify-between gap-3">
           <p className="text-xs font-semibold uppercase tracking-[.16em] text-[#b8c9ad]">Informe de turno</p>

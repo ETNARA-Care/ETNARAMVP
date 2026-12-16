@@ -25,6 +25,9 @@
 
   --color-slate-600: #5B6B85;
   --color-slate-400: #8996AC;
+  /* N5D (WCAG 1.4.3): texto atenuado con contraste ≥ 4.5:1 sobre blanco, marfil 50 y el fondo de Familia. El 400 queda para
+     puntos y bordes decorativos. */
+  --color-slate-500: #607089;
   --color-slate-200: #DCE1EA;
 
   --color-success-700: #3E6B4B;
@@ -45,7 +48,7 @@
   --color-border: var(--color-ivory-200);
   --color-text-primary: var(--color-navy-900);
   --color-text-secondary: var(--color-slate-600);
-  --color-text-muted: var(--color-slate-400);
+  --color-text-muted: var(--color-slate-500);
   --color-brand: var(--color-navy-800);
   --color-brand-strong: var(--color-navy-950);
 
@@ -206,3 +209,14 @@ header[data-home-dark] button:has(>svg.lucide-bell){color:#fff}
 .etnara-banner-actions button{background:#F7F4EC;color:var(--color-navy-950);border-color:transparent}
 .etnara-banner-actions button:hover{background:#fff}
 .etnara-banner-actions button:disabled{opacity:.55}
+
+/* N5D (WCAG 2.2 · 2.4.11 «Foco no tapado»): al tabular, el navegador desplaza el control enfocado fuera del encabezado fijo
+   y de la barra inferior flotante. Los márgenes cubren el encabezado más alto (72 px + aviso de demostración) y la barra
+   inferior (≈ 76 px + el área segura del teléfono). Desde 1024 px no hay barra inferior en Administración ni en Central. */
+html {
+  scroll-padding-top: calc(var(--demo-banner-offset, 0px) + 5.5rem);
+  scroll-padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 6.5rem);
+}
+@media (min-width: 1024px) {
+  html:has([data-portal="admin"]), html:has([data-portal="platform"]) { scroll-padding-bottom: 1rem; }
+}

@@ -1,16 +1,17 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { LanguageSwitcher } from "@/features/i18n/LanguageSwitcher";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeftRight, Languages, LogOut, Settings, TriangleAlert } from "lucide-react";
 import { Avatar } from "@/components/ui";
 
-function useDismiss(open: boolean, close: () => void) {
+function useDismiss(open: boolean, close: () => void, trigger: { current: HTMLButtonElement | null }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
     const down = (e: MouseEvent | TouchEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) close(); };
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
+    // N5D (WCAG 2.4.3): con Esc el foco vuelve al botón que abrió el panel (no se pierde en la página).
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") { close(); trigger.current?.focus(); } };
     document.addEventListener("mousedown", down);
     document.addEventListener("touchstart", down);
     document.addEventListener("keydown", key);
@@ -19,11 +20,14 @@ function useDismiss(open: boolean, close: () => void) {
       document.removeEventListener("touchstart", down);
       document.removeEventListener("keydown", key);
     };
-  }, [open, close]);
+  }, [open, close, trigger]);
   return ref;
 }
 
 /**
+ * N5D: es un panel que se despliega (patrón «disclosure» de WAI-ARIA), no un `role="menu"`: no ofrece la navegación con
+ * flechas que ese rol promete y contiene textos y el selector de idioma (axe: aria-required-children). Todo mide 44 px.
+ *
  * Menú de la cuenta desde el encabezado (avatar), igual en los tres portales:
  * Configuración y Cerrar sesión (y Cambiar organización si hay varias).
  * `logoutWarning`: si hay algo pendiente (p. ej. registros sin enviar), se pide
@@ -45,10 +49,12 @@ export function AccountMenu({ userLabel, roleLabel, settingsTo, onLogout, canSwi
   const [confirming, setConfirming] = useState(false);
   const [discarding, setDiscarding] = useState(false);
   const close = () => { setOpen(false); setConfirming(false); setDiscarding(false); };
-  const ref = useDismiss(open, close);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const panelId = useId();
+  const ref = useDismiss(open, close, trigger);
   const navigate = useNavigate();
   const { t } = useTranslation("shell");
-  const item = "flex min-h-10 w-full items-center gap-3 rounded-[10px] px-3 text-left text-sm";
+  const item = "flex min-h-11 w-full items-center gap-3 rounded-[10px] px-3 text-left text-sm";
 
   function logout() {
     if (logoutWarning && !confirming) { setConfirming(true); return; }
@@ -64,9 +70,10 @@ export function AccountMenu({ userLabel, roleLabel, settingsTo, onLogout, canSwi
   }
 
   return (
-    <div ref={ref} className="relative">
-      <button type="button" onClick={() => (open ? close() : setOpen(true))} aria-expanded={open} aria-haspopup="menu" aria-label={t("account.menu")}
-        className={`flex items-center gap-2.5 rounded-[10px] p-1 hover:bg-[var(--color-text-primary)]/5 ${showDetailsFrom === "xl" ? "xl:pr-2.5" : ""}`}>
+    // N5D (WCAG 2.4.11): si el foco sale del panel con el tabulador, se cierra (no tapa lo que se enfoca después).
+    <div ref={ref} className="relative" onBlur={(e) => { if (open && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) close(); }}>
+      <button ref={trigger} type="button" onClick={() => (open ? close() : setOpen(true))} aria-expanded={open} aria-controls={panelId} aria-label={t("account.menu")}
+        className={`flex min-h-11 min-w-11 items-center justify-center gap-2.5 rounded-[10px] p-[5px] hover:bg-[var(--color-text-primary)]/5 ${showDetailsFrom === "xl" ? "xl:pr-2.5" : ""}`}>
         <Avatar name={userLabel} size={34} />
         {showDetailsFrom === "xl" && (
           <span className="hidden max-w-[180px] text-left leading-tight xl:block">
@@ -76,15 +83,15 @@ export function AccountMenu({ userLabel, roleLabel, settingsTo, onLogout, canSwi
         )}
       </button>
       {open && (
-        <div role="menu" className="absolute right-0 top-full z-[var(--z-overlay)] mt-2 w-[min(280px,calc(100vw-2rem))] rounded-[12px] border border-[var(--color-border)] bg-[var(--color-surface)] p-1.5 shadow-[var(--shadow-raised)]">
+        <div id={panelId} className="absolute right-0 top-full z-[var(--z-overlay)] mt-2 w-[min(280px,calc(100vw-2rem))] rounded-[12px] border border-[var(--color-border)] bg-[var(--color-surface)] p-1.5 shadow-[var(--shadow-raised)]">
           <p className="truncate px-3 pb-2 pt-2 text-xs text-[var(--color-text-muted)]">{userLabel}</p>
           {canSwitchOrganization && (
-            <button role="menuitem" type="button" onClick={() => { close(); navigate("/select-organization"); }} className={`${item} hover:bg-[var(--color-ivory-100)] md:hidden`}>
+            <button type="button" onClick={() => { close(); navigate("/select-organization"); }} className={`${item} hover:bg-[var(--color-ivory-100)] md:hidden`}>
               <ArrowLeftRight size={16} aria-hidden />{t("account.switchOrganization")}
             </button>
           )}
           {settingsTo && (
-          <button role="menuitem" type="button" onClick={() => { close(); navigate(settingsTo); }} className={`${item} hover:bg-[var(--color-ivory-100)]`}>
+          <button type="button" onClick={() => { close(); navigate(settingsTo); }} className={`${item} hover:bg-[var(--color-ivory-100)]`}>
             <Settings size={16} aria-hidden />{t("account.settings")}
           </button>
           )}
@@ -98,13 +105,13 @@ export function AccountMenu({ userLabel, roleLabel, settingsTo, onLogout, canSwi
               <TriangleAlert size={15} aria-hidden className="mt-0.5 shrink-0" />{logoutWarning}
             </p>
           )}
-          <button role="menuitem" type="button" onClick={logout} className={`${item} text-[var(--color-danger-700)] hover:bg-[var(--color-danger-100)]`}>
+          <button type="button" onClick={logout} className={`${item} text-[var(--color-danger-700)] hover:bg-[var(--color-danger-100)]`}>
             <LogOut size={16} aria-hidden />{confirming ? (onDiscardAndLogout ? t("account.confirmLogoutKeep") : t("account.confirmLogout")) : t("account.logout")}
           </button>
           {confirming && logoutWarning && onDiscardAndLogout && (
             <>
               {discarding && <p role="alert" className="mx-1 my-1 rounded-[10px] bg-[var(--color-danger-100)] p-2.5 text-xs text-[var(--color-danger-700)]">{t("account.discardWarning")}</p>}
-              <button role="menuitem" type="button" data-testid="discard-and-logout" onClick={discardAndLogout} className={`${item} text-[var(--color-text-secondary)] hover:bg-[var(--color-ivory-100)]`}>
+              <button type="button" data-testid="discard-and-logout" onClick={discardAndLogout} className={`${item} text-[var(--color-text-secondary)] hover:bg-[var(--color-ivory-100)]`}>
                 <TriangleAlert size={16} aria-hidden />{discarding ? t("account.confirmDiscard") : t("account.discardAndLogout")}
               </button>
             </>

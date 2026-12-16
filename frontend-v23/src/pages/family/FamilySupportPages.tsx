@@ -62,9 +62,9 @@ export function FamilyActivityPage() {
   return (
     <div className="space-y-5">
       <section>
-        <p className="text-sm font-medium text-[#66845f]">Cuidado</p>
+        <p className="text-sm font-medium text-[#55734e]">Cuidado</p>
         <h1 className="mt-1 font-display text-[2rem] leading-tight text-[#102b57]">Actividad de hoy</h1>
-        <p className="mt-1 text-sm text-[#667085]">Actualizaciones compartidas sobre el cuidado de tu familiar.</p>
+        <p className="mt-1 text-sm text-[#5d6678]">Actualizaciones compartidas sobre el cuidado de tu familiar.</p>
       </section>
 
       <section className="rounded-[22px] bg-[#102b57] px-5 py-4 text-white shadow-sm">
@@ -77,16 +77,16 @@ export function FamilyActivityPage() {
 
       {today.length === 0 ? (
         <div className="rounded-[22px] border border-[#102b57]/10 bg-white p-6 text-center shadow-[0_8px_28px_rgba(16,43,87,.05)]">
-          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-[#eef3e9] text-[#66845f]"><Clock3 size={20} /></div>
+          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-[#eef3e9] text-[#55734e]"><Clock3 size={20} /></div>
           <h2 className="mt-3 font-display text-xl text-[#102b57]">Todavía no hay actualizaciones hoy</h2>
-          <p className="mt-1 text-sm text-[#667085]">Cuando el equipo registre actividad autorizada, aparecerá aquí.</p>
+          <p className="mt-1 text-sm text-[#5d6678]">Cuando el equipo registre actividad autorizada, aparecerá aquí.</p>
         </div>
       ) : (
         <section className="overflow-hidden rounded-[22px] border border-[#102b57]/10 bg-white px-4 shadow-[0_8px_28px_rgba(16,43,87,.05)]">
           {today.map((item, index) => (
             <article key={item.id} className={`flex gap-3 py-4 ${index ? "border-t border-[#102b57]/8" : ""}`}>
               <div className="flex flex-col items-center">
-                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#eef3e9] text-[#66845f]"><CheckCircle2 size={17} /></div>
+                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#eef3e9] text-[#55734e]"><CheckCircle2 size={17} /></div>
                 {index < today.length - 1 ? <div className="mt-1 w-px flex-1 bg-[#102b57]/10" /> : null}
               </div>
               <div className="min-w-0 flex-1">
@@ -94,8 +94,8 @@ export function FamilyActivityPage() {
                   <h2 className="font-medium text-[#173154]">{item.title}</h2>
                   <time className="shrink-0 text-xs text-[#98a2b3]">{new Date(item.occurredAt).toLocaleTimeString("es-PR", { hour: "numeric", minute: "2-digit" })}</time>
                 </div>
-                <p className="mt-1 text-sm leading-6 text-[#667085]">{item.summary}</p>
-                {item.caregiver.displayName ? <p className="mt-2 text-xs font-medium text-[#66845f]">{item.caregiver.displayName}</p> : null}
+                <p className="mt-1 text-sm leading-6 text-[#5d6678]">{item.summary}</p>
+                {item.caregiver.displayName ? <p className="mt-2 text-xs font-medium text-[#55734e]">{item.caregiver.displayName}</p> : null}
                 {organizationId && photos.some((photo) => photo.itemId === item.id) && (
                   <FamilyPhotoThumb organizationId={organizationId} photo={photos.find((photo) => photo.itemId === item.id)!} onOpen={photoViewer.open} className="mt-3 w-full max-w-[16rem]" />
                 )}
@@ -145,9 +145,9 @@ export function FamilyProfilePage() {
   return (
     <div className="space-y-5">
       <section>
-        <p className="text-sm font-medium text-[#66845f]">Más</p>
+        <p className="text-sm font-medium text-[#55734e]">Más</p>
         <h1 className="mt-1 font-display text-[2rem] leading-tight text-[#102b57]">Perfil y equipo</h1>
-        <p className="mt-1 text-sm text-[#667085]">Tu cuenta y la información autorizada del equipo de cuidado.</p>
+        <p className="mt-1 text-sm text-[#5d6678]">Tu cuenta y la información autorizada del equipo de cuidado.</p>
         <GuideLink to={FAMILY_GUIDE_PATH} className="mt-2" />
       </section>
 
@@ -168,11 +168,11 @@ export function FamilyProfilePage() {
         <h2 className="mb-3 font-display text-xl text-[#102b57]">Equipo de cuidado</h2>
         <Card className="rounded-[22px] border-[#102b57]/10 shadow-[0_8px_28px_rgba(16,43,87,.05)]">
           <div className="mb-4 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2"><ShieldCheck size={20} className="text-[#66845f]" /><p className="font-medium text-[#173154]">Cuidador asignado</p></div>
+            <div className="flex items-center gap-2"><ShieldCheck size={20} className="text-[#55734e]" /><p className="font-medium text-[#173154]">Cuidador asignado</p></div>
             {caregiver && caregiver.credentials.length > 0 && <Badge tone="success">Verificado por la agencia</Badge>}
           </div>
           {caregiver === undefined ? <Skeleton className="h-24" /> : caregiver === null ? (
-            <p className="text-sm text-[#667085]">No hay cuidador asignado actualmente.</p>
+            <p className="text-sm text-[#5d6678]">No hay cuidador asignado actualmente.</p>
           ) : (
             <>
               <div className="flex items-center gap-3 rounded-2xl bg-[#f8f5ee] p-3">
@@ -181,7 +181,7 @@ export function FamilyProfilePage() {
               </div>
               {caregiver.credentials.length > 0 ? <div className="mt-4 divide-y divide-[#102b57]/10">{caregiver.credentials.map((credential) => (
                 <div key={credential.typeCode} className="flex items-center gap-2 py-3 first:pt-0 last:pb-0">
-                  <CheckCircle2 size={17} className="shrink-0 text-[#66845f]" />
+                  <CheckCircle2 size={17} className="shrink-0 text-[#55734e]" />
                   <div className="flex-1"><p className="text-sm text-[#173154]">{credential.typeName}</p>{credential.expiresAt && <p className="text-xs text-[#98a2b3]">Vigente hasta {new Date(`${credential.expiresAt}T00:00:00`).toLocaleDateString("es-PR")}</p>}</div>
                 </div>
               ))}</div> : null}

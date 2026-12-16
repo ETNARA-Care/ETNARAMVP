@@ -31,7 +31,7 @@ import { RequireProfile, useProfessional } from "./ProfessionalPages";
 const tokenOrThrow = () => { const t = getToken(); if (!t) throw { status: 401 }; return t; };
 
 function Spinner() {
-  return <div className="flex min-h-[30vh] items-center justify-center"><div className="h-8 w-8 animate-spin rounded-full border-2 border-[var(--color-navy-800)] border-t-transparent" aria-label="Cargando" /></div>;
+  return <div className="flex min-h-[30vh] items-center justify-center"><div className="h-8 w-8 animate-spin rounded-full border-2 border-[var(--color-navy-800)] border-t-transparent" role="status" aria-label="Cargando" /></div>;
 }
 
 type Load<T> = { state: "loading" } | { state: "off" } | { state: "error"; offline: boolean; message: string; notFound: boolean } | { state: "ready"; data: T };

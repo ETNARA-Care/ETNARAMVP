@@ -67,7 +67,7 @@ export function ActivityPhotoThumb({ organizationId, photo, title, onRemoved, on
           ? <img src={url} alt={t("caregiver.photoOf", { title })} className="h-full w-full object-cover" draggable={false} />
           : failed
             ? <ImageOff size={22} aria-label={t("caregiver.unavailable")} className="text-[var(--color-text-muted)]" />
-            : <span className="h-full w-full animate-pulse bg-[var(--color-ivory-200)]" aria-label={t("caregiver.loading")} />}
+            : <span className="h-full w-full animate-pulse bg-[var(--color-ivory-200)]" role="img" aria-label={t("caregiver.loading")} />}
       </div>
       <figcaption className="flex flex-col gap-1.5 p-2">
         <span className="truncate text-[var(--text-caption)] font-medium text-[var(--color-text-primary)]">{title}</span>
