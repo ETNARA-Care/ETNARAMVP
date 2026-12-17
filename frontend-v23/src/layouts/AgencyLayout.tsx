@@ -1,7 +1,8 @@
 import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
 import { usePhotoMode } from "@/features/activityPhotos/usePhotoMode";
 import { useTranslation } from "react-i18next";
-import { BedDouble, Camera, HeartHandshake, Home, LayoutDashboard, Users, UserCog, CalendarRange, AlertTriangle, BadgeCheck, Bot, MessageCircle, ShieldCheck, Settings, TrendingUp, DollarSign, Siren, ClipboardCheck, ClipboardList, FileBarChart, BookOpen, BriefcaseBusiness, Landmark, FileSignature } from "lucide-react";
+import { BedDouble, Camera, HeartHandshake, Home, LayoutDashboard, Users, UserCog, CalendarRange, AlertTriangle, BadgeCheck, Bot, MessageCircle, ShieldCheck, Settings, TrendingUp, DollarSign, Siren, ClipboardCheck, ClipboardList, FileBarChart, BookOpen, BriefcaseBusiness, Landmark, FileSignature, Network } from "lucide-react";
+import { AGENCY_NETWORK_BASE, canAdministerNetwork } from "@/auth/products";
 import { useAuth } from "@/auth/AuthProvider";
 import { RoleTermsGate } from "@/features/contracts/RoleTermsGate";
 import { hasOrgFeature } from "@/auth/orgFeatures";
@@ -15,13 +16,15 @@ import { AdminMobileNav } from "@/layouts/admin/AdminMobileNav";
 import type { AdminNavGroup, AdminNavItem } from "@/layouts/admin/adminNav";
 /* Navegación del Portal Administrativo. Solo rutas que ya existen en App.tsx. */
 // Labels are catalog keys (shell:agency.items.*); translated when rendered.
-type NavKey = Omit<AdminNavItem, "label"> & { k: "overview" | "home" | "practiceHome" | "clients" | "documents" | "compliance" | "workers" | "shifts" | "smartmatch" | "planning" | "timesheets" | "finance" | "operations" | "residents" | "quality" | "incidents" | "photos" | "messages" | "agents" | "settings" | "contracts" | "residentialPanel" | "residentialEstablishments" | "residentialSchedule" | "residentialAttendance" | "residentialAssignments" | "residentialReports" | "residentialGuide" | "staffHours" };
+type NavKey = Omit<AdminNavItem, "label"> & { k: "overview" | "home" | "practiceHome" | "clients" | "documents" | "compliance" | "workers" | "shifts" | "smartmatch" | "network" | "planning" | "timesheets" | "finance" | "operations" | "residents" | "quality" | "incidents" | "photos" | "messages" | "agents" | "settings" | "contracts" | "residentialPanel" | "residentialEstablishments" | "residentialSchedule" | "residentialAttendance" | "residentialAssignments" | "residentialReports" | "residentialGuide" | "staffHours" };
 const OPERATION: NavKey[] = [
  { to: "/agency", end: true, icon: LayoutDashboard, k: "overview" },
  { to: "/agency/compliance", icon: ShieldCheck, k: "compliance" },
  { to: "/agency/workers", icon: UserCog, k: "workers" },
  { to: "/agency/shifts", icon: CalendarRange, k: "shifts" },
  { to: "/agency/smartmatch", icon: BriefcaseBusiness, k: "smartmatch" },
+ // N3 · ETNARA Network: solo administración y solo si la organización tiene Network (backend 197/198).
+ { to: AGENCY_NETWORK_BASE, icon: Network, k: "network" },
  { to: "/agency/planning", icon: TrendingUp, k: "planning" },
  { to: "/agency/timesheets", icon: DollarSign, k: "timesheets" },
  { to: "/agency/finance", icon: Landmark, k: "finance" },
@@ -100,6 +103,7 @@ export function AgencyLayout() {
  // Horas y facturación y SmartMatch: solo administradores (backend 085/096). El supervisor no ve los enlaces.
  // SmartMatch además solo para la agencia piloto (backend 108).
  const smartMatch = hasOrgFeature(activeOrganization?.features, "SMARTMATCH");
+ const networkAdmin = canAdministerNetwork(activeOrganization, roles);
  // Finanzas (119): solo administradores y solo con FINANZAS activado por ETNARA central.
  const finance = hasOrgFeature(activeOrganization?.features, "FINANZAS");
  // Fotos de actividades (E2): solo con ACTIVITY_PHOTOS y solo administración y supervisión (D5-B).
@@ -122,6 +126,7 @@ export function AgencyLayout() {
    (!residential || !isHiddenForResidential(item.to)) &&
    (roles.includes("ORGANIZATION_ADMIN") || (item.to !== "/agency/timesheets" && item.to !== "/agency/smartmatch" && item.to !== "/agency/finance"))
    && (smartMatch || item.to !== "/agency/smartmatch")
+   && (networkAdmin || item.to !== AGENCY_NETWORK_BASE)
    && (finance || item.to !== "/agency/finance")
    && (photos || item.to !== "/agency/photos")
    && (residentialSchedule || item.to !== RESIDENTIAL_SCHEDULE_PATH)

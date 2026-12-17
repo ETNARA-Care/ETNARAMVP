@@ -68,13 +68,13 @@ function ActivityList({ items, organizationId, testId }: { items: FamilyTimeline
           const photo = photos.find((p) => p.itemId === item.id);
           return (
             <li key={item.id} className="flex gap-3 py-3">
-              <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#eef3e9] text-[#66845f]"><Clock3 size={15} aria-hidden /></div>
+              <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#eef3e9] text-[#55734e]"><Clock3 size={15} aria-hidden /></div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-start justify-between gap-3">
                   <p className="font-medium text-[#173154]">{text.title}</p>
-                  <time className="shrink-0 text-xs text-[#667085]">{new Date(item.occurredAt).toLocaleString(locale(i18n.resolvedLanguage), { dateStyle: "short", timeStyle: "short" })}</time>
+                  <time className="shrink-0 text-xs text-[#5d6678]">{new Date(item.occurredAt).toLocaleString(locale(i18n.resolvedLanguage), { dateStyle: "short", timeStyle: "short" })}</time>
                 </div>
-                <p className="mt-0.5 text-sm text-[#667085] [overflow-wrap:anywhere]">{text.summary}</p>
+                <p className="mt-0.5 text-sm text-[#5d6678] [overflow-wrap:anywhere]">{text.summary}</p>
                 {item.caregiver.displayName && <p className="mt-1 text-xs font-medium text-[#486d48]">{t("family.author", { name: item.caregiver.displayName, role: role ?? t("family.roleUnknown") })}</p>}
                 {photo && <FamilyPhotoThumb organizationId={organizationId} photo={photo} onOpen={viewer.open} className="mt-3 w-full max-w-[16rem]" />}
               </div>
@@ -116,13 +116,13 @@ export function ResidentialFamilyHome() {
       <section className="rounded-[22px] border border-[#102b57]/10 bg-white p-4 shadow-[0_8px_28px_rgba(16,43,87,.05)]">
         <div className="mb-1 flex items-center justify-between gap-2">
           <h2 className="font-display text-xl text-[#102b57]">{t("family.todayTitle")}</h2>
-          <Link to="/family/activity" className="text-sm font-medium text-[#486d48]">{t("family.seeAll")}</Link>
+          <Link to="/family/activity" className="inline-flex min-h-11 items-center text-sm font-medium text-[#486d48]">{t("family.seeAll")}</Link>
         </div>
-        {today.length === 0 ? <p className="py-3 text-sm text-[#667085]">{t("family.todayEmpty")}</p>
+        {today.length === 0 ? <p className="py-3 text-sm text-[#5d6678]">{t("family.todayEmpty")}</p>
           : <ActivityList items={today.slice(0, 5)} organizationId={r.organizationId} testId="residential-family-today" />}
       </section>
       {photosOn && <PhotoReceiptCard name={familyRecipientName(r)} receipt={photoReceipt.receipt} state={photoReceipt.state} decide={photoReceipt.decide} onChanged={() => void load()} />}
-      <p className="px-1 text-xs leading-5 text-[#667085]">{t("family.privacyNote")}</p>
+      <p className="px-1 text-xs leading-5 text-[#5d6678]">{t("family.privacyNote")}</p>
       <GuideLink to={FAMILY_GUIDE_PATH} className="px-1" />
     </div>
   );
@@ -139,13 +139,13 @@ export function ResidentialFamilyActivity() {
       <section>
         <p className="text-sm font-medium text-[#486d48]">{familyRecipientName(state.recipient)}</p>
         <h1 className="mt-1 font-display text-[2rem] leading-tight text-[#102b57]">{t("family.historyTitle")}</h1>
-        <p className="mt-1 text-sm text-[#667085]">{t("family.historyDetail")}</p>
+        <p className="mt-1 text-sm text-[#5d6678]">{t("family.historyDetail")}</p>
       </section>
       <section className="rounded-[22px] border border-[#102b57]/10 bg-white px-4 shadow-[0_8px_28px_rgba(16,43,87,.05)]">
-        {state.items.length === 0 ? <p className="py-6 text-center text-sm text-[#667085]">{t("family.historyEmpty")}</p>
+        {state.items.length === 0 ? <p className="py-6 text-center text-sm text-[#5d6678]">{t("family.historyEmpty")}</p>
           : <ActivityList items={state.items} organizationId={state.recipient.organizationId} testId="residential-family-history" />}
       </section>
-      <p className="px-1 text-xs leading-5 text-[#667085]">{t("family.privacyNote")}</p>
+      <p className="px-1 text-xs leading-5 text-[#5d6678]">{t("family.privacyNote")}</p>
     </div>
   );
 }
@@ -188,10 +188,10 @@ export function ResidentialFamilyMessages() {
       <section>
         <p className="text-sm font-medium text-[#486d48]">{familyRecipientName(recipient)}</p>
         <h1 className="mt-1 font-display text-[2rem] leading-tight text-[#102b57]">{t("family.messagesTitle")}</h1>
-        <p className="mt-1 text-sm text-[#667085]">{t("family.messagesDetail")}</p>
+        <p className="mt-1 text-sm text-[#5d6678]">{t("family.messagesDetail")}</p>
       </section>
       <section className="rounded-[22px] border border-[#102b57]/10 bg-white p-4 shadow-[0_8px_28px_rgba(16,43,87,.05)]">
-        {!current ? <Skeleton className="h-24" /> : current.messages.length === 0 ? <p className="py-3 text-sm text-[#667085]">{t("family.messagesEmpty")}</p> : (
+        {!current ? <Skeleton className="h-24" /> : current.messages.length === 0 ? <p className="py-3 text-sm text-[#5d6678]">{t("family.messagesEmpty")}</p> : (
           <ul className="flex flex-col gap-2" data-testid="residential-family-thread">
             {current.messages.map((m) => {
               const mine = m.sender_user_id === user?.id;
@@ -210,7 +210,7 @@ export function ResidentialFamilyMessages() {
           <div className="flex justify-end"><Button icon={<Send size={16} aria-hidden />} disabled={sending || !current || !body.trim()} onClick={() => void send()}>{t("family.send")}</Button></div>
         </div>
       </section>
-      <p className="px-1 text-xs leading-5 text-[#667085]">{t("family.messagesNote")}</p>
+      <p className="px-1 text-xs leading-5 text-[#5d6678]">{t("family.messagesNote")}</p>
     </div>
   );
 }
