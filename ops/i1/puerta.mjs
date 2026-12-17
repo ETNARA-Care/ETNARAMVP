@@ -14,24 +14,47 @@ import { extname, join, normalize } from "node:path";
 
 const env = process.env;
 const req = (k) => { const v = env[k]; if (!v) throw new Error(`Falta la variable ${k}`); return v; };
+const LOCAL = env.I1_LOCAL === "si"; // solo pruebas locales: permite 127.0.0.1 y un directorio de datos sin volumen
+// Destinos internos: solo la red privada de I1 (o 127.0.0.1 en prueba local). Nunca un dominio público.
+function destinoInterno(k) {
+  let u; try { u = new URL(req(k)); } catch { throw new Error(`${k} no es una URL válida`); }
+  const okHost = u.hostname.endsWith(".railway.internal") || (LOCAL && u.hostname === "127.0.0.1");
+  if (u.protocol !== "http:" || !okHost) throw new Error(`${k} debe apuntar a la red privada de I1 (http://*.railway.internal)`);
+  return u;
+}
+// Fechas: solo ISO 8601 con zona; una fecha mal escrita detiene el arranque (nunca falla en abierto).
+const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
+function fecha(k, obligatoria) {
+  const v = env[k];
+  if (!v) { if (obligatoria) throw new Error(`Falta la variable ${k}`); return null; }
+  const t = Date.parse(v);
+  if (!ISO.test(v) || !Number.isFinite(t)) throw new Error(`${k} debe ser una fecha ISO 8601 con zona horaria`);
+  return t;
+}
+function json(k, def) {
+  try { return JSON.parse(env[k] ?? def); } catch { throw new Error(`${k} no es JSON válido`); } // sin citar el contenido
+}
 const PORT = Number(env.PORT ?? 8080);
-const BACKEND = new URL(req("I1_BACKEND_URL"));
-const BUZON = env.I1_BUZON_URL ? new URL(env.I1_BUZON_URL) : null;
+const BACKEND = destinoInterno("I1_BACKEND_URL");
+const BUZON = env.I1_BUZON_URL ? destinoInterno("I1_BUZON_URL") : null;
 const BUZON_TOKEN = env.I1_BUZON_TOKEN ?? "";
 const CLAVE = Buffer.from(req("I1_SESION_CLAVE"), "base64");
 if (CLAVE.length < 32) throw new Error("I1_SESION_CLAVE debe tener al menos 32 bytes (base64)");
 const STATIC_DIR = env.STATIC_DIR ?? "/srv/app";
 const DATOS_DIR = env.I1_DATOS_DIR ?? "/datos";
 const SESION_HORAS = Number(env.I1_SESION_HORAS ?? 72);
-const FIN = env.I1_FIN ? Date.parse(env.I1_FIN) : Infinity; // fecha de eliminación: ninguna sesión dura más
-const VALIDAS_DESDE = env.I1_SESIONES_VALIDAS_DESDE ? Date.parse(env.I1_SESIONES_VALIDAS_DESDE) : 0;
+const FIN = fecha("I1_FIN", true); // fecha de eliminación de I1: ninguna sesión dura más
+const VALIDAS_DESDE = fecha("I1_SESIONES_VALIDAS_DESDE", false) ?? 0;
+if (!(SESION_HORAS > 0 && SESION_HORAS <= 168)) throw new Error("I1_SESION_HORAS debe estar entre 1 y 168");
 const REVOCADAS = new Set((env.I1_REVOCADAS ?? "").split(",").map((s) => s.trim()).filter(Boolean));
-const INVITACIONES = JSON.parse(env.I1_INVITACIONES ?? "[]").map((i) => ({ id: String(i.id), h: Buffer.from(String(i.h), "hex"), caduca: Date.parse(i.caduca) }));
-for (const i of INVITACIONES) if (i.h.length !== 32 || !Number.isFinite(i.caduca) || !/^[a-z0-9-]{1,40}$/.test(i.id)) throw new Error(`Invitación mal formada: ${i.id}`);
-const CUENTAS = JSON.parse(env.I1_CUENTAS ?? "[]");
+const INVITACIONES = json("I1_INVITACIONES", "[]").map((i) => ({ id: String(i.id), h: Buffer.from(String(i.h), "hex"), caduca: Date.parse(i.caduca) }));
+for (const i of INVITACIONES) if (i.h.length !== 32 || !Number.isFinite(i.caduca) || !/^[a-z0-9-]{1,40}$/.test(i.id)) throw new Error("Hay una invitación mal formada en I1_INVITACIONES");
+const CUENTAS = json("I1_CUENTAS", "[]");
 const COOKIE = "__Host-i1_sesion";
 
 mkdirSync(DATOS_DIR, { recursive: true });
+// El uso único depende de este directorio: debe ser un volumen (otro dispositivo que la raíz). Si no, no arranca.
+if (!LOCAL && statSync(DATOS_DIR).dev === statSync("/").dev) throw new Error(`${DATOS_DIR} no es un volumen: el uso único de las invitaciones no sobreviviría a un reinicio`);
 const USADAS_FILE = join(DATOS_DIR, "invitaciones-usadas.txt");
 const usadas = new Set(existsSync(USADAS_FILE) ? readFileSync(USADAS_FILE, "utf8").split("\n").map((l) => l.split(" ")[0]).filter(Boolean) : []);
 function marcarUsada(id) {
@@ -90,8 +113,12 @@ const fallidos = new Map(); // ip -> marcas de tiempo de canjes FALLIDOS (un can
 const VENTANA_MS = 10 * 60_000, MAX_FALLIDOS = 30;
 const recientes = (ip) => (fallidos.get(ip) ?? []).filter((t) => Date.now() - t < VENTANA_MS);
 const bloqueado = (ip) => recientes(ip).length >= MAX_FALLIDOS;
-function anotarFallo(ip) { const l = recientes(ip); l.push(Date.now()); fallidos.set(ip, l); if (fallidos.size > 5000) fallidos.clear(); }
-const ipCliente = (req) => String(req.headers["x-forwarded-for"] ?? req.socket.remoteAddress ?? "").split(",")[0].trim();
+function anotarFallo(ip) {
+  const l = recientes(ip); l.push(Date.now()); fallidos.delete(ip); fallidos.set(ip, l);
+  while (fallidos.size > 5000) fallidos.delete(fallidos.keys().next().value); // expulsa el más antiguo, nunca vacía
+}
+// El borde de Railway AÑADE la IP real al final de X-Forwarded-For: lo de la izquierda lo controla el cliente.
+const ipCliente = (req) => String(req.headers["x-forwarded-for"] ?? req.socket.remoteAddress ?? "").split(",").map((s) => s.trim()).filter(Boolean).at(-1) ?? "";
 
 let cerrojo = Promise.resolve(); // canje de invitaciones de uno en uno: dos peticiones simultáneas no pueden gastar la misma
 async function canjear(req, res) {
@@ -122,14 +149,19 @@ async function canjear(req, res) {
 }
 
 // -------------------------------------------------------------------------------------------------- reenvío a /api
+const SALTO = new Set(["connection", "keep-alive", "proxy-connection", "transfer-encoding", "te", "trailer", "upgrade", "proxy-authorization", "proxy-authenticate"]);
 function reenviar(req, res, destino, ruta) {
   const cabeceras = { ...req.headers };
   delete cabeceras.cookie; // la cookie de la puerta nunca llega al backend
   delete cabeceras.host;
   const prev = req.headers["x-forwarded-for"];
   cabeceras["x-forwarded-for"] = prev ? `${prev}, ${req.socket.remoteAddress}` : String(req.socket.remoteAddress ?? "");
+  for (const k of SALTO) delete cabeceras[k];
   const p = httpRequest({ hostname: destino.hostname, port: destino.port, method: req.method, path: ruta, headers: { ...cabeceras, host: destino.host } }, (r) => {
-    const h = { ...r.headers, ...SEGURIDAD }; delete h["set-cookie"];
+    const h = {};
+    for (const [k, v] of Object.entries(r.headers)) if (!SALTO.has(k) && k !== "set-cookie") h[k.toLowerCase()] = v;
+    for (const [k, v] of Object.entries(SEGURIDAD)) h[k.toLowerCase()] = v; // las de la puerta mandan (sin duplicados)
+    h["cache-control"] ??= "no-store";
     res.writeHead(r.statusCode ?? 502, h);
     r.pipe(res);
   });
@@ -164,6 +196,7 @@ function inicio(res, s) {
   const hasta = new Date(s.exp).toISOString().slice(0, 16).replace("T", " ");
   enviar(res, 200, pagina("ETNARA Network · I1", `<h1>ETNARA Network · I1</h1><p>Entorno aislado de validación privada, solo con datos ficticios. Tu sesión de esta puerta vale hasta ${esc(hasta)} UTC.</p><p><a class="b" href="/">Abrir ETNARA</a><a class="b" href="/i1/cuentas">Cuentas ficticias</a><a class="b" href="/i1/buzon">Buzón de laboratorio</a></p><form method="post" action="/i1/salir"><button type="submit">Cerrar la sesión de la puerta</button></form>`), "text/html; charset=utf-8", { "Content-Security-Policy": CSP_I1 });
 }
+const SW_BAJA = `self.addEventListener("install",function(){self.skipWaiting();});self.addEventListener("activate",function(e){e.waitUntil(caches.keys().then(function(k){return Promise.all(k.map(function(n){return caches.delete(n);}));}).then(function(){return self.registration.unregister();}).then(function(){return self.clients.matchAll();}).then(function(c){c.forEach(function(x){x.navigate(x.url);});}));});`;
 const PAGINA_ENTRAR = pagina("Entrar", `<p id="m">Comprobando el enlace…</p><script src="/entrar.js"></script>`);
 const ENTRAR_JS = `(function(){var t=location.hash.slice(1);history.replaceState(null,"",location.pathname);var m=document.getElementById("m");if(!t){m.textContent="Abre el enlace completo que recibiste.";return;}fetch("/entrar",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token:t}),credentials:"same-origin"}).then(function(r){if(r.status===204){location.replace("/i1/inicio");}else{m.textContent=r.status===429?"Demasiados intentos. Espera 10 minutos.":"Este enlace no es válido, ya se usó o caducó. Pide uno nuevo.";}}).catch(function(){m.textContent="Sin conexión. Inténtalo de nuevo.";});})();`;
 
@@ -175,8 +208,12 @@ function estatico(req, res, ruta) {
   let f = join(STATIC_DIR, rel);
   if (!f.startsWith(STATIC_DIR)) return noEncontrado(res);
   let st = null; try { st = statSync(f); } catch { /* no existe */ }
-  if (!st || st.isDirectory()) { f = join(STATIC_DIR, "index.html"); try { st = statSync(f); } catch { return noEncontrado(res); } }
-  const inmutable = rel.startsWith("/assets/");
+  if (!st || st.isDirectory()) {
+    // Solo las rutas de la aplicación (sin extensión) caen en index.html; un archivo que falta es 404 (nunca en caché).
+    if (extname(rel) !== "") return noEncontrado(res);
+    f = join(STATIC_DIR, "index.html"); try { st = statSync(f); } catch { return noEncontrado(res); }
+  }
+  const inmutable = rel.startsWith("/assets/") && f !== join(STATIC_DIR, "index.html");
   res.writeHead(200, { ...SEGURIDAD, "Content-Type": TIPOS[extname(f)] ?? "application/octet-stream", "Content-Length": st.size,
     "Cache-Control": inmutable ? "private, max-age=31536000, immutable" : "no-cache" });
   if (req.method === "HEAD") return res.end();
@@ -189,7 +226,7 @@ const servidor = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://i1.invalid");
     const ruta = url.pathname;
     // Salud para Railway: solo con el Host interno de su comprobación (desde internet ese Host no llega a este dominio).
-    if (ruta === "/i1/salud" && String(req.headers.host ?? "").startsWith("healthcheck.railway.app")) return enviar(res, 200, "ok");
+    if (ruta === "/i1/salud" && String(req.headers.host ?? "").split(":")[0] === "healthcheck.railway.app") return enviar(res, 200, "ok");
     if (ruta === "/entrar" && req.method === "GET") return enviar(res, 200, PAGINA_ENTRAR, "text/html; charset=utf-8", { "Content-Security-Policy": CSP_I1 });
     if (ruta === "/entrar.js" && req.method === "GET") return enviar(res, 200, ENTRAR_JS, "text/javascript; charset=utf-8");
     if (ruta === "/entrar" && req.method === "POST") return await canjear(req, res);
@@ -200,10 +237,13 @@ const servidor = createServer(async (req, res) => {
     if (ruta === "/i1/cuentas") return cuentas(res);
     if (ruta === "/i1/buzon") return await buzon(res);
     if (ruta === "/i1/salir" && req.method === "POST") {
-      res.writeHead(303, { ...SEGURIDAD, "Cache-Control": "no-store", Location: "/entrar", "Set-Cookie": `${COOKIE}=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0` });
+      res.writeHead(303, { ...SEGURIDAD, "Cache-Control": "no-store", Location: "/entrar", "Clear-Site-Data": '"cache", "storage"', "Set-Cookie": `${COOKIE}=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0` });
       return res.end();
     }
     if (ruta.startsWith("/i1/")) return noEncontrado(res);
+    // La aplicación registra /sw.js, que guarda cada página en la caché del teléfono (también /i1/cuentas y /i1/buzon,
+    // pese a no-store). En I1 se sirve en su lugar uno que vacía sus cachés y se da de baja: nada queda en el dispositivo.
+    if (ruta === "/sw.js") return enviar(res, 200, SW_BAJA, "text/javascript; charset=utf-8");
     if (req.method !== "GET" && req.method !== "HEAD") return noEncontrado(res);
     return estatico(req, res, ruta);
   } catch (e) {
@@ -211,6 +251,7 @@ const servidor = createServer(async (req, res) => {
     if (!res.headersSent) enviar(res, 500, "Error"); else res.destroy();
   }
 });
+for (const id of REVOCADAS) if (!INVITACIONES.some((i) => i.id === id)) evento("aviso_revocada_desconocida", { invitacion: id });
 let anunciada = false;
 const lista = () => { if (!anunciada) { anunciada = true; evento("puerta_lista", { invitaciones: INVITACIONES.length, usadas: usadas.size, revocadas: REVOCADAS.size }); } };
 // Railway enruta por IPv6 (::); si el sistema no tiene IPv6 (prueba local), IPv4.
