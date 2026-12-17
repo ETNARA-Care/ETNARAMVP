@@ -15,6 +15,7 @@ import { extname, join, normalize } from "node:path";
 const env = process.env;
 const req = (k) => { const v = env[k]; if (!v) throw new Error(`Falta la variable ${k}`); return v; };
 const LOCAL = env.I1_LOCAL === "si"; // solo pruebas locales: permite 127.0.0.1 y un directorio de datos sin volumen
+if (LOCAL && (env.RAILWAY_ENVIRONMENT_ID || env.RAILWAY_PROJECT_ID)) throw new Error("I1_LOCAL no se permite dentro de Railway");
 // Destinos internos: solo la red privada de I1 (o 127.0.0.1 en prueba local). Nunca un dominio público.
 function destinoInterno(k) {
   let u; try { u = new URL(req(k)); } catch { throw new Error(`${k} no es una URL válida`); }
@@ -117,8 +118,10 @@ function anotarFallo(ip) {
   const l = recientes(ip); l.push(Date.now()); fallidos.delete(ip); fallidos.set(ip, l);
   while (fallidos.size > 5000) fallidos.delete(fallidos.keys().next().value); // expulsa el más antiguo, nunca vacía
 }
-// El borde de Railway AÑADE la IP real al final de X-Forwarded-For: lo de la izquierda lo controla el cliente.
-const ipCliente = (req) => String(req.headers["x-forwarded-for"] ?? req.socket.remoteAddress ?? "").split(",").map((s) => s.trim()).filter(Boolean).at(-1) ?? "";
+// Railway documenta X-Real-IP como la IP del cliente para limitar peticiones; si falta, la última entrada de
+// X-Forwarded-For (la que añade el borde; lo de la izquierda lo controla el cliente).
+const ipCliente = (req) => String(req.headers["x-real-ip"] ?? "").trim()
+  || (String(req.headers["x-forwarded-for"] ?? req.socket.remoteAddress ?? "").split(",").map((s) => s.trim()).filter(Boolean).at(-1) ?? "");
 
 let cerrojo = Promise.resolve(); // canje de invitaciones de uno en uno: dos peticiones simultáneas no pueden gastar la misma
 async function canjear(req, res) {
@@ -251,6 +254,7 @@ const servidor = createServer(async (req, res) => {
     if (!res.headersSent) enviar(res, 500, "Error"); else res.destroy();
   }
 });
+if (LOCAL) evento("modo_local");
 for (const id of REVOCADAS) if (!INVITACIONES.some((i) => i.id === id)) evento("aviso_revocada_desconocida", { invitacion: id });
 let anunciada = false;
 const lista = () => { if (!anunciada) { anunciada = true; evento("puerta_lista", { invitaciones: INVITACIONES.length, usadas: usadas.size, revocadas: REVOCADAS.size }); } };
