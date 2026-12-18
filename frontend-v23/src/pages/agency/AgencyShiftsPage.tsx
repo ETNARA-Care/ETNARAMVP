@@ -158,6 +158,9 @@ function AgencyShiftsContent() {
   const [agentBriefing, setAgentBriefing] = useState<CoverageAgentBriefing | null>(null);
   const [agentBusy, setAgentBusy] = useState(false);
   const organizationId = activeOrganization?.id;
+  // O-5 (dictamen DUET 18-dic): organización vigente. Toda respuesta que llegue para otra (pedida antes de cambiar de
+  // organización) se descarta sin tocar el estado.
+  const currentOrg = useRef(organizationId);
   // SmartMatch -> Turnos: ?create=1&smartmatch=<opportunityId> opens this same
   // form prefilled with the approved caregiver and the opportunity's schedule.
   const smartMatchId = searchParams.get("smartmatch");
@@ -171,6 +174,8 @@ function AgencyShiftsContent() {
   const load = useCallback(async () => {
     const token = getToken();
     if (!organizationId || !token) return;
+    const requestOrg = organizationId;
+    const stale = () => currentOrg.current !== requestOrg;
     setError(false);
     try {
       const [{ rows: shiftRows, cursor }, recipientRows, workerRows] = await Promise.all([
@@ -187,6 +192,7 @@ function AgencyShiftsContent() {
         // Junto con los turnos, para no mostrar un estado de asistencia provisional. Nunca lanza.
         punchAttendance ? loadPunchAttendance(organizationId, token) : Promise.resolve(null),
       ]);
+      if (stale()) return;
       setPunches(punchRows);
       setShifts(operationalShiftRows);
       setNextCursor(cursor);
@@ -204,8 +210,10 @@ function AgencyShiftsContent() {
       const offerRows = await Promise.all(operationalShiftRows.filter(coverageOffersApply).map(async (shift) => [
         shift.id, await listShiftCoverageOffers(organizationId, shift.id, token).catch(() => [] as ShiftCoverageOffer[]),
       ] as const));
+      if (stale()) return;
       setOffersByShift(Object.fromEntries(offerRows));
     } catch {
+      if (stale()) return;
       setError(true);
       setShifts([]);
       setNextCursor(null);
@@ -217,14 +225,18 @@ function AgencyShiftsContent() {
   const loadMore = useCallback(async () => {
     const token = getToken();
     if (!organizationId || !token || !nextCursor || loadingMore) return;
+    const requestOrg = organizationId;
+    const stale = () => currentOrg.current !== requestOrg;
     setLoadingMore(true);
     try {
       const page = await listShiftsPage(organizationId, token, { open: true, cursor: nextCursor });
+      if (stale()) return;
       const fresh = page.shifts.filter((shift) => isOperationalShift(shift));
       const assignmentRows = await Promise.all(fresh.map(async (shift) => [shift.id, await listAssignments(organizationId, shift.id, token)] as const));
       const offerRows = await Promise.all(fresh.filter(coverageOffersApply).map(async (shift) => [
         shift.id, await listShiftCoverageOffers(organizationId, shift.id, token).catch(() => [] as ShiftCoverageOffer[]),
       ] as const));
+      if (stale()) return;
       setShifts((prev) => {
         const known = new Set((prev ?? []).map((shift) => shift.id));
         const merged = [...(prev ?? []), ...fresh.filter((shift) => !known.has(shift.id))];
@@ -239,12 +251,20 @@ function AgencyShiftsContent() {
       setOffersByShift((prev) => ({ ...prev, ...Object.fromEntries(offerRows) }));
       setNextCursor(page.nextCursor);
     } catch {
-      show("No se pudieron cargar más turnos. Inténtalo de nuevo.", "danger");
+      if (!stale()) show("No se pudieron cargar más turnos. Inténtalo de nuevo.", "danger");
     } finally {
-      setLoadingMore(false);
+      if (!stale()) setLoadingMore(false);
     }
   }, [organizationId, nextCursor, loadingMore, show]);
 
+  // O-5: al cambiar de organización, antes de cargar la nueva (los efectos se ejecutan en este orden), se olvida la
+  // paginación de la anterior y se marca la nueva como vigente.
+  useEffect(() => {
+    currentOrg.current = organizationId;
+    shownCount.current = 0;
+    setNextCursor(null);
+    setLoadingMore(false);
+  }, [organizationId]);
   useEffect(() => { void load(); }, [load]);
   useEffect(() => {
     const token = getToken();

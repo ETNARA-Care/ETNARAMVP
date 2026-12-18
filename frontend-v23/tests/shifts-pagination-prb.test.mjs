@@ -35,3 +35,28 @@ test("screens that need every shift keep the full list (no behaviour change)", (
     assert.match(read(f), /listShifts\(organizationId, token\)/, f);
   }
 });
+
+// O-5 (dictamen DUET 18-dic): cambiar de organización durante «Cargar más» no debe mezclar turnos de la anterior.
+test("O-5: an organization change resets pagination and discards answers for the previous organization", () => {
+  const page = read("src/pages/agency/AgencyShiftsPage.tsx");
+  // Reset on organization change, declared BEFORE the load effect (effects run in order).
+  const reset = page.indexOf("    currentOrg.current = organizationId;\n    shownCount.current = 0;\n    setNextCursor(null);\n    setLoadingMore(false);\n  }, [organizationId]);");
+  const loadEffect = page.indexOf("useEffect(() => { void load(); }, [load]);");
+  assert.ok(reset > 0 && loadEffect > reset, "reset effect must exist and run before the load effect");
+  // Both loaders remember which organization asked and drop the answer if it is no longer current.
+  assert.equal((page.match(/const requestOrg = organizationId;\n    const stale = \(\) => currentOrg\.current !== requestOrg;/g) ?? []).length, 2);
+  const load = page.slice(page.indexOf("const load = useCallback("), page.indexOf("const loadMore = useCallback("));
+  const more = page.slice(page.indexOf("const loadMore = useCallback("), page.indexOf("useEffect(() => { void load(); }, [load]);"));
+  // load(): no state is written after an await unless the organization is still the same.
+  assert.match(load, /\]\);\n      if \(stale\(\)\) return;\n      setPunches\(punchRows\);/);
+  assert.match(load, /if \(stale\(\)\) return;\n      setOffersByShift\(Object\.fromEntries\(offerRows\)\);/);
+  assert.match(load, /\} catch \{\n      if \(stale\(\)\) return;\n      setError\(true\);/);
+  // loadMore(): checked after the page and again before merging; no toast or flag change for an old organization.
+  assert.match(more, /cursor: nextCursor \}\);\n      if \(stale\(\)\) return;/);
+  assert.match(more, /if \(stale\(\)\) return;\n      setShifts\(\(prev\) => \{/);
+  assert.match(more, /if \(!stale\(\)\) show\(/);
+  assert.match(more, /if \(!stale\(\)\) setLoadingMore\(false\);/);
+  // Every state setter in loadMore comes after the last stale() check.
+  const lastCheck = more.lastIndexOf("if (stale()) return;");
+  for (const setter of ["setShifts(", "setAssignmentByShift(", "setOffersByShift(", "setNextCursor("]) assert.ok(more.indexOf(setter) > lastCheck, setter);
+});
