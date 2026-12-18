@@ -2,6 +2,10 @@
 
 ## In Progress
 
+### PERF-SUPERVISION-001 — El resumen de la agencia descarga todos los turnos y una petición por turno
+- `useAgencySupervision` llama a `listShifts` (todos) y luego `listAssignments` por cada turno. Cada pantalla que lo usa
+  filtra distinto (hoy, historial del residente…). Requiere su propio diseño; no se tocó en PR B.
+
 ### CF-H15 — Una sola URL del backend en el frontend (Cloudflare Fase 0)
 - Status: PR en borrador (12-dic-2026). `.env.production` y `.env.example` sin VITE_API_URL; fuente única en deploy.yml. Pendiente: aprobación de Rafa para merge (el merge publica GitHub Pages, con el mismo backend 2a3a de hoy).
 

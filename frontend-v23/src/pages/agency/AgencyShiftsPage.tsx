@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Bot, ChevronRight, FileText, Lock, Plus, Sparkles } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/auth/AuthProvider";
@@ -15,7 +15,7 @@ import { getWorkerCompliance, requirementsUnconfigured, UNCONFIGURED_REQUIREMENT
 import { generateCoverageAgentBriefing, type CoverageAgentBriefing } from "@/api/coverageAgent";
 import { listShiftCoverageOffers, openCoverageCampaign, type ShiftCoverageOffer } from "@/api/coverageOffers";
 import {
-  assignShift, createShift, getCoverageRecommendations, listAssignments, listCareRecipients, listShifts, listWorkers, recipientName, shiftRecipientName,
+  assignShift, createShift, getCoverageRecommendations, listAssignments, listCareRecipients, listShiftsPage, listWorkers, recipientName, shiftRecipientName, SHIFT_PAGE_SIZE,
   type Assignment, type CareRecipient, type CoverageCandidate, type Shift, type WorkerMembership,
 } from "@/api/shifts";
 import { createShiftFromOpportunity, getShiftDraft, type SmartMatchShiftDraft } from "@/api/smartmatch";
@@ -70,6 +70,21 @@ function coverageOffersApply(shift: Pick<Shift, "status" | "care_recipient_id">)
   return shift.status === "unassigned" && Boolean(shift.care_recipient_id);
 }
 
+/**
+ * PR B: pide páginas de turnos operativos al servidor hasta tener al menos `minCount` (o no haber más). Con un backend
+ * sin paginación, la primera respuesta ya trae todos y no hay cursor.
+ */
+async function fetchOperationalShifts(organizationId: string, token: string, minCount: number): Promise<{ rows: Shift[]; cursor: string | null }> {
+  const rows: Shift[] = [];
+  let cursor: string | null = null;
+  do {
+    const page = await listShiftsPage(organizationId, token, { open: true, cursor });
+    rows.push(...page.shifts);
+    cursor = page.nextCursor;
+  } while (cursor && rows.length < minCount);
+  return { rows, cursor };
+}
+
 function isOperationalShift(shift: Shift, now = new Date()): boolean {
   if (shift.status === "completed" || shift.status === "cancelled") return false;
   if (shift.status === "in_progress") return true;
@@ -114,6 +129,11 @@ function AgencyShiftsContent() {
   const [financeServices, setFinanceServices] = useState<FinanceService[]>([]);
   const [serviceId, setServiceId] = useState("");
   const [shifts, setShifts] = useState<Shift[] | null>(null);
+  // PR B: paginación desde el servidor. nextCursor = hay más turnos operativos; shownCount = cuántos se mostraban,
+  // para que una recarga (tras crear o asignar) no esconda los que ya se habían cargado.
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const shownCount = useRef(0);
   // Hogar con HOGAR_PONCHES: estado de asistencia real (ponches) para la etiqueta de cada turno. Secundario.
   const punchAttendance = usesPunchAttendance(activeOrganization);
   const [punches, setPunches] = useState<PunchAttendance>(null);
@@ -153,8 +173,8 @@ function AgencyShiftsContent() {
     if (!organizationId || !token) return;
     setError(false);
     try {
-      const [shiftRows, recipientRows, workerRows] = await Promise.all([
-        listShifts(organizationId, token), listCareRecipients(organizationId, token), listWorkers(organizationId, token),
+      const [{ rows: shiftRows, cursor }, recipientRows, workerRows] = await Promise.all([
+        fetchOperationalShifts(organizationId, token, Math.max(SHIFT_PAGE_SIZE, shownCount.current)), listCareRecipients(organizationId, token), listWorkers(organizationId, token),
       ]);
       const operationalShiftRows = shiftRows.filter((shift) => isOperationalShift(shift));
       const activeWorkers = workerRows.filter((worker) => worker.status === "active");
@@ -169,6 +189,8 @@ function AgencyShiftsContent() {
       ]);
       setPunches(punchRows);
       setShifts(operationalShiftRows);
+      setNextCursor(cursor);
+      shownCount.current = operationalShiftRows.length;
       setRecipients(recipientRows.filter((recipient) => recipient.status === "active"));
       setWorkers(workerCompliance);
       setAssignmentByShift(Object.fromEntries(assignmentRows.map(([shiftId, assignments]) => [
@@ -186,8 +208,42 @@ function AgencyShiftsContent() {
     } catch {
       setError(true);
       setShifts([]);
+      setNextCursor(null);
     }
   }, [organizationId, punchAttendance]);
+
+  // PR B: la página siguiente (mismo orden; el servidor nunca repite ni salta turnos). Carga sus asignaciones y ofertas
+  // igual que load(), solo para los turnos nuevos.
+  const loadMore = useCallback(async () => {
+    const token = getToken();
+    if (!organizationId || !token || !nextCursor || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const page = await listShiftsPage(organizationId, token, { open: true, cursor: nextCursor });
+      const fresh = page.shifts.filter((shift) => isOperationalShift(shift));
+      const assignmentRows = await Promise.all(fresh.map(async (shift) => [shift.id, await listAssignments(organizationId, shift.id, token)] as const));
+      const offerRows = await Promise.all(fresh.filter(coverageOffersApply).map(async (shift) => [
+        shift.id, await listShiftCoverageOffers(organizationId, shift.id, token).catch(() => [] as ShiftCoverageOffer[]),
+      ] as const));
+      setShifts((prev) => {
+        const known = new Set((prev ?? []).map((shift) => shift.id));
+        const merged = [...(prev ?? []), ...fresh.filter((shift) => !known.has(shift.id))];
+        shownCount.current = merged.length;
+        return merged;
+      });
+      setAssignmentByShift((prev) => ({ ...prev, ...Object.fromEntries(assignmentRows.map(([shiftId, assignments]) => [
+        shiftId,
+        assignments.find((assignment) => assignment.response_status === "accepted")
+          ?? assignments.find((assignment) => assignment.response_status === "pending"),
+      ])) }));
+      setOffersByShift((prev) => ({ ...prev, ...Object.fromEntries(offerRows) }));
+      setNextCursor(page.nextCursor);
+    } catch {
+      show("No se pudieron cargar más turnos. Inténtalo de nuevo.", "danger");
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [organizationId, nextCursor, loadingMore, show]);
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => {
@@ -503,6 +559,11 @@ function AgencyShiftsContent() {
               </Card>
             );
           })}
+          {nextCursor && (
+            <Button variant="secondary" className="self-center" loading={loadingMore} onClick={() => void loadMore()} data-testid="shifts-load-more">
+              Cargar más turnos
+            </Button>
+          )}
         </div>
       )}
 

@@ -35,6 +35,21 @@ export interface VisitVerification { shiftId:string; events:Array<{id:string;eve
 export interface CoverageCandidate { membershipId:string;displayName:string|null;internalRole:string;eligibility:"eligible"|"not_eligible";hasScheduleConflict:boolean;continuityCount:number;scheduledMinutesNext7Days:number;availabilityConfigured:boolean;matchesDeclaredAvailability:boolean;hasUnavailabilityPeriod:boolean;recommended:boolean;rank:number|null;reasons:string[];blockers:string[]; }
 
 export async function listShifts(organizationId:string,token:string):Promise<Shift[]>{const r=await apiClient.get<{shifts:Shift[]}>(`/organizations/${organizationId}/shifts`,token);return r.shifts;}
+/**
+ * PR B (paginación): la lista de la agencia por páginas desde el servidor. `open` = solo turnos operativos (la misma
+ * regla que la página aplicaba en el navegador). Un backend sin paginación ignora estos parámetros y devuelve todos
+ * los turnos sin `nextCursor`: la página se comporta entonces exactamente como antes.
+ */
+export interface ShiftPage { shifts: Shift[]; nextCursor: string | null }
+export const SHIFT_PAGE_SIZE = 50;
+export async function listShiftsPage(organizationId: string, token: string, opts: { open?: boolean; limit?: number; cursor?: string | null } = {}): Promise<ShiftPage> {
+  const params = new URLSearchParams();
+  if (opts.open) params.set("open", "1");
+  params.set("limit", String(opts.limit ?? SHIFT_PAGE_SIZE));
+  if (opts.cursor) params.set("cursor", opts.cursor);
+  const r = await apiClient.get<{ shifts: Shift[]; nextCursor?: string | null }>(`/organizations/${organizationId}/shifts?${params.toString()}`, token);
+  return { shifts: r.shifts, nextCursor: r.nextCursor ?? null };
+}
 export async function listMyShifts(organizationId:string,token:string):Promise<Shift[]>{const r=await apiClient.get<{shifts:Shift[]}>(`/organizations/${organizationId}/me/shifts`,token);return r.shifts;}
 export async function getShift(organizationId:string,shiftId:string,token:string):Promise<Shift>{const r=await apiClient.get<{shift:Shift}>(`/organizations/${organizationId}/shifts/${shiftId}`,token);return r.shift;}
 export async function createShift(
