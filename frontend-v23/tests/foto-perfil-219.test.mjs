@@ -111,3 +111,8 @@ test("FOTO-219-A: Care es independiente de Network y la contratación no marca n
 test("FOTO-219-A: eliminar la foto avisa de que se retiran todas las autorizaciones", () => {
   assert.match(editor, /se retiran todas tus autorizaciones, en agencias y en solicitudes/);
 });
+
+test("FOTO-219-A: si la lista de agencias no carga, se muestra el error con «Reintentar» en vez de ocultarla", () => {
+  assert.match(editor, /data-testid="care-grants-error"/);
+  assert.match(editor, /No pudimos cargar tus agencias de Care\./);
+});

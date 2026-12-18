@@ -98,13 +98,23 @@ export function ProfilePhotoEditor({ name, onChanged }: { name: string; onChange
  */
 function CareGrants({ refresh }: { refresh: number }) {
   const [agencies, setAgencies] = useState<CarePhotoGrant[] | null>(null);
+  const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const { show } = useToast();
   async function load() {
     const token = getToken(); if (!token) return;
-    try { setAgencies(await listCarePhotoGrants(token)); } catch { setAgencies(null); }
+    try { setAgencies(await listCarePhotoGrants(token)); setFailed(false); } catch { setFailed(true); }
   }
   useEffect(() => { void load(); }, [refresh]); // eslint-disable-line react-hooks/exhaustive-deps -- recargar al cambiar la foto
+  // Si no se pudo cargar, se dice (revisión L4): ocultarlo haría creer que no hay nada autorizado.
+  if (failed) {
+    return (
+      <div className="flex items-center justify-between gap-3 border-t border-[var(--color-border)] pt-3 text-[length:var(--text-small)]" data-testid="care-grants-error">
+        <span className="text-[var(--color-text-primary)]">No pudimos cargar tus agencias de Care.</span>
+        <Button size="sm" variant="secondary" onClick={() => void load()}>Reintentar</Button>
+      </div>
+    );
+  }
   if (!agencies || agencies.length === 0) return null;
   async function toggle(a: CarePhotoGrant) {
     const token = getToken(); if (!token) return;
