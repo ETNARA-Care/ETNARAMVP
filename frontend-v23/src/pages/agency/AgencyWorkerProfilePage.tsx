@@ -20,7 +20,9 @@ import {
   type CredentialTypeCatalogItem,
   type WorkerCredential,
 } from "@/api/agencyCredentials";
-import { Badge, Button, Card, EmptyState, ErrorState, Input, Modal, PageHeader, Select, Skeleton, useToast } from "@/components/ui";
+import { Avatar, Badge, Button, Card, EmptyState, ErrorState, Input, Modal, PageHeader, Select, Skeleton, useToast } from "@/components/ui";
+import { getCareWorkerPhoto } from "@/api/profilePhoto";
+import { usePhotoUrl } from "@/features/profilePhoto/usePhotoUrl";
 import { WorkerCredentialBadge } from "./WorkerCredentialBadge";
 import { formatCredentialDate } from "./workerCredentialUtils";
 import { AccessInvitationPanel } from "./AccessInvitationPanel";
@@ -342,6 +344,9 @@ export function AgencyWorkerProfilePage() {
         actions={<div className="flex flex-wrap items-center gap-2"><Badge tone={worker.status === "active" ? "success" : "neutral"}>{worker.status === "active" ? "Membresía activa" : "Membresía inactiva"}</Badge><Badge tone={worker.status === "active" && compliance?.eligibility === "eligible" ? "success" : "warning"}>{worker.status === "active" && compliance?.eligibility === "eligible" ? "Apto para trabajar" : worker.status === "active" && requirementsUnconfigured(compliance) ? UNCONFIGURED_REQUIREMENTS_TITLE : "No apto para trabajar"}</Badge>{worker.status === "active" && (roles.includes("ORGANIZATION_ADMIN") || roles.includes("SUPERVISOR")) && <Button variant="secondary" icon={<MessageSquare size={17} />} loading={openingConversation} onClick={() => void messageCaregiver()}>Enviar mensaje</Button>}<Button variant="secondary" onClick={openEdit}>Editar</Button><Button variant={worker.status === "active" ? "danger" : "primary"} onClick={() => setConfirmingStatus(true)}>{worker.status === "active" ? "Desactivar" : "Reactivar"}</Button></div>}
       />
 
+      {/* 219: la foto de perfil solo si la persona la autorizó para esta agencia (FOTO-219-A) y la función está encendida. */}
+      <WorkerPhoto organizationId={organizationId} membershipId={membershipId} name={worker.display_name || "Cuidador sin nombre"} active={worker.status === "active"} />
+
       <Card>
         <div className="flex items-center gap-2 mb-4">
           <BriefcaseBusiness size={20} className="text-[var(--color-text-muted)]" aria-hidden />
@@ -580,4 +585,16 @@ function formatFileSize(value: string): string {
 
 function Detail({ label, value }: { label: string; value: string }) {
   return <div><dt className="text-[var(--text-caption)] text-[var(--color-text-muted)]">{label}</dt><dd className="text-[var(--text-small)] text-[var(--color-text-primary)] mt-1">{value}</dd></div>;
+}
+
+function WorkerPhoto({ organizationId, membershipId, name, active }: { organizationId?: string; membershipId?: string; name: string; active: boolean }) {
+  const can = Boolean(organizationId && membershipId && active);
+  const url = usePhotoUrl(can ? (t) => getCareWorkerPhoto(t, organizationId!, membershipId!) : null, can ? `${organizationId}-${membershipId}` : null);
+  if (!url) return null;
+  return (
+    <Card className="flex items-center gap-4" data-testid="worker-profile-photo">
+      <Avatar name={name} size={72} src={url} />
+      <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">Foto de perfil que la persona autorizó para tu agencia; puede retirarla cuando quiera. Solo la ven la administración y la supervisión; las familias no. No la uses para decidir turnos ni asignaciones.</p>
+    </Card>
+  );
 }

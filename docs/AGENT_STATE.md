@@ -1,5 +1,227 @@
 # ETNARA Frontend Agent State
 
+## 2026-12-16 (10:08 →) — N5E · Integración y validación (L1–L7 y G1), rama integracion/network-frontend (sobre N5D 2047527)
+- PR #355 en borrador contra main (fusionar = publicar en GitHub Pages: NO autorizado). Ramas congeladas intactas.
+- L3: scripts/n5e-real (recorrido de portales, flujos de Network F1–F10, regresión de Care R1–R8 con MFA obligatorio) contra el
+  backend real local de la rama de integración del backend, solo datos ficticios.
+- L5: barra inferior de Central sin recortar «Contratos» a 320 px; más espacio en teléfonos de 360 px o menos; secundario de
+  Administración #4A5361 (separado del atenuado); las 3 incidencias de target-size reproducidas (scripts/n5e-real/target_size.py).
+- L6: docs/N5E_GUION_DISPOSITIVOS.md (Safari iOS, VoiceOver y TalkBack; pendiente de I1/I3).
+- Siguiente: L7 y detenerse.
+
+## 2026-12-16 (06:57 →) — N5D · Accesibilidad y usabilidad (rama claude/n5d-accesibilidad-usabilidad, sobre N5P 2f289a3)
+- Autorizado por Rafa (06:57): N5P congelado (backend #355 `0470a87`, frontend #353 `2f289a3`); solo N5D; sin merge ni despliegue; no N5E. Condiciones de N5E registradas en el backlog.
+- Resueltos los 7 puntos del Issue #347 y las 7 observaciones móviles de N5B, más lo que encontró la revisión WCAG 2.2 AA (foco tapado, hojas «Más», campana, contraste de Familia, objetivos de 44 px en 5 tamaños). Detalle: `docs/N5D_ACCESIBILIDAD.md`.
+- Medición (21 pantallas × 5 tamaños, 4 portales): contraste de axe 123 → 5 nodos (los 5 son el logotipo, exento); críticos 6 → 0; objetivos < 44 px 346 → 0; foco tapado 244 → 0. Flujos con teclado 6/6; espaciado de texto y zoom al 200 % 21/21.
+- Pruebas: `npm test` 741/741; navegador N3 14/14, N4 17/17, N5A 20/20, N5B 22/22 (F26 versionada: grupos plegables; F22 espera el foco), N5C 10/10, N5P 3/3, N2 28/28 sin errores de consola.
+- Dos revisiones independientes:
+  - Primera: aprobado con observaciones (9 puntos), todos corregidos. Entre ellos: saltos de página al abrir o cerrar la campana o el menú, el contraste del texto atenuado sobre fondos de color, la etiqueta en el nombre (2.5.3) y el cierre de la ficha abierta por enlace.
+  - Segunda: verificó esas correcciones y encontró una regresión en la lista de avisos al tabular, ya corregida. La comprueba `scripts/n5d-capturas/lista_avisos.py`: 14 de 14 avisos visibles en organización 390 y 1280 y en familia 390.
+
+## 2026-12-15 (21:26 →) — N5P · privacidad de las horas de reportes (rama claude/n5p-network-privacidad-horas, sobre N5C 2087776)
+- Autorizado por Rafa (21:26). El contrato de la API no cambia (backend 216: listas de reportes con la misma firma, `createdAt` = mediodía de la fecha). Frontend: solo textos.
+  - Central: la lista de reportes explica que cada reporte lleva solo su fecha y que, dentro del día, el orden no indica cuál llegó antes.
+  - Organización: la pausa por reportes explica que el aviso llega en la siguiente ventana (7:00 a. m. o 5:00 p. m.).
+- Funciona igual con un backend con o sin la 216; se puede desplegar antes o después del backend.
+- Pruebas: `npm test` 730/730; navegador N5P 3/3 (`scripts/n5p-capturas/`, con el backend ficticio de Central en modo 216), regresión N3 14/14, N4 17/17, N5A 20/20, N5B 22/22, N5C 10/10, N2 28/28; accesibilidad sin problemas de diseño (solo el contraste compartido de #347).
+
+## 2026-12-15 (20:15 →) — N5C · frontend de liberación individual, pausa voluntaria y reanudación (rama claude/n5c-network-liberacion-pausa, sobre N5B 919adc4)
+- Autorizado por Rafa (20:15): solo N5C (D1–D8). N5B congelado. Sin merge ni despliegue. No N5D ni N5E.
+- Organización (`NetworkAdminPages.tsx`): «Pausar» solo en publicadas, con motivo por categoría y nota interna opcional (obligatoria en «Otro»); aviso previo si hay seleccionadas esperando; reanudar la pausa propia (si el servidor la deja retenida por reportes se dice y no se ofrece reanudar); «Liberar la solicitud» solo en aceptadas (nunca contratadas) con confirmación que explica efectos; tarjeta «Historial de tus decisiones».
+- Cuidadora (`NetworkPages.tsx`): solicitud liberada con etiqueta «Liberada por la organización» y solo la categoría del motivo; avisos nuevos con texto propio.
+- Central: pausa voluntaria etiquetada y retenible; fuente «Decisiones de organizaciones» en la auditoría solo con `capabilities.orgDecisions`.
+- Todo depende de capacidades del servidor: sin 215 no aparece nada nuevo ni se llama a rutas nuevas (prueba F08).
+- Revisión independiente R1 (frontend y backend): APROBADO CON OBSERVACIONES. Corregido: liberar envía `confirm: true` (la API lo exige); error local que dice lo que falta y lleva el foco al campo; `Select`/`Textarea`/`Input` ligados a su error o ayuda (`aria-describedby`; el id que usaba `Input` no existía); foco al estado tras una decisión; resultado propio de las decisiones de organizaciones en la auditoría de Central; texto de límite «publicar o reanudar»; backend ficticio con los códigos reales (`NETWORK_OFFER_LIMIT`, `REASON_REQUIRED`, `NETWORK_REASON_NOT_ALLOWED` con `word`) y F05 comprobando el mensaje real. No aplicado por diseño: filtrar selecciones por plazo con el reloj del dispositivo (regla de N3).
+- Pruebas: `npm test` 727/727; `tsc -b` y build OK. Navegador (datos ficticios, `scripts/n5c-capturas/`): N5C 10/10; regresión N3 14/14, N4 17/17, N5A 20/20, N5B 22/22, N2 28/28 sin errores de consola. Accesibilidad: 8 pantallas × 5 tamaños sin problemas de diseño; axe solo contraste de la barra inferior y del logotipo «Care» compartidos (preexistentes, Issue #347).
+
+## 2026-12-15 (18:16 →) — N5B · frontend de avisos de identidad, paginación, motivos por categoría y cursor (rama claude/n5b-network-avisos-paginacion, sobre N5A bac3d78)
+
+- Autorizado: solo N5B, en rama aislada sobre N5A, con datos ficticios y PR en borrador. N5A (#350) congelado y sin tocar. Productos siguen en solo lectura. No N5C, N5D ni N5E.
+- Commit `7dfc864`. Todo depende de las capacidades nuevas del backend (214): `reasonCodes`, `pagedLists`, `identityExpiring`, `auditAsOf`. Sin ellas, la pantalla es la de N5A (o la de N4 sin `auditV2`).
+  - Motivos: selector de categoría (solo las que admite cada decisión) y nota opcional de hasta 200 (obligatoria en «Otro motivo»). Si el servidor rechaza un nombre, el mensaje dice qué palabra cambiar (`api/client.ts` pasa `category` y `word` solo si son texto corto de letras).
+  - Ofertas y reportes: «Cargar más» con cursor, foco en la primera fila nueva y anuncio; sin aviso de lista truncada (`usePagedCentral`).
+  - Identidades por vencer: pestaña nueva, indicador en el resumen y aviso de la campana (NETWORK_IDENTITY_EXPIRING_CENTRAL / EXPIRED_CENTRAL).
+  - Auditoría: aviso de filas tardías (arriba y junto a «Cargar más», anunciado) con recarga desde el principio.
+- Revisión independiente R2: APROBADO CON OBSERVACIONES (1 importante, 5 menores). Corregido: foco en el primer reporte nuevo por id (reportes enfocables), foco y anuncio al recargar la auditoría, cursor caducado (más de 30 min) vuelve al principio con su explicación, «en lo cargado» solo si queda página, aviso al moderar con páginas cargadas, nota contada como el servidor. Queda como mejora: el enlace «Renovar en Organizaciones» abre la lista (la página no admite abrir una ficha por enlace).
+- Cierre condicionado de N5B (15-dic 19:35): el mensaje de nombre ya no afirma que la palabra pertenezca a una persona registrada («parece un nombre propio»); la lista de identidades muestra también los avisos de la organización; observaciones de usabilidad móvil registradas para N5D (backlog NETWORK-N5D-MOVIL).
+- Pruebas: `npm test` 716/716; navegador con backend ficticio: N5B 21 flujos + global (F21–F26), contra N5A 19 + global, contra N4 16 + global; 63 capturas sin errores de consola; axe solo con los problemas compartidos de #347; resto de Central idéntico píxel a píxel frente a N5A.
+
+## 2026-12-14 (21:21 →) — N5A · frontend de la auditoría administrativa (rama claude/n5a-network-auditoria, sobre el plan de N5 b1de950 y N4 ef4b2a6)
+
+- Autorizado: N5A y N5A+ en rama aislada, con datos ficticios y PR en borrador. N1, N2, N3 y N4 siguen congelados y sus PR no se tocan. Productos siguen en solo lectura.
+- Commits: a1330b7 (implementación) y 3bf9ed9 (correcciones de la revisión R2).
+- Qué hace:
+  - Lee las capacidades del backend (`capabilities` en GET /platform/network/settings).
+    - Sin ellas, en una respuesta correcta (backend sin 212), todo se comporta exactamente como N4.
+    - Si la lectura falla, muestra un error con reintento.
+  - Con auditV2:
+    - motivo obligatorio para mantener y descartar reportes y para cambiar límites, con comprobación previa de datos de contacto, y se envía la versión leída;
+    - A9: no se ofrece lo que el servidor rechaza;
+    - A10: oferta por id, también las antiguas, y reportes filtrados por oferta en el servidor;
+    - pantalla de Auditoría con filtros y «Cargar más» por cursor;
+    - historial de decisiones en cada oferta;
+    - revisión de cada reporte (persona, fecha, motivo y bloque).
+- Pruebas:
+  - Unitarias y de código: 707/707.
+  - Navegador, backend sin 212: los 15 flujos de N4 más F19 (compatibilidad), OK.
+  - Navegador, backend 212/213 en fase 2: los 15 flujos de N4 más F16, F17 (auditoría y A10 con una oferta antigua), F18 y F20 (error de capacidades), OK.
+  - Capturas: 49 sin errores de consola.
+  - axe: solo los pendientes compartidos de #347.
+  - Regresión contra la build de N4 sin 212: el portal de Central es idéntico. En las capturas, 3 diferencias de desplazamiento del modal o del cursor de texto, con el mismo contenido.
+- Scripts: `scripts/n4-capturas` tiene el modo `N5A_AUDIT=1`, que imita 212/213.
+
+## 2026-12-14 (21:14 →) — N5 · plan de endurecimiento (solo plan)
+
+- Plan general de N5 (A–E) y plan detallado de N5A en docs/network/N5_PLAN_ENDURECIMIENTO.md. Sin código.
+- Se revisaron las migraciones de las 347 ramas remotas del backend: la 199 está ocupada (MFA); se propone reservar 212–214.
+- Pendiente: la aprobación de Rafa y sus 4 decisiones sobre N5A.
+
+## 2026-12-14 (21:14) — N4 · cierre funcional provisional aprobado; commit final de código ef4b2a6
+
+- Rafa aprobó provisionalmente el cierre funcional de N4 (ETNARAMVP PR #349), sujeto a documentar el commit final y verificar de forma independiente las tres últimas correcciones menores.
+- **Commit final de código de N4: `ef4b2a6`.** Después solo hay cambios de documentación.
+- Verificación independiente, solo de ef4b2a6 y sin revisión general: **APROBADO**.
+  - Corrige tres puntos:
+    1. Fusión de límites también al guardar.
+    2. La redacción corta tras la puntuación y ya no trata «y» como partícula.
+    3. Partículas encadenadas.
+  - Sin regresiones; 699/699.
+- CI equivalente en clon limpio en ef4b2a6: npm ci, tsc, lint, 699/699, build y diff-check en verde. Sin datos ficticios en src/ ni dist/.
+- N4 sigue en borrador, sin fusionar ni desplegar. Autorizado a continuación: solo preparar el plan de N5 (sin código).
+
+## 2026-12-14 (20:16 →) — N4 · ETNARA Network en ETNARA Central (rama claude/n4-network-central, apilada sobre N3 b1c8c1a)
+
+- Plan aprobado por Rafa (20:16), con sus condiciones:
+  - sección Network y tarjetas en la ficha;
+  - productos solo lectura, sin variable de compilación;
+  - SHIFT_BOARD no es protección;
+  - acciones individuales;
+  - parciales y truncadas identificados;
+  - proteger a quien reporta;
+  - no simular auditoría.
+- Implementado (solo frontend):
+  - /platform/network con Resumen, Ofertas, detalle con acciones, Reportes, Límites y Auditoría disponible;
+  - tarjetas Productos (lectura) e Identidad Network en la ficha de organización;
+  - aviso NETWORK_REPORT_PENDING en la campana.
+- Archivos nuevos:
+  - src/api/networkCentral(.ts, Rules.ts);
+  - src/pages/platform/network/NetworkCentralPages.tsx;
+  - src/features/platform/network/{centralUi.tsx, useCentralLoad.ts, OrganizationNetworkCards.tsx};
+  - tests/n4-network-central.test.mjs;
+  - scripts/n4-capturas/.
+- Archivos modificados:
+  - App.tsx, PlatformLayout (entrada Network, barra móvil de 5), PlatformOrganizationsPage (2 tarjetas);
+  - NotificationBell y notifications.ts (aviso de Central);
+  - shell.json es/en;
+  - tests/n2 (una aserción adaptada, como en N3).
+- Pruebas:
+  - 699/699;
+  - interacción 15/15 + comprobación global (ninguna escritura de productos ni datos de quien reporta);
+  - 39 capturas sin errores de consola;
+  - axe: solo pendientes compartidos (#347; nuevos (6) y (7) registrados, iguales en main);
+  - regresión contra main: Torre y Contratos idénticos; las demás solo difieren en la entrada Network y las tarjetas nuevas.
+- Revisión independiente R2: APROBADO CON OBSERVACIONES (1 importante y 10 menores), corregidas en 264f5be.
+  - Re-revisión de 264f5be: las 11 cerradas; 3 menores nuevas (A, B, C), corregidas en 6d2ce30.
+  - Re-revisión de 6d2ce30: A, B y C cerradas; 3 detalles menores más (redacción que cruzaba el final de la frase, partículas encadenadas y fusión de límites al guardar), corregidos en el commit siguiente y cubiertos por pruebas (unitarias y F15), sin otra vuelta de revisión.
+- Backlog: A1, A2, A3 y A8 obligatorias; A5 y A6 alta; A4 y A7 media; A9 y A10 propuestas. Propuesta de endurecimiento en docs/network/N4_PROPUESTA_ENDURECIMIENTO_FINAL.md.
+- Sin tocar N1, N2, N3 (rama), producción, staging, respaldos ni interruptores. Sin fusionar ni desplegar.
+
+## 2026-12-14 — N3 congelado en b1c8c1a; plan de N4 (ETNARA Central)
+
+- N3: observaciones cerradas; CI equivalente OK en b1c8c1a (671/671); PR #348 en borrador y congelado. Sin fusionar ni desplegar.
+- N4: plan para aprobación en docs/network/N4_PLAN_ETNARA_CENTRAL.md (rama claude/n4-network-central-plan). Sin código.
+
+## 2026-12-14 (19:40) — N3 · cierre de observaciones antes de congelar
+
+- Cierre funcional provisional de N3 aprobado en 3cdf301. Sin revisión general nueva.
+- R2c: (a) documentado; (b) y (c) corregidos (textos de la oferta en pausa y de las credenciales no disponibles).
+- Avisos con varias organizaciones:
+  - Toda lectura va a la organización activa, y el servidor solo devuelve lo suyo.
+  - Una oferta o solicitud que no es de la organización activa muestra «Esta … no está en <organización>» y ofrece cambiar de organización (componente NotInThisOrganization).
+  - Un aviso de identidad de otra organización, o una organización activa sin Network, lleva a elegir organización.
+  - Flujo F14 en navegador: OK, sin ninguna petición a la otra organización.
+- Registrados como obligatorios antes de fusionar y activar: CI oficial de GitHub e integración con el backend real (backlog NETWORK-ANTES-DE-FUSIONAR-Y-ACTIVAR).
+- Revisión independiente de 70fd825: APROBADO CON OBSERVACIONES. El aislamiento entre organizaciones es correcto. Corregido después:
+  - Título honesto: «No encontramos esta … en <organización>», con un texto veraz y la nota de las 200 ofertas más recientes.
+  - El texto de credenciales ya no nombra una causa que la pantalla no detecta.
+  - Sin «No hay decisiones pendientes» junto al aviso de oferta en pausa.
+  - Pruebas de aviso sin id y de aviso de identidad sin organización activa; la nota de las 200 ofertas solo sale al venir de un aviso.
+- Capturas actualizadas (54) e interacción repetida: 14/14 OK.
+
+## 2026-12-14 (18:34 →) — N3 · portal administrativo de ETNARA Network (rama claude/n3-network-admin, apilada sobre N2 89d7105)
+
+- Autorizado por Rafa: desarrollo, pruebas y revisiones independientes en esta rama con datos ficticios. Sin merge ni despliegue; sin tocar N1, N2, producción, staging, respaldos ni interruptores; sin N4.
+- Decisiones aprobadas:
+  - N3 apilado sobre N2.
+  - Portal propio para organizaciones solo Network (/organizacion/network).
+  - «Duplicar como borrador» sin copiar solicitudes, contrataciones, consentimientos, estado ni historial, y con revisión obligatoria de fechas y paga.
+  - Accesibilidad compartida en un PR aparte (#347).
+  - Cambios mínimos en los avisos compartidos.
+- Código nuevo: src/auth/products.ts; src/api/networkAdminRules.ts y networkAdmin.ts; src/pages/network/NetworkAdminPages.tsx; src/layouts/NetworkOrgLayout.tsx.
+- Cambios en código existente, sin alterar Care:
+  - Entrada «Ofertas de trabajo» en AgencyLayout, solo para administración con Network.
+  - RoleGuard: una organización solo Network va a su portal.
+  - Props opcionales en AdminTopbar, AdminSidebar y AccountMenu, con los valores por defecto de siempre.
+  - Avisos de administración en notifications.ts y NotificationBell.
+  - `products` en MeOrganization y la clave i18n shell agency.items.network.
+- Pruebas de N2 ajustadas: 2 aserciones de tests/n2-network-cuidadora.test.mjs ahora admiten la sección Network de agencias y la línea de avisos ampliada.
+- Navegador: scripts/n3-capturas (backend ficticio con las reglas de estado de 198).
+- Revisión independiente R2 (sesión aparte): NO APROBADO por B1. La interfaz ofrecía pedir Ley 300 y antecedentes, y el servidor los rechaza (191: `wallet_enabled = false`). Correcciones:
+  - B1: solo CPR, BLS, identificación y licencia, y texto corregido.
+  - I1: con `products: []`, portal solo Network con «desactivado», nunca el de Care.
+  - I2: «Cerrar la oferta» en el panel de modo cambiado solo si el estado lo permite.
+  - I3: el backend ficticio aplica las reglas de 198 (offer_block, códigos habilitados, offerSchema estricto, horario respecto a la hora del servidor, LEAST de vencimiento y plazo, closed_reason, plazas en vivo, contacto 30 días, borrado de credenciales y cierre al cubrir).
+  - M1: la identidad vigente bloquea seleccionar, contratar, contacto y credenciales.
+  - M2: mensaje del contacto vencido.
+  - M3: sin la promesa «ETNARA te avisará».
+  - M4: cerrar una oferta en revisión la deja cerrada por ETNARA.
+  - M5: el aviso busca primero las ofertas con solicitudes, de 3 en 3.
+  - M6: la campana elige el portal según los productos.
+  - M7: la identidad se refresca tras NETWORK_IDENTITY_REQUIRED.
+  - M8 a M10: textos, vencimiento incompleto, `key` de la lista, `role="status"`, i18n del portal solo Network y línea en blanco final.
+- Interacción: 13 flujos OK, con 2 nuevos: validación del servidor; identidad vencida, oferta vencida y productos vacíos.
+- Revisión independiente R2b de esas correcciones: APROBADO CON OBSERVACIONES, sin bloqueantes. Corregidos sus menores 1 y 2 (mensajes contradictorios con la identidad vencida; SELECTED también explica el bloqueo). Documentados:
+  - (3) «Seleccionar» en una oferta PUBLISHED ya vencida antes de que pase la tarea: lo rechaza el servidor (NETWORK_OFFER_NOT_OPEN). La pantalla no usa el reloj del dispositivo para anticiparlo.
+  - (4) Diferencias restantes del backend ficticio: límite de ofertas activas, modalidad, validación de formatos, `end_application`, versión reducida de `text_problem`.
+
+## 2026-12-14 (18:08) — N2 cerrado funcionalmente; plan de N3
+
+- Rafa aprobó el cierre funcional de N2 sobre 89d7105 (PR #346, congelado y en borrador).
+- N3: plan para aprobación en docs/network/N3_PLAN_PORTAL_ADMINISTRATIVO.md (rama claude/n3-network-admin, apilada sobre N2 sin modificarla). Sin código.
+- Pendientes de accesibilidad compartidos registrados como obligatorios antes de la apertura comercial (backlog A11Y-COMPARTIDO + Issue #347).
+- Nada tocado en N1, N2, producción, staging, respaldos ni interruptores.
+
+## 2026-12-14 (17:32) — N2 · observaciones de la aprobación provisional
+
+- Rafa aprobó N2 provisionalmente con 5 observaciones; PR #346 sigue en borrador. N1 y todo lo demás sin tocar.
+- (1) Care/Network: investigación en solo lectura → docs/network/N2_INVESTIGACION_CARE_NETWORK.md. Las dos reglas leen la misma columna (`organizations.care_enabled`); solo difieren si ETNARA Central cambia productos entre la carga y «Aceptar». Corrección en el frontend: con NETWORK_JOIN_REQUIRED, JOIN_NOT_APPLICABLE o CONTACT_NOT_APPLICABLE se recarga la lista y el diálogo se vuelve a montar desmarcado. Lo ya aceptado o contratado usa el modo fijado por el servidor (`joinConsent` / `hireMode`).
+- (2) Barra inferior: las superposiciones de las capturas eran un efecto de `full_page`. Ahora cada pantalla se captura arriba y al final del desplazamiento. Nuevo scripts/n2-capturas/accesibilidad.py: 23 pantallas × 5 tamaños (320×568, 375×667, 390×844, 430×932, 667×375), con desplazamiento horizontal, último contenido sobre la barra, controles sin tapar, 44 px y axe-core 4.10.3. Arreglado: cabecera del Perfil Profesional sobre la barra (el panel de avisos quedaba debajo en horizontal); enlaces con botón del tamaño del botón; contraste (gris tenue → secundario; ámbar sobre ámbar → texto oscuro). Quedan dos avisos de componentes compartidos con agencias que N2 no cambia: «Marcar todas» de la campana (32 px) y el contraste de las etiquetas inactivas de la barra inferior.
+- (3) Credenciales requeridas con nombre (`requirementLabel`); los códigos se conservan (data-code, contratos sin cambios).
+- (4) Revisión independiente R2b de las correcciones post-R2: APROBADO CON OBSERVACIONES, sin bloqueantes; todas las correcciones de R2 son correctas. Corregido después:
+  - (importante) «Reportar» desde «Mis solicitudes» solo con la oferta PUBLISHED, PAUSED o EXPIRED, que son las que acepta cg_report;
+  - tras reportar desde «Mis solicitudes», se vuelve allí;
+  - cambio de modo: «Aceptar» bloqueado hasta que llega la lista y remontaje siempre;
+  - INVALID_ID ya no se traduce como «oferta no disponible» fuera de la pantalla de la oferta;
+  - la prueba de 44 px recorre todas las etiquetas;
+  - documento de investigación: E1 (el código es JOIN_REQUIRED) y E3 (el vencimiento no cierra ACCEPTED; reactivar Care lo arregla).
+  - Revisión independiente R2c de esas correcciones: APROBADO CON OBSERVACIONES, sin bloqueantes ni importantes. Corregidos O1 (ApplyPage con oferta inexistente), O2 (E3) y O3 (líneas de E1).
+  - Pendiente: las pruebas de React son estáticas (expresiones regulares); el comportamiento se comprueba en navegador con scripts/n2-capturas.
+- (5) El primer commit (0e2bad4) lleva un trailer «Claude-Session» copiado de un commit anterior (#323); no corresponde a esta sesión. No se reescribe el historial.
+
+## 2026-12-14 — N2 · ETNARA Network: portal de la cuidadora (rama claude/n2-network-cuidadora, PR en borrador)
+
+- Autorizado por Rafa (14-dic, 16:43): desarrollo en esta rama y PR en borrador. Solo frontend. N1 congelado (backend 84aeac1, PR #339 sin fusionar; Issue #349 es dependencia de su despliegue). Sin cambios en backend, producción, staging, respaldos ni interruptores. Sin merge ni despliegue; N3/N4 sin empezar.
+- Pestaña «Ofertas» en /profesional (5 pestañas: Inicio, Ofertas, Perfil, Cartera, Privacidad) con título principal «Ofertas de trabajo». Pantallas: lista con filtros (municipio, lugar, compatibles), detalle, solicitar, reportar, «Mis solicitudes» (retirar, aceptar/rechazar la selección, retirar consentimiento). Tarjeta de Inicio «Ofertas de trabajo» sustituye a «ETNARA Turnos Disponibles · Próximamente».
+- Contratos: las 10 rutas /me/network/* de 198 (commit 84aeac1), cliente compartido; con SHIFT_BOARD apagado el servidor responde 404 NOT_AVAILABLE → «Muy pronto».
+- Reglas: solo municipio (nunca dirección); paga «por hora»/«por turno» con total estimado y aviso de que ETNARA no es empleador; «Identidad verificada por ETNARA» siempre con la aclaración de que no es garantía; todas las casillas desmarcadas (credenciales, consentimiento, unirse, teléfono, correo, compatibles) y el consentimiento se desmarca al cambiar credenciales; Ley 300 y antecedentes nunca se ofrecen; acciones solo con datos del servidor (estado, offerActionable); la hora del teléfono solo se usa para una pista «quedan unas X h», nunca para habilitar o bloquear.
+- Avisos: textos propios para NETWORK_APPLICATION_SELECTED/REJECTED/EXPIRED/CLOSED y NETWORK_HIRE_CONFIRMED (el servidor responde «Notificación»); abren «Mis solicitudes». Los avisos de administración de Network no cambian.
+- Corrección en NotificationBell: el panel fija su color de texto. Bajo la cabecera oscura del Perfil Profesional heredaba blanco (también afectaba a los avisos de la Cartera). Portal de agencias idéntico píxel a píxel.
+- Archivos: src/api/networkRules.ts (reglas puras), src/api/network.ts, src/pages/professional/NetworkPages.tsx; cambios en App.tsx, ProfessionalPages.tsx (pestaña, tarjeta de Inicio, export de useProfessional), notifications.ts, NotificationBell.tsx, tests/pr5-wallet.test.mjs (lista de pestañas). Nuevo tests/n2-network-cuidadora.test.mjs (14). Capturas: scripts/n2-capturas/ (datos ficticios marcados N2_FICTICIO, fuera de src/; la prueba comprueba que no llegan a src/ ni a dist/).
+- Pruebas: 651/651, typecheck, lint (2 avisos nuevos del mismo tipo que el resto), build, git diff --check. Navegador 390 px: 27 capturas sin errores de consola; regresión de agencias (4 pantallas) idéntica a main.
+- Revisión independiente R2: APROBADO CON OBSERVACIONES, sin bloqueantes. Se corrigió en un segundo commit: (I1) «compatible» en 198 es municipio preferido + horario, no la cartera: textos cambiados; (I2) aviso NETWORK_OFFER_MATCH con texto propio que abre la oferta; (I3) useLoad descarta respuestas tardías; además: reportar desde «Mis solicitudes» (ofertas en pausa o vencidas), texto de pausa sin atribuir la causa, casillas de 44 px, logo sin token no lanza excepción, 400 INVALID_ID = «ya no está disponible», sesión vencida con enlace a iniciar sesión. Pruebas 653/653; 27 capturas; agencias idénticas a main.
+- Para backend (sin tocar): careAndNetwork sale de org.care_enabled y cg_respond decide con app_org_has_product(CARE); si difieren, el diálogo pediría lo contrario (R2 M6).
+- No autorizado: merge, despliegue, encender SHIFT_BOARD, N3/N4.
+
 ## 2026-12-12 — Cloudflare Fase 0 · H15: una sola URL del backend (rama claude/cf-fase0-endpoint-unico, PR en revisión)
 
 - Autorizado por Rafa (12 dic): desarrollo y pruebas de la Fase 0. Sin merge ni despliegue.

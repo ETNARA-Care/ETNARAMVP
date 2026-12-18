@@ -21,6 +21,7 @@ import {
 } from "@/features/professional/ProfessionalUi";
 import { LegalAcceptText } from "@/features/professional/LegalLinks";
 import { NotificationBell } from "@/features/notifications/NotificationBell";
+import { ProfilePhotoEditor } from "@/features/profilePhoto/ProfilePhotoEditor";
 
 /**
  * ETNARA Perfil Profesional · portal propio del cuidador (backend 190 y 194). Independiente de cualquier organización:
@@ -42,7 +43,7 @@ interface ProfessionalData {
   setExperience: (e: ExperienceEntry[]) => void;
 }
 const ProfessionalContext = createContext<ProfessionalData | null>(null);
-function useProfessional() {
+export function useProfessional() {
   const ctx = useContext(ProfessionalContext);
   if (!ctx) throw new Error("useProfessional fuera de ProfessionalLayout");
   return ctx;
@@ -50,11 +51,13 @@ function useProfessional() {
 const tokenOrThrow = () => { const t = getToken(); if (!t) throw { status: 401 }; return t; };
 
 function Spinner() {
-  return <div className="flex min-h-[40vh] items-center justify-center"><div className="h-8 w-8 animate-spin rounded-full border-2 border-[var(--color-navy-800)] border-t-transparent" aria-label="Cargando" /></div>;
+  return <div className="flex min-h-[40vh] items-center justify-center"><div className="h-8 w-8 animate-spin rounded-full border-2 border-[var(--color-navy-800)] border-t-transparent" role="status" aria-label="Cargando" /></div>;
 }
 
 const TABS = [
   { to: "/profesional", end: true, label: "Inicio", icon: Home },
+  // N2 · ETNARA Network (backend 198): «Ofertas de trabajo». Con SHIFT_BOARD apagado muestra «Muy pronto».
+  { to: "/profesional/ofertas", label: "Ofertas", icon: Briefcase },
   { to: "/profesional/perfil", label: "Perfil", icon: UserRound },
   // PR 5: cartera de credenciales (backend 191–193). Con CAREGIVER_WALLET apagado la pestaña muestra «Muy pronto».
   { to: "/profesional/cartera", label: "Cartera", icon: Wallet },
@@ -91,7 +94,8 @@ export function ProfessionalLayout() {
   return (
     <ProfessionalContext.Provider value={value}>
       <div className="min-h-dvh bg-[var(--color-bg)] pb-[calc(104px+env(safe-area-inset-bottom))]" data-portal="profesional">
-        <header className="sticky top-0 z-10 bg-[var(--color-navy-950)] px-5 pb-3 pt-[max(env(safe-area-inset-top),0.75rem)] text-white">
+        {/* N2: por encima de la barra inferior para que el panel de avisos (dentro de la cabecera) no quede debajo en horizontal. */}
+        <header className="sticky top-0 z-[calc(var(--z-nav)+1)] bg-[var(--color-navy-950)] px-5 pb-3 pt-[max(env(safe-area-inset-top),0.75rem)] text-white">
           <div className="mx-auto flex max-w-[560px] items-center justify-between gap-3">
             <div>
               <p className="font-display text-lg leading-tight">ETNARA <span className="text-[var(--color-ivory-200)]">Care</span></p>
@@ -173,10 +177,12 @@ export function ProfessionalHomePage() {
           <div className="flex-1"><p className="font-medium text-[var(--color-text-primary)]">Cartera de credenciales</p><p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">Tus certificaciones, privadas y al día</p></div>
           <ChevronRight size={18} aria-hidden className="text-[var(--color-text-muted)]" />
         </Link>
-        <div className="flex items-center gap-3 rounded-[var(--radius-lg)] border border-dashed border-[var(--color-border)] bg-[var(--color-surface)] p-4">
-          <Sparkles size={22} aria-hidden className="text-[var(--color-navy-700)]" />
-          <div><p className="font-medium text-[var(--color-text-primary)]">ETNARA Turnos Disponibles</p><p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">Próximamente</p></div>
-        </div>
+        {/* N2 · ETNARA Network: entrada a «Ofertas de trabajo» (sin pedir nada al servidor; la pestaña decide «Muy pronto»). */}
+        <Link to="/profesional/ofertas" className="flex min-h-[64px] items-center gap-3 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] p-4" data-testid="home-offers-link">
+          <Briefcase size={22} aria-hidden className="text-[var(--color-navy-700)]" />
+          <div className="flex-1"><p className="font-medium text-[var(--color-text-primary)]">Ofertas de trabajo</p><p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">Turnos de organizaciones de cuidado</p></div>
+          <ChevronRight size={18} aria-hidden className="text-[var(--color-text-muted)]" />
+        </Link>
       </div>
       <PrivacyNote />
     </RequireProfile>
@@ -196,6 +202,7 @@ export function ProfessionalProfilePage() {
   return (
     <RequireProfile>
       <h1 className="font-display text-[length:var(--text-h1)] leading-tight text-[var(--color-text-primary)]">Perfil</h1>
+      <ProfilePhotoEditor name={profile?.displayName ?? "Mi perfil"} />
       <ul className="overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)]">
         {items.map(({ to, icon: Icon, title, text }) => (
           <li key={to} className="border-t border-[var(--color-border)] first:border-t-0">

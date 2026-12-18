@@ -123,7 +123,7 @@ export function FamilyTodayPage() {
           <div className="min-w-0 flex-1">
             <p className="font-medium">{caregiver?.displayName ?? (shift ? familyPendingCaregiverText(independent) : "¿Tienes alguna pregunta?")}</p>
             {shift ? <p className="mt-0.5 text-xs text-white/70">{time(shift.scheduledStart)} – {time(shift.scheduledEnd)}</p>
-              : <button type="button" onClick={() => navigate("/family/messages")} className="mt-0.5 text-left text-sm text-white/85 underline underline-offset-2">{familyWriteText(independent)}</button>}
+              : <button type="button" onClick={() => navigate("/family/messages")} className="mt-0.5 inline-flex min-h-11 items-center text-left text-sm text-white/85 underline underline-offset-2">{familyWriteText(independent)}</button>}
           </div>
           {caregiver?.credentials?.length ? <ShieldCheck size={18} className="text-[#b8c9ad]" aria-label="Credenciales verificadas por la agencia" /> : null}
         </div>
@@ -132,11 +132,11 @@ export function FamilyTodayPage() {
 
       {summary.length > 0 && (
         <section className="rounded-[22px] border border-[#102b57]/10 bg-white p-4 shadow-[0_8px_28px_rgba(16,43,87,.05)]">
-          <p className="text-xs font-semibold uppercase tracking-[.14em] text-[#66845f]">Resumen de hoy</p>
+          <p className="text-xs font-semibold uppercase tracking-[.14em] text-[#55734e]">Resumen de hoy</p>
           <dl className="mt-2 divide-y divide-[#102b57]/8">
             {summary.map((line) => (
               <div key={line.label} className="flex gap-3 py-2.5">
-                <dt className="w-24 shrink-0 text-sm text-[#667085]">{line.label}</dt>
+                <dt className="w-24 shrink-0 text-sm text-[#5d6678]">{line.label}</dt>
                 <dd className="min-w-0 flex-1 text-sm font-medium text-[#173154]">{line.text}</dd>
               </div>
             ))}
@@ -147,33 +147,33 @@ export function FamilyTodayPage() {
       <section className="rounded-[22px] border border-[#102b57]/10 bg-white p-4 shadow-[0_8px_28px_rgba(16,43,87,.05)]">
         <div className="mb-3 flex items-center justify-between">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[.14em] text-[#66845f]">Actividad reciente</p>
+            <p className="text-xs font-semibold uppercase tracking-[.14em] text-[#55734e]">Actividad reciente</p>
             <h2 className="mt-1 font-display text-xl text-[#102b57]">Lo que ha ocurrido hoy</h2>
           </div>
-          <button onClick={() => navigate("/family/activity")} className="flex items-center text-sm font-medium text-[#486d48]">Ver todo <ChevronRight size={17}/></button>
+          <button type="button" onClick={() => navigate("/family/activity")} className="flex min-h-11 items-center text-sm font-medium text-[#486d48]">Ver todo <ChevronRight size={17} aria-hidden /></button>
         </div>
         {entries.length ? <div className="divide-y divide-[#102b57]/8">
           {entries.slice(0, 4).map((item) => (
             <button key={item.id} onClick={() => navigate("/family/activity")} className="flex w-full gap-3 py-3 text-left">
-              <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#eef3e9] text-[#66845f]"><Clock3 size={15}/></div>
+              <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#eef3e9] text-[#55734e]"><Clock3 size={15}/></div>
               <div className="min-w-0 flex-1">
-                <div className="flex justify-between gap-3"><p className="font-medium text-[#173154]">{item.title}</p><span className="shrink-0 text-xs text-[#98a2b3]">{time(item.occurredAt)}</span></div>
-                <p className="mt-0.5 line-clamp-2 text-sm text-[#667085]">{item.summary}</p>
+                <div className="flex justify-between gap-3"><p className="font-medium text-[#173154]">{item.title}</p><span className="shrink-0 text-xs text-[#5d6678]">{time(item.occurredAt)}</span></div>
+                <p className="mt-0.5 line-clamp-2 text-sm text-[#5d6678]">{item.summary}</p>
               </div>
             </button>
           ))}
-        </div> : <div className="rounded-2xl bg-[#f8f5ee] p-4 text-sm text-[#667085]">Todavía no hay actualizaciones hoy.</div>}
+        </div> : <div className="rounded-2xl bg-[#f8f5ee] p-4 text-sm text-[#5d6678]">Todavía no hay actualizaciones hoy.</div>}
       </section>
 
       {photosOn && recipient && (
         <section className="rounded-[22px] border border-[#102b57]/10 bg-white p-4 shadow-[0_8px_28px_rgba(16,43,87,.05)]" data-testid="family-today-photos">
           <div className="mb-3">
-            <p className="text-xs font-semibold uppercase tracking-[.14em] text-[#66845f]">{tp("family.todayEyebrow")}</p>
+            <p className="text-xs font-semibold uppercase tracking-[.14em] text-[#55734e]">{tp("family.todayEyebrow")}</p>
             <h2 className="mt-1 font-display text-xl text-[#102b57]">{tp("family.todayTitle")}</h2>
           </div>
           {photoReceipt.accepted && (todayPhotos.length
             ? <FamilyPhotoGrid organizationId={recipient.organizationId} photos={todayPhotos} onOpen={photoViewer.open} />
-            : <div className="rounded-2xl bg-[#f8f5ee] p-4 text-sm text-[#667085]" data-testid="family-photos-empty">{tp("family.noneToday")}</div>)}
+            : <div className="rounded-2xl bg-[#f8f5ee] p-4 text-sm text-[#5d6678]" data-testid="family-photos-empty">{tp("family.noneToday")}</div>)}
           <div className={photoReceipt.accepted ? "mt-3" : ""}>
             <PhotoReceiptCard name={caredFor} receipt={photoReceipt.receipt} state={photoReceipt.state} decide={photoReceipt.decide} onChanged={() => void load()} />
           </div>
@@ -182,8 +182,8 @@ export function FamilyTodayPage() {
       {photoViewer.viewer}
 
       <button onClick={() => navigate("/family/history")} className="flex w-full items-center justify-between rounded-[20px] border border-[#102b57]/10 bg-[#f1eee6] px-4 py-3 text-left">
-        <div><p className="font-medium text-[#173154]">Próximos turnos</p><p className="text-sm text-[#667085]">Consulta el calendario de cuidado.</p></div>
-        <ChevronRight size={20} className="text-[#66845f]"/>
+        <div><p className="font-medium text-[#173154]">Próximos turnos</p><p className="text-sm text-[#5d6678]">Consulta el calendario de cuidado.</p></div>
+        <ChevronRight size={20} className="text-[#55734e]"/>
       </button>
     </div>
   );

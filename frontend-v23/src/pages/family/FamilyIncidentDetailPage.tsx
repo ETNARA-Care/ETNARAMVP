@@ -54,7 +54,7 @@ export function FamilyIncidentDetailPage() {
       <Button variant="ghost" icon={<ArrowLeft size={18} />} onClick={() => navigate(-1)} className="self-start">
         Volver
       </Button>
-      <section><p className="text-sm font-medium text-[#66845f]">Incidentes</p><h1 className="mt-1 font-display text-[2rem] leading-tight text-[#102b57]">Detalle del incidente</h1><p className="mt-1 text-sm text-[#667085]">Información autorizada sobre {recipientName}.</p></section>
+      <section><p className="text-sm font-medium text-[#55734e]">Incidentes</p><h1 className="mt-1 font-display text-[2rem] leading-tight text-[#102b57]">Detalle del incidente</h1><p className="mt-1 text-sm text-[#5d6678]">Información autorizada sobre {recipientName}.</p></section>
       <Card className="rounded-[22px] border-[#102b57]/10 shadow-[0_8px_28px_rgba(16,43,87,.05)]">
         <div className="flex items-start justify-between gap-3 mb-4">
           <div className="flex items-center gap-2">
@@ -89,7 +89,7 @@ export function FamilyIncidentDetailPage() {
           </p>
         </div>
       </Card>
-      <div className="flex items-start gap-2 rounded-2xl bg-white px-4 py-3 text-sm text-[#667085] shadow-sm"><CheckCircle2 size={18} className="mt-0.5 shrink-0 text-[#66845f]" /><p>No necesitas realizar ninguna acción en este momento.</p></div>
+      <div className="flex items-start gap-2 rounded-2xl bg-white px-4 py-3 text-sm text-[#5d6678] shadow-sm"><CheckCircle2 size={18} className="mt-0.5 shrink-0 text-[#55734e]" /><p>No necesitas realizar ninguna acción en este momento.</p></div>
       <p className="text-[var(--text-caption)] text-[var(--color-text-muted)]">
         Por privacidad, esta vista no muestra notas internas, documentos ni datos del proceso administrativo.
       </p>
