@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
 import { Button, Input, Card } from "@/components/ui";
 import { MfaRequiredError, useAuth } from "@/auth/AuthProvider";
-import { MfaStep } from "@/features/auth/MfaStep";
+import { SecondFactorStep } from "@/features/auth/SecondFactorStep";
 import { resolveExperienceRoute } from "@/auth/roles";
 import { useZeroOrgDestination } from "@/features/professional/useZeroOrgDestination";
 import { loginErrorMessage } from "@/auth/errorMessages";
@@ -93,7 +93,7 @@ export function LoginPage() {
             {t("login.pendingRecords", { count: pendingTotal })}
           </p>
         )}
-        {pendingMfa ? <MfaStep /> : (
+        {pendingMfa ? <SecondFactorStep /> : (
         <form className="flex flex-col gap-4" onSubmit={onSubmit}>
           <Input
             label={t("login.identifier")}

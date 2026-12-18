@@ -21,7 +21,9 @@ test("login distinguishes a session from a second-factor challenge and never sto
 test("the login page shows the second step and the secret and recovery codes stay in memory", () => {
   const page = read("src/pages/LoginPage.tsx");
   const step = read("src/features/auth/MfaStep.tsx");
-  assert.match(page, /\{pendingMfa \? <MfaStep \/> : \(/);
+  // 3B-P: the second step tries passkeys first and keeps this TOTP step as its fallback.
+  assert.match(page, /\{pendingMfa \? <SecondFactorStep \/> : \(/);
+  assert.match(read("src/features/auth/SecondFactorStep.tsx"), /<MfaStep \/>/);
   assert.match(page, /if \(err instanceof MfaRequiredError\)/);
   assert.match(step, /autoComplete="one-time-code"/);
   assert.match(step, /QRCode\.toDataURL\(result\.otpauthUri/);

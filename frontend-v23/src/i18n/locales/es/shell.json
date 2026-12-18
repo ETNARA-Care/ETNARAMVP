@@ -13,7 +13,8 @@
     "confirmLogoutKeep": "Cerrar sesión y guardarlos",
     "discardAndLogout": "Descartarlos y cerrar sesión",
     "confirmDiscard": "Sí, descartarlos para siempre",
-    "discardWarning": "Se borrarán de este teléfono y no llegarán a la agencia."
+    "discardWarning": "Se borrarán de este teléfono y no llegarán a la agencia.",
+    "security": "Seguridad"
   },
   "roles": {
     "admin": "Administración",
