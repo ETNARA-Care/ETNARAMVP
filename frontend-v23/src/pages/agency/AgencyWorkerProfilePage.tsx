@@ -344,7 +344,7 @@ export function AgencyWorkerProfilePage() {
         actions={<div className="flex flex-wrap items-center gap-2"><Badge tone={worker.status === "active" ? "success" : "neutral"}>{worker.status === "active" ? "Membresía activa" : "Membresía inactiva"}</Badge><Badge tone={worker.status === "active" && compliance?.eligibility === "eligible" ? "success" : "warning"}>{worker.status === "active" && compliance?.eligibility === "eligible" ? "Apto para trabajar" : worker.status === "active" && requirementsUnconfigured(compliance) ? UNCONFIGURED_REQUIREMENTS_TITLE : "No apto para trabajar"}</Badge>{worker.status === "active" && (roles.includes("ORGANIZATION_ADMIN") || roles.includes("SUPERVISOR")) && <Button variant="secondary" icon={<MessageSquare size={17} />} loading={openingConversation} onClick={() => void messageCaregiver()}>Enviar mensaje</Button>}<Button variant="secondary" onClick={openEdit}>Editar</Button><Button variant={worker.status === "active" ? "danger" : "primary"} onClick={() => setConfirmingStatus(true)}>{worker.status === "active" ? "Desactivar" : "Reactivar"}</Button></div>}
       />
 
-      {/* 219: la foto de perfil (si la persona tiene una y la función está encendida); solo administración y supervisión. */}
+      {/* 219: la foto de perfil solo si la persona la autorizó para esta agencia (FOTO-219-A) y la función está encendida. */}
       <WorkerPhoto organizationId={organizationId} membershipId={membershipId} name={worker.display_name || "Cuidador sin nombre"} active={worker.status === "active"} />
 
       <Card>
@@ -594,7 +594,7 @@ function WorkerPhoto({ organizationId, membershipId, name, active }: { organizat
   return (
     <Card className="flex items-center gap-4" data-testid="worker-profile-photo">
       <Avatar name={name} size={72} src={url} />
-      <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">Foto de perfil que la persona eligió. Solo la ven la administración y la supervisión de tu agencia; las familias no. No la uses para decidir turnos ni asignaciones.</p>
+      <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">Foto de perfil que la persona autorizó para tu agencia; puede retirarla cuando quiera. Solo la ven la administración y la supervisión; las familias no. No la uses para decidir turnos ni asignaciones.</p>
     </Card>
   );
 }

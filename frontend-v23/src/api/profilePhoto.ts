@@ -22,6 +22,13 @@ export const listPhotoShares = async (token: string) =>
 export const setApplicationPhotoShare = (token: string, applicationId: string, share: boolean) =>
   apiClient.post<{ status: "SHARED" | "REVOKED" }>(`/me/network/applications/${enc(applicationId)}/photo`, { share }, token);
 
+// FOTO-219-A · Care: la cuidadora autoriza o revoca su foto en cada agencia donde trabaja (independiente de Network).
+export interface CarePhotoGrant { organizationId: string; organizationName: string; granted: boolean; grantedAt: string | null }
+export const listCarePhotoGrants = async (token: string) =>
+  (await apiClient.get<{ agencies: CarePhotoGrant[] }>("/me/care/photo-grants", token)).agencies;
+export const setCarePhotoGrant = (token: string, organizationId: string, grant: boolean) =>
+  apiClient.post<{ status: "GRANTED" | "REVOKED" }>("/me/care/photo-grants", { organizationId, grant }, token);
+
 export const getNetworkApplicationPhoto = (token: string, organizationId: string, applicationId: string) =>
   apiClient.getBinary(`/organizations/${enc(organizationId)}/network/applications/${enc(applicationId)}/photo`, token);
 export const getCareWorkerPhoto = (token: string, organizationId: string, membershipId: string) =>
@@ -45,6 +52,7 @@ export function photoErrorMessage(err: unknown): string {
     case "PROFILE_PHOTO_WORKER_REQUIRED": return "La foto de perfil es para cuentas de cuidadora.";
     case "PROFILE_PHOTO_BUSY": return "Estamos procesando muchas fotos. Inténtalo en un minuto.";
     case "NETWORK_APPLICATION_STATE": return "Esta solicitud ya no está activa.";
+    case "PROFILE_PHOTO_CARE_RELATIONSHIP_REQUIRED": return "Ya no trabajas con esa agencia.";
     default: return status === 401 ? "Tu sesión terminó. Vuelve a entrar." : "No se pudo completar. Inténtalo de nuevo.";
   }
 }
