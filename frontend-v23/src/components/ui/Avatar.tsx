@@ -3,7 +3,25 @@ function initials(name: string) {
   return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase();
 }
 
-export function Avatar({ name, size = 40 }: { name: string; size?: number }) {
+/**
+ * Círculo con la foto de perfil (219) o, si no hay foto o no se puede ver, las iniciales. `src` solo se usa si es una
+ * URL local (blob:) creada a partir de la imagen que entrega el backend; nunca una dirección externa.
+ */
+export function Avatar({ name, size = 40, src = null }: { name: string; size?: number; src?: string | null }) {
+  if (src && src.startsWith("blob:")) {
+    return (
+      <img
+        src={src}
+        alt={name}
+        width={size}
+        height={size}
+        draggable={false}
+        className="shrink-0 rounded-full bg-[var(--color-ivory-100)] object-cover"
+        style={{ width: size, height: size }}
+        data-testid="avatar-photo"
+      />
+    );
+  }
   return (
     <div
       role="img"

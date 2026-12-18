@@ -4,7 +4,9 @@ import {
   AlertTriangle, ArrowLeft, BadgeCheck, Briefcase, Building2, CalendarClock, CheckCircle2, ChevronRight, Copy, Eye, FileText, Info, Lock, MapPin,
   PauseCircle, Phone, Plus, Send, ShieldCheck, Users, XCircle,
 } from "lucide-react";
-import { Button, Card, Input, Modal, PageHeader, Select, Textarea, useToast } from "@/components/ui";
+import { Avatar, Button, Card, Input, Modal, PageHeader, Select, Textarea, useToast } from "@/components/ui";
+import { getNetworkApplicationPhoto } from "@/api/profilePhoto";
+import { usePhotoUrl } from "@/features/profilePhoto/usePhotoUrl";
 import { useAuth } from "@/auth/AuthProvider";
 import { getToken } from "@/auth/token";
 import { orgProducts } from "@/auth/products";
@@ -633,8 +635,16 @@ export function NetworkAdminOfferPage() {
   );
 }
 
+// 219: la foto de perfil solo existe si la cuidadora la compartió en ESTA solicitud y sigue activa; si no, iniciales.
+const PHOTO_STATUSES = ["SUBMITTED", "SHORTLISTED", "SELECTED", "ACCEPTED"];
+function ApplicationAvatar({ orgId, a, name, size }: { orgId: string; a: Pick<OrgApplication, "id" | "status">; name: string; size: number }) {
+  const active = PHOTO_STATUSES.includes(a.status);
+  const url = usePhotoUrl(active ? (t) => getNetworkApplicationPhoto(t, orgId, a.id) : null, active ? `${a.id}-${a.status}` : null);
+  return <Avatar name={name} size={size} src={url} />;
+}
+
 function ApplicationsList({ offer, applications }: { offer: OrgOffer; applications: OrgApplication[] }) {
-  const { base } = useScope();
+  const { base, orgId } = useScope();
   if (applications.length === 0) {
     return <StateBox icon={<Users size={22} />} title="Todavía no hay solicitudes" text={offer.status === "PUBLISHED" ? "Te avisaremos cuando llegue la primera." : undefined} />;
   }
@@ -653,7 +663,10 @@ function ApplicationsList({ offer, applications }: { offer: OrgOffer; applicatio
                   <li key={x.id}>
                     <Link to={`${base}/ofertas/${offer.id}/solicitudes/${x.id}`} className="flex min-h-11 flex-col gap-1.5 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] p-3" data-testid="application-row">
                       <div className="flex items-start justify-between gap-2">
-                        <p className="font-medium text-[var(--color-text-primary)]">{profileVisible(x.status) ? (x.displayName ?? "Sin nombre") : "Perfil no disponible"}</p>
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          {profileVisible(x.status) && <ApplicationAvatar orgId={orgId} a={x} name={x.displayName ?? "Sin nombre"} size={36} />}
+                          <p className="font-medium text-[var(--color-text-primary)]">{profileVisible(x.status) ? (x.displayName ?? "Sin nombre") : "Perfil no disponible"}</p>
+                        </div>
                         <Chip tone={st.tone} testId="org-application-status">{st.label}</Chip>
                       </div>
                       {profileVisible(x.status) && <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">{[x.headlineRole, x.residenceMunicipality, x.experienceBand ? EXPERIENCE_LABELS[x.experienceBand] ?? null : null].filter(Boolean).join(" · ")}</p>}
@@ -722,6 +735,12 @@ function ApplicationDetail({ offer, a, caps = NO_ORG_CAPABILITIES, focusStatus =
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,360px)] lg:items-start">
         <div className="flex flex-col gap-4 lg:col-start-1 lg:row-start-1">
           <Card className="flex flex-col gap-3" data-testid="application-profile">
+            {visible && (
+              <div className="flex items-center gap-3" data-testid="application-photo">
+                <ApplicationAvatar orgId={orgId} a={a} name={a.displayName ?? "Sin nombre"} size={64} />
+                <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]">La foto solo aparece si la cuidadora decidió compartirla en esta solicitud; puede retirarla cuando quiera. No la uses para decidir.</p>
+              </div>
+            )}
             <div ref={statusRef} tabIndex={-1} className="w-fit rounded-[var(--radius-pill)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-navy-700)]" data-testid="org-application-status-focus">
               <Chip tone={st.tone} testId="org-application-status">{st.label}</Chip>
             </div>

@@ -21,6 +21,7 @@ import {
 } from "@/features/professional/ProfessionalUi";
 import { LegalAcceptText } from "@/features/professional/LegalLinks";
 import { NotificationBell } from "@/features/notifications/NotificationBell";
+import { ProfilePhotoEditor } from "@/features/profilePhoto/ProfilePhotoEditor";
 
 /**
  * ETNARA Perfil Profesional · portal propio del cuidador (backend 190 y 194). Independiente de cualquier organización:
@@ -201,6 +202,7 @@ export function ProfessionalProfilePage() {
   return (
     <RequireProfile>
       <h1 className="font-display text-[length:var(--text-h1)] leading-tight text-[var(--color-text-primary)]">Perfil</h1>
+      <ProfilePhotoEditor name={profile?.displayName ?? "Mi perfil"} />
       <ul className="overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)]">
         {items.map(({ to, icon: Icon, title, text }) => (
           <li key={to} className="border-t border-[var(--color-border)] first:border-t-0">

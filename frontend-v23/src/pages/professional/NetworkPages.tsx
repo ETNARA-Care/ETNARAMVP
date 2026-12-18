@@ -17,6 +17,8 @@ import { PrivacyNote, ProfessionalCard } from "@/features/professional/Professio
 import { PUERTO_RICO_MUNICIPALITIES } from "@/features/smartmatch/municipalities";
 import { BackLink, InlineError, PageTitle, StateCard, initials } from "@/features/wallet/WalletUi";
 import { RequireProfile, useProfessional } from "./ProfessionalPages";
+import { listPhotoShares, photoErrorMessage, setApplicationPhotoShare } from "@/api/profilePhoto";
+import { useMyPhotoStatus } from "@/features/profilePhoto/useMyPhotoStatus";
 
 /**
  * N2 · ETNARA Network — portal de la cuidadora dentro del Perfil Profesional, pestaña «Ofertas».
@@ -312,6 +314,9 @@ export function NetworkApplyPage() {
 function ApplyForm({ offer, creds, consent }: { offer: NetworkOffer; creds: WalletCredential[]; consent: NetworkConsent | null }) {
   const [selected, setSelected] = useState<string[]>([]);
   const [consentChecked, setConsentChecked] = useState(false);
+  // 219: la foto de perfil se comparte solo si se marca, solicitud por solicitud (empieza desmarcada).
+  const photo = useMyPhotoStatus();
+  const [sharePhoto, setSharePhoto] = useState(false);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
@@ -334,7 +339,8 @@ function ApplyForm({ offer, creds, consent }: { offer: NetworkOffer; creds: Wall
     if (saving || !applyReady(selected, consent, consentChecked)) return;
     setSaving(true); setProblem(null);
     try {
-      await applyToOffer(tokenOrThrow(), offer.id, { credentialIds: selected, consentVersion: selected.length > 0 ? consent?.version ?? null : null });
+      await applyToOffer(tokenOrThrow(), offer.id, { credentialIds: selected, consentVersion: selected.length > 0 ? consent?.version ?? null : null,
+        sharePhoto: sharePhoto && photo.status?.hasPhoto === true });
       setSent(true);
     } catch (err) { setProblem(networkErrorMessage(err)); }
     finally { setSaving(false); }
@@ -367,6 +373,18 @@ function ApplyForm({ offer, creds, consent }: { offer: NetworkOffer; creds: Wall
           </label>
         )}
       </ProfessionalCard>
+      {!photo.off && photo.status && (
+        <ProfessionalCard title="Foto de perfil (opcional)" description="No es necesaria para solicitar y no cambia tus oportunidades.">
+          {photo.status.hasPhoto ? (
+            <label className="flex min-h-11 cursor-pointer items-start gap-3 text-[var(--color-text-primary)]">
+              <input type="checkbox" checked={sharePhoto} onChange={(e) => setSharePhoto(e.target.checked)} className="mt-1 h-5 w-5 shrink-0 accent-[var(--color-navy-800)]" data-testid="apply-share-photo" />
+              <span>Compartir mi foto de perfil con {offer.organizationName} mientras esta solicitud esté activa. Puedo dejar de compartirla cuando quiera desde «Mis solicitudes».</span>
+            </label>
+          ) : (
+            <p className="text-[length:var(--text-small)] text-[var(--color-text-secondary)]" data-testid="apply-no-photo">No tienes foto de perfil. Si quieres, puedes añadirla en tu Perfil; no hace falta para solicitar.</p>
+          )}
+        </ProfessionalCard>
+      )}
       <InlineError>{problem}</InlineError>
       <Button type="submit" size="lg" fullWidth icon={<Send size={18} />} loading={saving} disabled={!applyReady(selected, consent, consentChecked)} data-testid="apply-submit">Enviar solicitud</Button>
       <p className="text-center text-[length:var(--text-caption)] text-[var(--color-text-secondary)]">Puedes retirar tu solicitud en cualquier momento desde «Mis solicitudes».</p>
@@ -443,6 +461,15 @@ export function NetworkApplicationsPage() {
   const focus = params.get("solicitud");
   const { load, reload } = useLoad(listMyApplications, "mine");
   const [, tick] = useState(0);
+  // 219: qué solicitudes tienen la foto compartida ahora (si la función está apagada o falla, no se muestra nada).
+  const photo = useMyPhotoStatus();
+  const [shares, setShares] = useState<string[] | null>(null);
+  const reloadShares = useCallback(async () => {
+    const t = getToken(); if (!t) return;
+    try { setShares(await listPhotoShares(t)); } catch { setShares(null); }
+  }, []);
+  useEffect(() => { void reloadShares(); }, [reloadShares, load.state]);
+  const photoInfo = !photo.off && photo.status && shares ? { hasPhoto: photo.status.hasPhoto, shares, onChanged: reloadShares } : null;
   useEffect(() => { const id = window.setInterval(() => tick((n) => n + 1), 60_000); return () => window.clearInterval(id); }, []);
   const groups = useMemo(() => {
     if (load.state !== "ready") return null;
@@ -462,13 +489,13 @@ export function NetworkApplicationsPage() {
             <>
               {groups.open.length > 0 && (
                 <section className="flex flex-col gap-3" aria-label="Solicitudes activas">
-                  {groups.open.map((a) => <ApplicationCard key={a.id} a={a} focused={focus === a.id} onChanged={() => reload(true)} />)}
+                  {groups.open.map((a) => <ApplicationCard key={a.id} a={a} focused={focus === a.id} onChanged={async () => { await reload(true); await reloadShares(); }} photo={photoInfo} />)}
                 </section>
               )}
               {groups.past.length > 0 && (
                 <section className="flex flex-col gap-3" aria-label="Solicitudes anteriores">
                   <h2 className="text-[length:var(--text-small)] font-medium text-[var(--color-text-secondary)]">Anteriores</h2>
-                  {groups.past.map((a) => <ApplicationCard key={a.id} a={a} focused={focus === a.id} onChanged={() => reload(true)} />)}
+                  {groups.past.map((a) => <ApplicationCard key={a.id} a={a} focused={focus === a.id} onChanged={() => reload(true)} photo={null} />)}
                 </section>
               )}
             </>
@@ -481,7 +508,33 @@ export function NetworkApplicationsPage() {
 
 type Dialog = null | "withdraw" | "accept" | "decline" | "revoke";
 
-function ApplicationCard({ a, focused, onChanged }: { a: NetworkApplication; focused: boolean; onChanged: () => Promise<void> }) {
+type PhotoInfo = { hasPhoto: boolean; shares: string[]; onChanged: () => Promise<void> } | null;
+const PHOTO_ACTIVE = ["SUBMITTED", "SHORTLISTED", "SELECTED", "ACCEPTED"];
+
+/** 219: compartir o dejar de compartir la foto de perfil con la organización de esta solicitud. */
+function PhotoShareRow({ a, photo }: { a: NetworkApplication; photo: NonNullable<PhotoInfo> }) {
+  const shared = photo.shares.includes(a.id);
+  const [busy, setBusy] = useState(false);
+  const { show } = useToast();
+  if (!PHOTO_ACTIVE.includes(a.status) || (!shared && !photo.hasPhoto)) return null;
+  async function toggle() {
+    setBusy(true);
+    try {
+      await setApplicationPhotoShare(tokenOrThrow(), a.id, !shared);
+      show(shared ? `${a.organizationName} ya no puede ver tu foto.` : `${a.organizationName} puede ver tu foto mientras la solicitud esté activa.`, "success");
+      await photo.onChanged();
+    } catch (err) { show(photoErrorMessage(err), "danger"); }
+    finally { setBusy(false); }
+  }
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-[var(--radius-md)] bg-[var(--color-ivory-100)] px-3 py-2 text-[length:var(--text-small)]" data-testid="photo-share-row" data-shared={shared}>
+      <span className="text-[var(--color-text-primary)]">{shared ? "Tu foto de perfil está compartida" : "Tu foto de perfil no está compartida"}</span>
+      <Button size="sm" variant={shared ? "secondary" : "ghost"} loading={busy} onClick={() => void toggle()} data-testid="photo-share-toggle">{shared ? "Dejar de compartir" : "Compartir"}</Button>
+    </div>
+  );
+}
+
+function ApplicationCard({ a, focused, onChanged, photo }: { a: NetworkApplication; focused: boolean; onChanged: () => Promise<void>; photo: PhotoInfo }) {
   const actions = applicationActions(a);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [modeChanged, setModeChanged] = useState(false);
@@ -536,6 +589,7 @@ function ApplicationCard({ a, focused, onChanged }: { a: NetworkApplication; foc
           {fixedMode(a) === "IN_ETNARA" ? "Ya eres parte del equipo en ETNARA Care. Encontrarás el turno en tu portal de cuidador." : "La organización te contactará con lo que compartiste para coordinar el turno."}
         </p>
       )}
+      {photo && <PhotoShareRow a={a} photo={photo} />}
       {(actions.accept || actions.decline || actions.withdraw || actions.revokeConsent) && (
         <div className="flex flex-col gap-2">
           {actions.accept && <Button fullWidth onClick={() => setDialog("accept")} data-testid="accept-button">Aceptar la selección</Button>}
@@ -619,8 +673,8 @@ const CONFIRM: Record<"withdraw" | "decline" | "revoke", { title: string; text: 
   withdraw: { title: "Retirar solicitud", text: (a) => `${a.organizationName} dejará de ver tu solicitud. No podrás volver a solicitar esta misma oferta.`, button: "Retirar solicitud", done: "Solicitud retirada" },
   decline: { title: "Rechazar la selección", text: (a) => `Le diremos a ${a.organizationName} que no aceptas este turno. No podrás deshacerlo.`, button: "Rechazar", done: "Rechazaste la selección" },
   revoke: { title: "Retirar mi consentimiento", text: (a) => fixedMode(a) === "IN_ETNARA"
-    ? `Retirarás tu aceptación para unirte a ${a.organizationName}. La solicitud quedará retirada.`
-    : `${a.organizationName} dejará de ver el contacto que compartiste.`, button: "Retirar consentimiento", done: "Consentimiento retirado" },
+    ? `Retirarás tu aceptación para unirte a ${a.organizationName}. La solicitud quedará retirada y, si compartiste tu foto, dejará de verla.`
+    : `${a.organizationName} dejará de ver el contacto y la foto que compartiste.`, button: "Retirar consentimiento", done: "Consentimiento retirado" },
 };
 
 function ConfirmDialog({ kind, a, onClose, onDone }: { kind: "withdraw" | "decline" | "revoke"; a: NetworkApplication; onClose: () => void; onDone: () => void }) {

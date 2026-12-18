@@ -25,11 +25,17 @@ export const getOfferLogo = (token: string, offerId: string) => apiClient.getBin
 
 export const getNetworkConsent = (token: string) => apiClient.get<NetworkConsent>("/me/network/consent", token);
 
-/** Sin credenciales no se envía versión de consentimiento: el servidor no la pide y nada se comparte. */
-export const applyToOffer = (token: string, offerId: string, input: { credentialIds: string[]; consentVersion: string | null }) =>
+/**
+ * Sin credenciales no se envía versión de consentimiento: el servidor no la pide y nada se comparte.
+ * 219: `sharePhoto` solo se envía cuando la persona marcó la casilla (empieza desmarcada).
+ */
+export const applyToOffer = (token: string, offerId: string, input: { credentialIds: string[]; consentVersion: string | null; sharePhoto?: boolean }) =>
   apiClient.post<{ id: string }>(
     `/me/network/offers/${enc(offerId)}/applications`,
-    input.credentialIds.length > 0 ? { credentialIds: input.credentialIds, consentVersion: input.consentVersion ?? undefined } : {},
+    {
+      ...(input.credentialIds.length > 0 ? { credentialIds: input.credentialIds, consentVersion: input.consentVersion ?? undefined } : {}),
+      ...(input.sharePhoto === true ? { sharePhoto: true } : {}),
+    },
     token,
   );
 
