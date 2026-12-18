@@ -3,7 +3,8 @@ import { Camera, ImagePlus, Trash2 } from "lucide-react";
 import { Avatar, Button, Modal, useToast } from "@/components/ui";
 import { getToken } from "@/auth/token";
 import {
-  deleteProfilePhoto, getMyProfilePhoto, getProfilePhotoStatus, photoErrorMessage, uploadProfilePhoto, type ProfilePhotoStatus,
+  deleteProfilePhoto, getMyProfilePhoto, getProfilePhotoStatus, listCarePhotoGrants, photoErrorMessage, setCarePhotoGrant, uploadProfilePhoto,
+  type CarePhotoGrant, type ProfilePhotoStatus,
 } from "@/api/profilePhoto";
 import { usePhotoUrl } from "./usePhotoUrl";
 import { useMyPhotoStatus } from "./useMyPhotoStatus";
@@ -73,8 +74,9 @@ export function ProfilePhotoEditor({ name, onChanged }: { name: string; onChange
       </div>
       <input ref={input} type="file" accept={ACCEPT} className="hidden" data-testid="photo-input"
         onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) setSource({ url: URL.createObjectURL(f), file: f }); }} />
+      {status.hasPhoto && <CareGrants refresh={status.version ?? 0} />}
       <p className="text-[length:var(--text-caption)] text-[var(--color-text-secondary)]" data-testid="photo-privacy">
-        La ven la administración y la supervisión de las agencias donde trabajas y, solo si lo marcas en cada solicitud, la organización de esa oferta.
+        Nadie la ve hasta que tú lo decides: cada agencia de Care solo si la marcas abajo, y la organización de una oferta de Network solo si lo marcas en esa solicitud.
         Las familias no la ven. Tener foto o no tenerla no cambia tus oportunidades. Quitamos la ubicación y los datos de la cámara.
       </p>
       {source && <CropDialog source={source} busy={busy} onCancel={() => setSource(null)} onDone={(blob) => void send(blob)} />}
@@ -83,9 +85,59 @@ export function ProfilePhotoEditor({ name, onChanged }: { name: string; onChange
           <Button variant="secondary" onClick={() => setConfirmDelete(false)} disabled={busy}>Cancelar</Button>
           <Button variant="danger" onClick={() => void remove()} loading={busy} data-testid="photo-delete-confirm">Eliminar foto</Button>
         </div>}>
-        <p className="text-[var(--color-text-primary)]">Se borra de ETNARA Care y de Network, y ninguna organización podrá verla, tampoco las que la tenían autorizada en una solicitud. Si después subes otra, no se comparte con esas solicitudes.</p>
+        <p className="text-[var(--color-text-primary)]">Se borra de ETNARA Care y de Network, y ninguna organización podrá verla: se retiran todas tus autorizaciones, en agencias y en solicitudes. Si después subes otra, tendrás que volver a autorizarla.</p>
       </Modal>
     </section>
+  );
+}
+
+/**
+ * FOTO-219-A · Agencias de Care que pueden ver la foto: una casilla por agencia donde trabaja, desmarcada salvo que la
+ * persona la haya autorizado. Es independiente de Network y la contratación no marca nada. Terminar la relación con una
+ * agencia la quita de la lista y retira su autorización.
+ */
+function CareGrants({ refresh }: { refresh: number }) {
+  const [agencies, setAgencies] = useState<CarePhotoGrant[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const { show } = useToast();
+  async function load() {
+    const token = getToken(); if (!token) return;
+    try { setAgencies(await listCarePhotoGrants(token)); setFailed(false); } catch { setFailed(true); }
+  }
+  useEffect(() => { void load(); }, [refresh]); // eslint-disable-line react-hooks/exhaustive-deps -- recargar al cambiar la foto
+  // Si no se pudo cargar, se dice (revisión L4): ocultarlo haría creer que no hay nada autorizado.
+  if (failed) {
+    return (
+      <div className="flex items-center justify-between gap-3 border-t border-[var(--color-border)] pt-3 text-[length:var(--text-small)]" data-testid="care-grants-error">
+        <span className="text-[var(--color-text-primary)]">No pudimos cargar tus agencias de Care.</span>
+        <Button size="sm" variant="secondary" onClick={() => void load()}>Reintentar</Button>
+      </div>
+    );
+  }
+  if (!agencies || agencies.length === 0) return null;
+  async function toggle(a: CarePhotoGrant) {
+    const token = getToken(); if (!token) return;
+    setBusy(a.organizationId);
+    try {
+      await setCarePhotoGrant(token, a.organizationId, !a.granted);
+      show(a.granted ? `${a.organizationName} ya no puede ver tu foto.` : `${a.organizationName} puede ver tu foto.`, "success");
+      await load();
+    } catch (e) { show(photoErrorMessage(e), "danger"); await load(); }
+    finally { setBusy(null); }
+  }
+  return (
+    <fieldset className="flex flex-col gap-1 border-t border-[var(--color-border)] pt-3" data-testid="care-grants">
+      <legend className="pb-1 font-medium text-[var(--color-text-primary)]">Agencias de Care que pueden ver tu foto</legend>
+      <p className="pb-1 text-[length:var(--text-caption)] text-[var(--color-text-secondary)]">Solo su administración y supervisión. Puedes cambiarlo cuando quieras.</p>
+      {agencies.map((a) => (
+        <label key={a.organizationId} className="flex min-h-11 cursor-pointer items-center gap-3 text-[var(--color-text-primary)]">
+          <input type="checkbox" checked={a.granted} disabled={busy !== null} onChange={() => void toggle(a)}
+            className="h-5 w-5 shrink-0 accent-[var(--color-navy-800)]" data-testid="care-grant" data-org={a.organizationId} />
+          <span className="min-w-0 flex-1">{a.organizationName}</span>
+        </label>
+      ))}
+    </fieldset>
   );
 }
 

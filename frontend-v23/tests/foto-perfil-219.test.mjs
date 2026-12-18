@@ -91,3 +91,28 @@ test("con la función apagada en el servidor (NOT_AVAILABLE) no se muestra nada 
   assert.match(editor, /if \(off \|\| !status\) return null;/);
   assert.match(cgNetwork, /\{!photo\.off && photo\.status && \(/);
 });
+
+test("FOTO-219-A: cada agencia de Care se autoriza o revoca por separado, desmarcada salvo autorización expresa", () => {
+  assert.match(api, /"\/me\/care\/photo-grants"/);
+  assert.match(api, /apiClient\.post<\{ status: "GRANTED" \| "REVOKED" \}>\("\/me\/care\/photo-grants", \{ organizationId, grant \}/);
+  assert.match(editor, /function CareGrants/);
+  assert.match(editor, /checked=\{a\.granted\}/);
+  assert.match(editor, /setCarePhotoGrant\(token, a\.organizationId, !a\.granted\)/);
+  assert.match(editor, /Agencias de Care que pueden ver tu foto/);
+});
+
+test("FOTO-219-A: Care es independiente de Network y la contratación no marca nada en la interfaz", () => {
+  assert.match(editor, /Nadie la ve hasta que tú lo decides: cada agencia de Care solo si la marcas abajo/);
+  assert.doesNotMatch(cgNetwork, /setCarePhotoGrant|listCarePhotoGrants/);
+  assert.doesNotMatch(editor, /setApplicationPhotoShare/);
+  assert.match(careWorker, /Foto de perfil que la persona autorizó para tu agencia/);
+});
+
+test("FOTO-219-A: eliminar la foto avisa de que se retiran todas las autorizaciones", () => {
+  assert.match(editor, /se retiran todas tus autorizaciones, en agencias y en solicitudes/);
+});
+
+test("FOTO-219-A: si la lista de agencias no carga, se muestra el error con «Reintentar» en vez de ocultarla", () => {
+  assert.match(editor, /data-testid="care-grants-error"/);
+  assert.match(editor, /No pudimos cargar tus agencias de Care\./);
+});
