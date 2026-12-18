@@ -1,0 +1,7 @@
+# Contexto de I1: nunca dependencias locales, compilaciones previas ni archivos de entorno.
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+!frontend-v23/.env.production
+.git
