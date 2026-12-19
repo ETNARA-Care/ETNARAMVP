@@ -78,8 +78,12 @@ export function startMfaReplacement(challengeToken: string, recoveryCode: string
 }
 
 /** Confirma la app nueva con el código del correo y el primero de la app. Devuelve sesión y 10 códigos de recuperación nuevos. */
-export function confirmMfaReplacement(challengeToken: string, code: string, emailCode: string): Promise<LoginResult & { recoveryCodes: string[] }> {
-  return apiClient.post("/auth/mfa/replace/confirm", { challengeToken, code, emailCode });
+/**
+ * C-1 (DUET, pregunta 2): el backend comprueba el código de recuperación al empezar el cambio de app y lo GASTA al
+ * confirmarlo (IC-1), así que la confirmación también lo exige. Sin él respondía 400 y no se podía recuperar el acceso.
+ */
+export function confirmMfaReplacement(challengeToken: string, code: string, emailCode: string, recoveryCode: string): Promise<LoginResult & { recoveryCodes: string[] }> {
+  return apiClient.post("/auth/mfa/replace/confirm", { challengeToken, code, emailCode, recoveryCode });
 }
 
 export interface MyMfaStatus {

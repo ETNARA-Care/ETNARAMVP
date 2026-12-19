@@ -29,6 +29,8 @@ export function MfaStep() {
   const [enrollment, setEnrollment] = useState<authApi.MfaEnrollment | null>(null);
   const [qr, setQr] = useState<string | null>(null);
   const [issued, setIssued] = useState<{ session: authApi.LoginResult; recoveryCodes: string[] } | null>(null);
+  // C-1: el código de recuperación con el que empezó el cambio de app; la confirmación lo vuelve a enviar.
+  const [replacementRecoveryCode, setReplacementRecoveryCode] = useState("");
 
   const challenge = pendingMfa;
   const purpose = challenge?.mfa;
@@ -73,10 +75,13 @@ export function MfaStep() {
     setError(null);
     try {
       if (replacing) {
-        const result = await authApi.confirmMfaReplacement(challenge.challengeToken, code.replace(/\s/g, ""), emailCode.replace(/\s/g, ""));
+        const result = await authApi.confirmMfaReplacement(challenge.challengeToken, code.replace(/\s/g, ""), emailCode.replace(/\s/g, ""), replacementRecoveryCode);
+        setReplacementRecoveryCode("");
         setIssued({ session: result, recoveryCodes: result.recoveryCodes });
       } else if (purpose === "verify" && useRecovery && lostPhone) {
-        const result = await authApi.startMfaReplacement(challenge.challengeToken, code.trim());
+        const recoveryCode = code.trim();
+        const result = await authApi.startMfaReplacement(challenge.challengeToken, recoveryCode);
+        setReplacementRecoveryCode(recoveryCode);
         setEnrollment(result);
         setCode("");
         setQr(await QRCode.toDataURL(result.otpauthUri, { errorCorrectionLevel: "M", margin: 2, width: 240 }));

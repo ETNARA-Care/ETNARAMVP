@@ -64,11 +64,15 @@ test("lost phone: a recovery code starts replacing the app, and the new app need
   const api = read("src/api/auth.ts");
   const step = read("src/features/auth/MfaStep.tsx");
   assert.match(api, /apiClient\.post\("\/auth\/mfa\/replace\/start", \{ challengeToken, recoveryCode \}\)/);
-  assert.match(api, /apiClient\.post\("\/auth\/mfa\/replace\/confirm", \{ challengeToken, code, emailCode \}\)/);
+  // C-1 (DUET, pregunta 2): the confirm must also carry the recovery code (the backend spends it there, IC-1).
+  assert.match(api, /apiClient\.post\("\/auth\/mfa\/replace\/confirm", \{ challengeToken, code, emailCode, recoveryCode \}\)/);
   // Only offered with a recovery code, and the confirm sends both codes.
   assert.match(step, /purpose === "verify" && useRecovery && !replacing && \(/);
-  assert.match(step, /authApi\.startMfaReplacement\(challenge\.challengeToken, code\.trim\(\)\)/);
-  assert.match(step, /authApi\.confirmMfaReplacement\(challenge\.challengeToken, code\.replace\(\/\\s\/g, ""\), emailCode\.replace\(\/\\s\/g, ""\)\)/);
+  assert.match(step, /const recoveryCode = code\.trim\(\);\n\s+const result = await authApi\.startMfaReplacement\(challenge\.challengeToken, recoveryCode\);\n\s+setReplacementRecoveryCode\(recoveryCode\);/);
+  assert.match(step, /authApi\.confirmMfaReplacement\(challenge\.challengeToken, code\.replace\(\/\\s\/g, ""\), emailCode\.replace\(\/\\s\/g, ""\), replacementRecoveryCode\)/);
+  // The code typed to start is kept even though the field is cleared for the new app's code, and dropped once used.
+  assert.ok(step.indexOf("setReplacementRecoveryCode(recoveryCode)") < step.indexOf('setCode("");', step.indexOf("startMfaReplacement")));
+  assert.match(step, /replacementRecoveryCode\);\n\s+setReplacementRecoveryCode\(""\);/);
   for (const lang of ["es", "en"]) {
     const replace = JSON.parse(read(`src/i18n/locales/${lang}/auth.json`)).mfa.replace;
     for (const key of ["title", "body", "lostPhone", "start"]) assert.ok(replace?.[key], `${lang} mfa.replace.${key}`);
