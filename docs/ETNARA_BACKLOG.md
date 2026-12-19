@@ -2,6 +2,10 @@
 
 ## In Progress
 
+### PASSKEYS-3BP-FE — Llaves de acceso: segundo paso, Seguridad y aprobaciones (PR borrador)
+- Estado: implementado en claude/3bp-passkeys-frontend; compatible con el backend actual (sin cambios visibles hasta que exista #357). Sin merge ni despliegue.
+- Falta: pruebas en dispositivos reales (iPhone/Android/Windows/Mac) con #357 en un entorno autorizado; pantalla de votación de arranque; revisión de textos.
+
 ### CF-H15 — Una sola URL del backend en el frontend (Cloudflare Fase 0)
 - Status: PR en borrador (12-dic-2026). `.env.production` y `.env.example` sin VITE_API_URL; fuente única en deploy.yml. Pendiente: aprobación de Rafa para merge (el merge publica GitHub Pages, con el mismo backend 2a3a de hoy).
 
