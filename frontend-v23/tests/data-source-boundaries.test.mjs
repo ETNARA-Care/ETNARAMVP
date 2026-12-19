@@ -313,10 +313,12 @@ test("Phase 5.7 uses real, single-use access invitation contracts", async () => 
   assert.match(api, /\/access-invitations\/activate/);
   assert.match(api, /\/access-invitations\/accept/);
   assert.match(panel, /Crear invitación/);
-  assert.match(panel, /Nuevo enlace/);
+  // DUET-B-025: «Reenviar» issues a new link that the server sends only to the invited address.
+  assert.match(panel, /Reenviar/);
   assert.match(panel, /Revocar/);
   assert.match(panel, /Desactivar acceso/);
-  assert.match(panel, /window\.location\.origin/);
+  // DUET-B-025: the panel no longer builds the link; the server's email links to /activate#token=… (same page below).
+  assert.ok(!/window\.location\.origin/.test(panel));
   assert.match(activation, /new URLSearchParams\(window\.location\.hash\.slice\(1\)\)/);
   assert.match(activation, /minLength=\{12\}/);
   assert.match(app, /path="\/activate" element={<ActivateInvitationPage/);
