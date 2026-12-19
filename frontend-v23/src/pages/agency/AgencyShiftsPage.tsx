@@ -264,6 +264,15 @@ function AgencyShiftsContent() {
     shownCount.current = 0;
     setNextCursor(null);
     setLoadingMore(false);
+    // O-5 (verificación funcional 18-dic): la lista de la organización anterior no se queda en pantalla mientras carga
+    // la nueva; se muestra el estado de carga y se vacía todo lo que pertenece a la organización anterior.
+    setShifts(null);
+    setError(false);
+    setAssignmentByShift({});
+    setOffersByShift({});
+    setPunches(null);
+    setRecipients([]);
+    setWorkers([]);
   }, [organizationId]);
   useEffect(() => { void load(); }, [load]);
   useEffect(() => {

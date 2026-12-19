@@ -40,7 +40,11 @@ test("screens that need every shift keep the full list (no behaviour change)", (
 test("O-5: an organization change resets pagination and discards answers for the previous organization", () => {
   const page = read("src/pages/agency/AgencyShiftsPage.tsx");
   // Reset on organization change, declared BEFORE the load effect (effects run in order).
-  const reset = page.indexOf("    currentOrg.current = organizationId;\n    shownCount.current = 0;\n    setNextCursor(null);\n    setLoadingMore(false);\n  }, [organizationId]);");
+  const reset = page.indexOf("    currentOrg.current = organizationId;\n    shownCount.current = 0;\n    setNextCursor(null);\n    setLoadingMore(false);\n");
+  // Functional check 18-dic: the previous organization's list and per-shift data are cleared at once (loading state),
+  // so they never stay on screen while the new organization loads.
+  const resetBody = page.slice(reset, page.indexOf("  }, [organizationId]);", reset));
+  for (const clear of ["setShifts(null);", "setError(false);", "setAssignmentByShift({});", "setOffersByShift({});", "setPunches(null);", "setRecipients([]);", "setWorkers([]);"]) assert.ok(resetBody.includes(clear), clear);
   const loadEffect = page.indexOf("useEffect(() => { void load(); }, [load]);");
   assert.ok(reset > 0 && loadEffect > reset, "reset effect must exist and run before the load effect");
   // Both loaders remember which organization asked and drop the answer if it is no longer current.
