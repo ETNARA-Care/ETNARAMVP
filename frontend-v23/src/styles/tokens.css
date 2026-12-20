@@ -206,3 +206,18 @@ header[data-home-dark] button:has(>svg.lucide-bell){color:#fff}
 .etnara-banner-actions button{background:#F7F4EC;color:var(--color-navy-950);border-color:transparent}
 .etnara-banner-actions button:hover{background:#fff}
 .etnara-banner-actions button:disabled{opacity:.55}
+
+/* 20-dic: inicio de sesión — franja de marca con ondas que se mecen despacio y formulario que entra por partes. */
+.etnara-login-hero{background:linear-gradient(180deg,#0E1730 0%,#14224A 100%)}
+@keyframes etnara-wave{0%{transform:translate3d(-6%,0,0) scale(1.16,1)}50%{transform:translate3d(0,-5px,0) scale(1.16,1.04)}100%{transform:translate3d(6%,0,0) scale(1.16,1)}}
+.etnara-login-waves path{transform-origin:50% 100%;animation:etnara-wave 5.5s ease-in-out infinite alternate}
+.etnara-login-waves .w2{animation-duration:6.5s;animation-direction:alternate-reverse}
+.etnara-login-waves .w3{animation-duration:7.5s}
+.etnara-login-waves .w4,.etnara-login-waves .w5{animation-duration:6s;animation-direction:alternate-reverse}
+.etnara-login-brand{animation:etnara-fade-up .6s ease-out both}
+.etnara-login-form>*{animation:etnara-fade-up .5s cubic-bezier(.2,.8,.2,1) both}
+.etnara-login-form>:nth-child(1){animation-delay:.18s}
+.etnara-login-form>:nth-child(2){animation-delay:.26s}
+.etnara-login-form>:nth-child(3){animation-delay:.34s}
+.etnara-login-form>:nth-child(n+4){animation-delay:.42s}
+@media (prefers-reduced-motion:reduce){.etnara-login-waves path,.etnara-login-brand,.etnara-login-form>*{animation:none}}
