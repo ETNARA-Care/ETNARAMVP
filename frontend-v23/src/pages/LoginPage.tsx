@@ -67,29 +67,29 @@ export function LoginPage() {
   }
 
   return (
-    <div className="relative isolate flex min-h-dvh flex-col items-center overflow-hidden bg-[var(--color-navy-950)] sm:justify-center sm:px-[var(--spacing-md)] sm:py-12">
+    <div className="relative isolate flex min-h-dvh flex-col items-center overflow-hidden bg-[var(--color-navy-950)] sm:justify-center sm:px-[var(--spacing-md)] sm:py-12 lg:pb-8 lg:pt-[4.5rem]">
       {submitting && <BrandSplash label={t("login.signingIn")} />}
       <LanguageSwitcher className="absolute right-[max(1rem,env(safe-area-inset-right))] top-[max(1rem,env(safe-area-inset-top))] z-10" />
       {/* 20-dic: franja de marca arriba (ondas decorativas, sin texto ni datos) y el formulario en una hoja clara que sube. */}
-      <div className="flex min-h-dvh w-full max-w-[440px] flex-1 flex-col sm:min-h-0 sm:flex-none sm:overflow-hidden sm:rounded-[32px] sm:shadow-[0_30px_80px_rgba(0,0,0,.45),0_0_0_1px_rgba(185,205,179,.16)]">
-        <div className="etnara-login-hero relative flex min-h-[15.5rem] flex-[0_0_36dvh] flex-col items-center justify-center overflow-hidden px-6 pb-[4.5rem] pt-[max(3.25rem,env(safe-area-inset-top))] text-center sm:flex-none">
-          <svg aria-hidden="true" className="etnara-login-waves pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 440 320" preserveAspectRatio="none">
+      <div className="flex min-h-dvh w-full max-w-[440px] flex-1 flex-col sm:min-h-0 sm:flex-none sm:overflow-hidden sm:rounded-[32px] sm:shadow-[0_30px_80px_rgba(0,0,0,.45),0_0_0_1px_rgba(185,205,179,.16)] lg:min-h-[min(640px,calc(100dvh-6.5rem))] lg:max-w-[1040px] lg:flex-row">
+        <div className="etnara-login-hero relative flex min-h-[15.5rem] flex-[0_0_36dvh] flex-col items-center justify-center overflow-hidden px-6 pb-[4.5rem] pt-[max(3.25rem,env(safe-area-inset-top))] text-center sm:flex-none lg:flex-1 lg:items-start lg:px-14 lg:pb-28 lg:text-left">
+          <svg aria-hidden="true" className="etnara-login-waves pointer-events-none absolute inset-x-0 top-0 h-[calc(100%+12px)] w-full" viewBox="0 0 440 320" preserveAspectRatio="none">
             <path className="w1" fill="#1A2B55" d="M0 96c60-34 120-34 190-6s150 34 250-14v244H0z" />
             <path className="w2" fill="#22407A" d="M0 150c70-30 140-22 210 6s150 22 230-22v186H0z" />
             <path className="w3" fill="#2E5785" d="M0 204c80-26 150-14 220 8s140 12 220-26v134H0z" />
             <path className="w4" fill="#3A6C9A" d="M0 266c90-22 160-8 230 8s130 4 210-24v70H0z" />
-            <path className="w5" fill="none" stroke="#A9D6B0" strokeWidth="3" strokeLinecap="round" d="M-20 267c95-23 170-9 245 7s135 4 235-26" />
-            <path className="w5" fill="none" stroke="#A9D6B0" strokeOpacity=".35" strokeWidth="9" strokeLinecap="round" d="M-20 267c95-23 170-9 245 7s135 4 235-26" />
+            <path className="w5" fill="none" stroke="#A9D6B0" strokeWidth="3" strokeLinecap="round" vectorEffect="non-scaling-stroke" d="M-20 267c95-23 170-9 245 7s135 4 235-26" />
+            <path className="w5" fill="none" stroke="#A9D6B0" strokeOpacity=".35" strokeWidth="9" strokeLinecap="round" vectorEffect="non-scaling-stroke" d="M-20 267c95-23 170-9 245 7s135 4 235-26" />
           </svg>
           <div className="etnara-login-brand relative">
-            <img src={`${import.meta.env.BASE_URL}etnara-mark.svg`} alt="" width={64} height={64} className="mx-auto mb-3 h-16 w-16 rounded-[20px] shadow-[0_12px_30px_rgba(0,0,0,.35)] ring-1 ring-white/15" />
-            <h1 className="font-display text-[2rem] leading-tight text-white">{t("appName", { ns: "common" })}</h1>
-            <p className="mx-auto mt-1 max-w-[18rem] text-[var(--text-small)] text-white/80">
+            <img src={`${import.meta.env.BASE_URL}etnara-mark.svg`} alt="" width={64} height={64} className="mx-auto mb-3 h-16 w-16 rounded-[20px] shadow-[0_12px_30px_rgba(0,0,0,.35)] ring-1 ring-white/15 lg:mx-0 lg:mb-6 lg:h-20 lg:w-20 lg:rounded-[24px]" />
+            <h1 className="font-display text-[2rem] leading-tight text-white lg:text-[3.25rem] lg:leading-[1.05]">{t("appName", { ns: "common" })}</h1>
+            <p className="mx-auto mt-1 max-w-[18rem] text-[var(--text-small)] text-white/80 lg:mx-0 lg:mt-3 lg:max-w-[24rem] lg:text-xl lg:leading-snug">
               {t("login.tagline")}
             </p>
           </div>
         </div>
-      <Card className="etnara-card-in etnara-login-sheet relative -mt-7 flex w-full flex-1 flex-col gap-5 rounded-none! rounded-t-[28px]! border-0! px-6! pb-[max(1.5rem,env(safe-area-inset-bottom))]! pt-7! shadow-[0_-10px_30px_rgba(8,14,32,.28)]! sm:flex-none">
+      <Card className="etnara-card-in etnara-login-sheet relative -mt-7 flex w-full flex-1 flex-col gap-5 rounded-none! rounded-t-[28px]! border-0! px-6! pb-[max(1.5rem,env(safe-area-inset-bottom))]! pt-7! shadow-[0_-10px_30px_rgba(8,14,32,.28)]! sm:flex-none lg:mt-0 lg:w-[440px] lg:justify-center lg:rounded-none! lg:px-12! lg:py-12! lg:shadow-none!">
         {pendingTotal > 0 && (
           <p role="status" data-testid="login-pending-records" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
             {t("login.pendingRecords", { count: pendingTotal })}
@@ -130,7 +130,7 @@ export function LoginPage() {
           <span aria-hidden="true" className="inline-block h-2 w-2 rounded-full bg-emerald-600 shadow-[0_0_0_3px_rgba(5,150,105,.18)]" />
           {t("login.secure")}
         </p>
-        <p className="mt-auto pt-2 text-center font-mono text-[11px] uppercase tracking-[.14em] text-[var(--color-text-muted)]">{t("login.madeIn")}</p>
+        <p className="mt-auto pt-2 text-center font-mono lg:mt-6 text-[11px] uppercase tracking-[.14em] text-[var(--color-text-muted)]">{t("login.madeIn")}</p>
       </Card>
       </div>
     </div>
