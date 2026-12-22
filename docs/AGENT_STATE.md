@@ -1,5 +1,18 @@
 # ETNARA Frontend Agent State
 
+## 2026-12-18 — PR B (rendimiento): lista de turnos de la agencia paginada desde el servidor (borrador)
+
+- Autorizado por Rafa (18-dic, 07:33 AST): PR B en borrador, solo laboratorio local. Sin merge ni despliegue.
+- `api/shifts.ts`: `listShiftsPage` (open, limit, cursor) y `SHIFT_PAGE_SIZE`; `listShifts` sigue igual.
+- `AgencyShiftsPage`: pide páginas de turnos operativos al servidor (50) con «Cargar más turnos». Las asignaciones y
+  ofertas se cargan solo para la página nueva, y una recarga tras crear o asignar conserva los turnos ya mostrados.
+  Se mantiene `isOperationalShift` en el navegador como salvaguarda.
+- Compatible con el backend actual: ignora los parámetros y devuelve todo sin `nextCursor`, así que la página se ve
+  como antes y sin botón.
+- Sin cambios (necesitan todos los turnos): `useAgencySupervision` (resumen, perfil del residente con su historial,
+  tablero), `PracticeHomePage` y `PracticeShiftsPage`. Pendiente aparte.
+- Pruebas: 640/640, typecheck, lint y build OK. Backend: ETNARA-Backend, rama `claude/perf-shifts-pagination`.
+
 ## 2026-12-12 — Cloudflare Fase 0 · H15: una sola URL del backend (rama claude/cf-fase0-endpoint-unico, PR en revisión)
 
 - Autorizado por Rafa (12 dic): desarrollo y pruebas de la Fase 0. Sin merge ni despliegue.
