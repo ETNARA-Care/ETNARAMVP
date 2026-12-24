@@ -18,7 +18,12 @@ export interface AccessInvitation {
   updated_at: string;
   target_name: string;
   account_linked: boolean;
+  /** DUET-B-025: who created this access (shown to managers). */
+  invited_by_email?: string | null;
 }
+
+/** DUET-B-025: the server sends the activation link ONLY to the invited address; the manager never receives it. */
+export type InvitationDelivery = "sent" | "failed";
 
 export interface InvitationInspection {
   invitation_type: "worker" | "family";
@@ -34,7 +39,7 @@ type CreateInput =
   | { type: "family"; email: string; careRecipientId: string; relationshipType: string };
 
 export async function createAccessInvitation(organizationId: string, input: CreateInput, token: string) {
-  return apiClient.post<{ invitation: AccessInvitation; token: string }>(
+  return apiClient.post<{ invitation: AccessInvitation; delivery: InvitationDelivery }>(
     `/organizations/${organizationId}/access-invitations`, input, token,
   );
 }
@@ -66,7 +71,7 @@ export function deactivateInvitedAccess(organizationId: string, invitationId: st
 }
 
 export function renewAccessInvitation(organizationId: string, invitationId: string, token: string) {
-  return apiClient.post<{ invitation: AccessInvitation; token: string }>(
+  return apiClient.post<{ invitation: AccessInvitation; delivery: InvitationDelivery }>(
     `/organizations/${organizationId}/access-invitations/${invitationId}/renew`, undefined, token,
   );
 }
