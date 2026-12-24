@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { LanguageSwitcher } from "@/features/i18n/LanguageSwitcher";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeftRight, Languages, LogOut, Settings, TriangleAlert } from "lucide-react";
+import { ArrowLeftRight, Languages, LogOut, Settings, ShieldCheck, TriangleAlert } from "lucide-react";
+import { getMyMfa } from "@/api/auth";
+import { getToken } from "@/auth/token";
 import { Avatar } from "@/components/ui";
 
 function useDismiss(open: boolean, close: () => void) {
@@ -47,6 +49,15 @@ export function AccountMenu({ userLabel, roleLabel, settingsTo, onLogout, canSwi
   const ref = useDismiss(open, close);
   const navigate = useNavigate();
   const { t } = useTranslation("shell");
+  // 3B-P: "Security" (passkeys) appears only when the backend offers passkeys (GET /me/mfa carries `passkeys`).
+  // Asked once, the first time the menu opens; with the current backend the field is absent and nothing changes.
+  const [passkeysOffered, setPasskeysOffered] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!open || passkeysOffered !== null) return;
+    const token = getToken();
+    if (!token) return;
+    getMyMfa(token).then((s) => setPasskeysOffered(Boolean(s.passkeys))).catch(() => setPasskeysOffered(false));
+  }, [open, passkeysOffered]);
   const item = "flex min-h-10 w-full items-center gap-3 rounded-[10px] px-3 text-left text-sm";
 
   function logout() {
@@ -85,6 +96,11 @@ export function AccountMenu({ userLabel, roleLabel, settingsTo, onLogout, canSwi
           <button role="menuitem" type="button" onClick={() => { close(); navigate(settingsTo); }} className={`${item} hover:bg-[var(--color-ivory-100)]`}>
             <Settings size={16} aria-hidden />{t("account.settings")}
           </button>
+          {passkeysOffered && (
+            <button role="menuitem" type="button" onClick={() => { close(); navigate("/seguridad"); }} className={`${item} hover:bg-[var(--color-ivory-100)]`} data-testid="account-security">
+              <ShieldCheck size={16} aria-hidden />{t("account.security")}
+            </button>
+          )}
           {/* Language: changes at once, stays chosen on this device (also after signing out). */}
           <div className="flex min-h-11 items-center justify-between gap-3 px-3 text-sm text-[var(--color-text-secondary)]" data-testid="account-language">
             <span className="flex items-center gap-3"><Languages size={16} aria-hidden />{t("account.language")}</span>

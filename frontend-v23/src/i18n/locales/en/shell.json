@@ -13,7 +13,8 @@
     "confirmLogoutKeep": "Sign out and keep them",
     "discardAndLogout": "Discard them and sign out",
     "confirmDiscard": "Yes, discard them for good",
-    "discardWarning": "They will be erased from this phone and will not reach the agency."
+    "discardWarning": "They will be erased from this phone and will not reach the agency.",
+    "security": "Security"
   },
   "roles": {
     "admin": "Administration",
