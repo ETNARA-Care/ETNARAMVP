@@ -2,6 +2,9 @@
 
 ## In Progress
 
+### PASSKEYS-3BP-FE — Llaves de acceso: segundo paso, Seguridad y aprobaciones (PR borrador)
+- Estado: implementado en claude/3bp-passkeys-frontend; compatible con el backend actual (sin cambios visibles hasta que exista #357). Sin merge ni despliegue.
+- Falta: pruebas en dispositivos reales (iPhone/Android/Windows/Mac) con #357 en un entorno autorizado; pantalla de votación de arranque; revisión de textos.
 ### PERF-SUPERVISION-001 — El resumen de la agencia descarga todos los turnos y una petición por turno
 - `useAgencySupervision` llama a `listShifts` (todos) y luego `listAssignments` por cada turno. Cada pantalla que lo usa
   filtra distinto (hoy, historial del residente…). Requiere su propio diseño; no se tocó en PR B.

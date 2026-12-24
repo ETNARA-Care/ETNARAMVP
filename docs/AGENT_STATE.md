@@ -1,5 +1,17 @@
 # ETNARA Frontend Agent State
 
+## 2026-12-17 — 3B-P · Frontend de llaves de acceso (rama claude/3bp-passkeys-frontend, PR borrador)
+
+- Autorizado por Rafa (17-dic, 21:15 AST): continuar con el frontend de Passkeys. Sin merge, despliegue, activar MFA ni tocar producción o ETNARA Network.
+- Backend: contrato del PR #357 (borrador, congelado en 511329c). Con el backend actual (sin rutas de llaves) la interfaz se comporta igual que hoy:
+  - el segundo paso prueba las rutas de llaves y, con 404/503/MFA_CHALLENGE_INVALID/MFA_ENROLLMENT_NOT_OPEN/MFA_EMAIL_REQUIRED, muestra el paso TOTP existente (MfaStep);
+  - «Seguridad» en el menú de la cuenta y la página /seguridad aparecen solo si GET /me/mfa trae `passkeys`;
+  - la cabecera X-ETNARA-Device se envía solo si el backend entregó antes un deviceToken válido (el actual nunca lo entrega; su CORS no la admite).
+- Archivos nuevos: src/api/deviceToken.ts, src/features/auth/webauthn.ts, SecondFactorStep.tsx, RecoveryCodesList.tsx, src/pages/SecurityPage.tsx, tests/passkeys-frontend-3bp.test.mjs.
+- Cambios: package.json (+@simplewebauthn/browser ^13.3.0), api/client.ts (cabeceras extra, postWithHeaders), api/auth.ts (funciones de llaves, MyMfaStatus ampliado), auth/errorMessages.ts (MFA_KEY_PENDING_APPROVAL), LoginPage.tsx, App.tsx (/seguridad dentro de ProtectedRoute), AccountMenu.tsx, i18n auth/shell (es/en), tests/mfa-login-b004.test.mjs (ahora espera SecondFactorStep).
+- Nada del segundo factor se guarda en el navegador (opciones, códigos, llaves). El aviso del navegador solo se abre con un toque del usuario.
+- Pruebas: 645/645, typecheck, lint (solo avisos del tipo ya existente), build OK. Sin prueba en dispositivo real: requiere backend #357 desplegado, decisión de RP ID/entorno y piloto (FASE-AUTENTICACION-PENDIENTES, prioridad 2).
+- Pendiente: votación de arranque (bootstrap) solo en API, sin pantalla; se añade cuando se decidan los dos aprobadores.
 ## 2026-12-18 — PR B (rendimiento): lista de turnos de la agencia paginada desde el servidor (borrador)
 
 - Autorizado por Rafa (18-dic, 07:33 AST): PR B en borrador, solo laboratorio local. Sin merge ni despliegue.
