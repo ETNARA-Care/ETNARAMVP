@@ -1190,3 +1190,9 @@ Verify GitHub Actions deployment before assuming new code is live.
 ### Exact Next Step
 - Review the coordinated backend eligibility and frontend V23 shifts PRs, merge
   backend first, verify Railway, then merge frontend and validate Admin → María.
+
+## 19-dic-2026 · DUET-B-013 (documentos de residentes y establecimientos)
+- La subida envía título, notas, nombre de archivo y fechas en la cabecera `X-Document-Metadata` (JSON en base64url), nunca en la URL (`frontend-v23/src/api/documentMetadata.ts`).
+- Los selectores ofrecen solo PDF, JPEG y PNG. Un 415 `UNSUPPORTED_DOCUMENT_TYPE` se explica al usuario.
+- Requiere el backend de la rama `claude/duet-b013-documentos`. El backend acepta la query durante la transición, así que el orden de despliegue es indiferente.
+- Pruebas: `frontend-v23/tests/duet-b013-documents.test.mjs` (3).
