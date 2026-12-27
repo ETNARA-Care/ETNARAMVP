@@ -1,5 +1,11 @@
 # ETNARA Frontend Agent State
 
+## 2026-12-26 — DUET B-025 · actualización de #361 sin merge (rama gpt-duet-361-b025-sync-20261226)
+- Base main `58f65f3b87e37d37a752fc952902cad44ef714df`; cabeza original #361 `50449a4d9eae33d9a1f7520a48b0a93975cec3a5` conservada. Se reprodujeron los cuatro archivos del PR sin conflictos ni rediseño.
+- Contrato coordinado con backend #377, DUET B-025: `delivery: sent | failed`, sin token, sin enlace/copiar; muestra quién invitó. El backend envía exclusivamente al buzón indicado.
+- Prueba estática de invitaciones exacta: 3/3 PASS local. No se ejecutó typecheck, lint, build ni suite completa por falta de dependencias/repositorio autenticado. Requiere nueva CI y revisión independiente antes de integrar.
+- Nada en main, GitHub Pages, producción, Network o Connect modificado. Siguiente: validación aislada de ambos SHA y planificación de despliegue coordinado solo con autorización posterior.
+
 ## 2026-12-17 — 3B-P · Frontend de llaves de acceso (rama claude/3bp-passkeys-frontend, PR borrador)
 
 - Autorizado por Rafa (17-dic, 21:15 AST): continuar con el frontend de Passkeys. Sin merge, despliegue, activar MFA ni tocar producción o ETNARA Network.

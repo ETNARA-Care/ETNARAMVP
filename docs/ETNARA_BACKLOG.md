@@ -1,5 +1,10 @@
 # ETNARA Frontend Backlog
 
+## DUET #361 / B-025 — sincronización en revisión (26-dic-2026)
+- [ ] CI completa de `gpt-duet-361-b025-sync-20261226` (typecheck, lint, tests, build).
+- [ ] Validar creación, reenvío, fallo de correo y aceptación en entorno aislado con backend 224 corregido, sin token en la interfaz ni correo real.
+- [ ] Revisión independiente y despliegue coordinado con backend #377. No fusionar ni desplegar sin conformidad y autorización.
+
 ## In Progress
 
 ### PASSKEYS-3BP-FE — Llaves de acceso: segundo paso, Seguridad y aprobaciones (PR borrador)
