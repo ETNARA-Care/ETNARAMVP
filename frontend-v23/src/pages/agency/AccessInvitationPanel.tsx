@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Copy, KeyRound, Mail, RotateCw, UserPlus, XCircle } from "lucide-react";
+import { KeyRound, Mail, RotateCw, UserPlus, XCircle } from "lucide-react";
 import { getToken } from "@/auth/token";
 import {
   createAccessInvitation,
@@ -22,18 +22,12 @@ const labels = {
   revoked: { text: "Revocada", tone: "danger" as const },
 };
 
-function buildActivationLink(token: string) {
-  const path = `${import.meta.env.BASE_URL.replace(/\/?$/, "/")}activate`;
-  return `${new URL(path, window.location.origin).toString()}#token=${token}`;
-}
-
 export function AccessInvitationPanel(props: Props) {
   const [invitations, setInvitations] = useState<AccessInvitation[] | undefined>();
   const [open, setOpen] = useState(false);
   const [email, setEmail] = useState("");
   const [relationshipType, setRelationshipType] = useState("Familiar");
   const [saving, setSaving] = useState(false);
-  const [secureLink, setSecureLink] = useState<string | null>(null);
   const toast = useToast();
   const workerAlreadyLinked = props.type === "worker" && invitations?.some((row) => row.account_linked);
 
@@ -64,12 +58,13 @@ export function AccessInvitationPanel(props: Props) {
       const input = props.type === "worker"
         ? { type: "worker" as const, email: email.trim(), workerMembershipId: props.workerMembershipId }
         : { type: "family" as const, email: email.trim(), careRecipientId: props.careRecipientId, relationshipType };
+      // DUET-B-025: ETNARA sends the link only to the invited address; the manager never sees it.
       const result = await createAccessInvitation(props.organizationId, input, token);
-      setSecureLink(buildActivationLink(result.token));
       setOpen(false);
       setEmail("");
       await load();
-      toast.show("Invitación segura creada.", "success");
+      if (result.delivery === "sent") toast.show(`Enviamos la invitación a ${input.email}.`, "success");
+      else toast.show("Creamos la invitación, pero no pudimos enviar el correo. Usa «Reenviar» para intentarlo de nuevo.", "warning");
     } catch {
       toast.show("No pudimos crear la invitación. Verifica si ya existe una pendiente.", "danger");
     } finally {
@@ -94,9 +89,9 @@ export function AccessInvitationPanel(props: Props) {
     if (!token) return;
     try {
       const result = await renewAccessInvitation(props.organizationId, invitationId, token);
-      setSecureLink(buildActivationLink(result.token));
       await load();
-      toast.show("Se generó un enlace nuevo; el anterior dejó de funcionar.", "success");
+      if (result.delivery === "sent") toast.show("Enviamos un enlace nuevo al correo invitado; el anterior dejó de funcionar.", "success");
+      else toast.show("El enlace anterior dejó de funcionar, pero no pudimos enviar el nuevo. Inténtalo de nuevo.", "warning");
     } catch {
       toast.show("No pudimos renovar la invitación.", "danger");
     }
@@ -114,16 +109,6 @@ export function AccessInvitationPanel(props: Props) {
     }
   };
 
-  const copy = async () => {
-    if (!secureLink) return;
-    try {
-      await navigator.clipboard.writeText(secureLink);
-      toast.show("Enlace copiado.", "success");
-    } catch {
-      toast.show("Selecciona y copia el enlace manualmente.", "warning");
-    }
-  };
-
   return (
     <section>
       <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
@@ -135,7 +120,7 @@ export function AccessInvitationPanel(props: Props) {
             </h2>
           </div>
           <p className="text-[var(--text-caption)] text-[var(--color-text-muted)] mt-1">
-            Invitaciones de uso único con vencimiento de siete días.
+            La invitación llega solo al correo indicado. Es de uso único y vence en siete días.
           </p>
         </div>
         {!workerAlreadyLinked && <Button icon={<UserPlus size={18} />} onClick={() => setOpen(true)}>Crear invitación</Button>}
@@ -161,10 +146,13 @@ export function AccessInvitationPanel(props: Props) {
                       ? `Aceptada ${new Date(invitation.accepted_at).toLocaleString("es-PR", { dateStyle: "medium", timeStyle: "short" })}`
                       : `Vence ${new Date(invitation.expires_at).toLocaleString("es-PR", { dateStyle: "medium", timeStyle: "short" })}`}
                   </p>
+                  {invitation.invited_by_email && (
+                    <p className="text-[var(--text-caption)] text-[var(--color-text-muted)] break-all">Creada por {invitation.invited_by_email}</p>
+                  )}
                 </div>
                 {(invitation.status === "pending" || invitation.status === "expired") && (
                   <div className="flex flex-wrap gap-2">
-                    <Button variant="secondary" icon={<RotateCw size={16} />} onClick={() => void renew(invitation.id)}>Nuevo enlace</Button>
+                    <Button variant="secondary" icon={<RotateCw size={16} />} onClick={() => void renew(invitation.id)}>Reenviar</Button>
                     <Button variant="danger" icon={<XCircle size={16} />} onClick={() => void revoke(invitation.id)}>Revocar</Button>
                   </div>
                 )}
@@ -181,7 +169,7 @@ export function AccessInvitationPanel(props: Props) {
         open={open}
         onClose={() => !saving && setOpen(false)}
         title={props.type === "worker" ? "Invitar al personal" : "Invitar a un familiar"}
-        footer={<><Button variant="secondary" onClick={() => setOpen(false)} disabled={saving}>Cancelar</Button><Button onClick={() => void create()} loading={saving} disabled={!email.trim()}>Crear enlace seguro</Button></>}
+        footer={<><Button variant="secondary" onClick={() => setOpen(false)} disabled={saving}>Cancelar</Button><Button onClick={() => void create()} loading={saving} disabled={!email.trim()}>Enviar invitación</Button></>}
       >
         <div className="flex flex-col gap-3">
           <Input label="Correo electrónico" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
@@ -190,22 +178,10 @@ export function AccessInvitationPanel(props: Props) {
               <option value="Familiar">Familiar</option><option value="Hija/o">Hija/o</option><option value="Esposa/o">Esposa/o</option><option value="Tutora/or">Tutora/or</option><option value="Contacto autorizado">Contacto autorizado</option>
             </Select>
           )}
-          <p className="text-[var(--text-caption)] text-[var(--color-text-muted)]">La contraseña la establece la persona invitada. ETNARA nunca la muestra al administrador.</p>
+          <p className="text-[var(--text-caption)] text-[var(--color-text-muted)]">ETNARA envía el enlace de activación solo a este correo. La persona invitada elige su contraseña; nadie más puede activar la cuenta.</p>
         </div>
       </Modal>
 
-      <Modal
-        open={Boolean(secureLink)}
-        onClose={() => setSecureLink(null)}
-        title="Enlace de activación listo"
-        footer={<Button onClick={() => setSecureLink(null)}>Terminar</Button>}
-      >
-        <div className="flex flex-col gap-3">
-          <p className="text-[var(--text-small)] text-[var(--color-text-secondary)]">Copia este enlace y envíalo únicamente al correo indicado. Por seguridad, no podrás volver a consultar este mismo enlace después de cerrar.</p>
-          <Input label="Enlace seguro" value={secureLink ?? ""} readOnly />
-          <Button variant="secondary" icon={<Copy size={18} />} onClick={() => void copy()}>Copiar enlace</Button>
-        </div>
-      </Modal>
     </section>
   );
 }
