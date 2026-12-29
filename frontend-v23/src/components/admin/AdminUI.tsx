@@ -69,8 +69,8 @@ export function AdminLogo({ inverted = false, compact = false }: { inverted?: bo
  <img src={`${import.meta.env.BASE_URL}etnara-mark.svg`} alt="" width={36} height={36} className="h-9 w-9 shrink-0 rounded-[10px]" />
  {!compact && (
  <span className="whitespace-nowrap leading-none">
- <span className={`font-display text-[1.3rem] font-semibold tracking-[0.04em] ${inverted ? "text-white" : "text-[var(--color-navy-900)]"}`}>ETNARA</span>
- <span className={`ml-1.5 font-display text-[1.3rem] italic ${inverted ? "text-[var(--color-sage-300)]" : "text-[var(--color-success-700)]"}`}>Care</span>
+ <span className={`font-logo text-[1.3rem] font-semibold tracking-[0.04em] ${inverted ? "text-white" : "text-[var(--color-navy-900)]"}`}>ETNARA</span>
+ <span className={`ml-1.5 font-logo font-normal text-[1.3rem] italic ${inverted ? "text-[var(--color-sage-300)]" : "text-[var(--color-success-700)]"}`}>Care</span>
  </span>
  )}
  </span>
