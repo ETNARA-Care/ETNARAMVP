@@ -131,7 +131,7 @@ test("archivos: PDF, JPG o PNG hasta 10 MB; mensajes iguales a los del PR de seg
 test("navegación móvil: pestaña Cartera en el Perfil Profesional y las rutas de las 11 pantallas", () => {
   assert.match(professional, /\{ to: "\/profesional\/cartera", label: "Cartera", icon: Wallet \}/);
   const tabs = professional.slice(professional.indexOf("const TABS"), professional.indexOf("] as const;"));
-  assert.deepEqual([...tabs.matchAll(/label: "([^"]+)"/g)].map((m) => m[1]), ["Inicio", "Perfil", "Cartera", "Privacidad"]);
+  assert.deepEqual([...tabs.matchAll(/label: "([^"]+)"/g)].map((m) => m[1]), ["Inicio", "Ofertas", "Perfil", "Cartera", "Privacidad"]); // N2 añadió «Ofertas» (máximo 5 pestañas)
   assert.match(professional, /<NotificationBell onDark \/>/);
   assert.match(professional, /to="\/profesional\/cartera" className=/, "Inicio enlaza a la cartera");
   assert.match(app, /<Route path="cartera" element=\{<WalletLayout\/>\}>/);

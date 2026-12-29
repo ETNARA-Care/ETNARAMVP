@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AppLockSetting } from "@/features/caregiver/AppLock";
 import { AGENCY_APPROVAL_LABEL, showAgencyApproval } from "@/features/caregiver/credentialApproval";
 import { useNavigate } from "react-router-dom";
-import { Card, Avatar, Badge, Button, Checkbox, Input, Skeleton, useToast } from "@/components/ui";
+import { Card, Badge, Button, Checkbox, Input, Skeleton, useToast } from "@/components/ui";
 import { CalendarClock, CheckCircle2, LogOut, Plus, ShieldCheck, Trash2, Upload } from "lucide-react";
 import { RealMessagingPanel } from "@/features/messaging/ConversationUI";
 import { useMessagingRecipients } from "@/features/messaging/useMessagingRecipients";
@@ -16,6 +16,7 @@ import { getMyAvailability, saveMyAvailability, type MyAvailability } from "@/ap
 import { LocationConsentCard } from "@/features/serviceLocation/LocationConsentCard";
 import { NotificationSettingsCard } from "@/features/push/NotificationSettingsCard";
 import { ProfessionalEntryCard } from "@/features/professional/ProfessionalEntryCard";
+import { MyProfileAvatar, ProfilePhotoEditor } from "@/features/profilePhoto/ProfilePhotoEditor";
 import { GuideLink } from "@/features/residential/GuideLink";
 import { CAREGIVER_GUIDE_PATH } from "@/features/residential/modality";
 
@@ -74,6 +75,7 @@ export function CaregiverMessagesPage() {
 }
 
 export function CaregiverProfilePage() {
+  const [photoRefresh, setPhotoRefresh] = useState(0);
   const { user, activeOrganization, activeWorkerProfile: workerProfile, logout } = useAuth();
   const caregiverName = workerProfile?.displayName ?? user?.email ?? "Cuidador/a";
   // Los códigos internos se muestran con la misma etiqueta que usa administración; las siglas (CNA, HHA, RN, LPN) van tal cual.
@@ -211,13 +213,14 @@ export function CaregiverProfilePage() {
       <PageBanner eyebrow="Cuenta y herramientas" title="Más" />
       <GuideLink to={CAREGIVER_GUIDE_PATH} className="px-1" />
       <Card className="flex items-center gap-3">
-        <Avatar name={caregiverName} size={48} />
+        <MyProfileAvatar name={caregiverName} size={48} refresh={photoRefresh} />
         <div>
           <p className="font-medium text-[var(--color-text-primary)]">{caregiverName}</p>
           <p className="text-[var(--text-small)] text-[var(--color-text-secondary)]">{caregiverRole}</p>
           {user?.email && <p className="text-[var(--text-caption)] text-[var(--color-text-muted)] mt-1">Sesión: {user.email}</p>}
         </div>
       </Card>
+      <ProfilePhotoEditor name={caregiverName} onChanged={() => setPhotoRefresh((n) => n + 1)} />
       <ProfessionalEntryCard />
       <NotificationSettingsCard />
       <Card id="my-credentials" className="overflow-hidden p-0! scroll-mt-24">

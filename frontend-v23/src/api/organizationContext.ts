@@ -18,6 +18,8 @@ export interface MeOrganization {
   roles: string[];
   /** Pilot features enabled for this agency ("SMARTMATCH", "EN_CAMINO", "FINANZAS"); absent on older backends. */
   features?: string[];
+  /** 197: productos de la organización. Ausente en un backend anterior: se trata como solo Care (src/auth/products.ts). */
+  products?: string[];
 }
 
 export interface MyWorkerProfile {
