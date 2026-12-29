@@ -7,9 +7,9 @@ export function FamilyMessagesPage() {
   return (
     <div className="space-y-5">
       <section>
-        <p className="text-sm font-medium text-[#66845f]">Mensajes</p>
+        <p className="text-sm font-medium text-[#55734e]">Mensajes</p>
         <h1 className="mt-1 font-display text-[2rem] leading-tight text-[#102b57]">Comunicación de cuidado</h1>
-        <p className="mt-1 text-sm text-[#667085]">Mantente en contacto dentro de las conversaciones autorizadas por tu organización.</p>
+        <p className="mt-1 text-sm text-[#5d6678]">Mantente en contacto dentro de las conversaciones autorizadas por tu organización.</p>
       </section>
       <section className="rounded-[22px] bg-[#102b57] p-5 text-white shadow-sm">
         <div className="flex items-center gap-3">

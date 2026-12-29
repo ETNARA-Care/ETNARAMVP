@@ -59,7 +59,8 @@
     "markAll": "Marcar todas",
     "loading": "Cargando notificaciones…",
     "empty": "No tienes notificaciones nuevas.",
-    "error": "No pudimos cargar las notificaciones. Toca para reintentar."
+    "error": "No pudimos cargar las notificaciones. Toca para reintentar.",
+    "unreadPrefix": "Sin leer: "
   },
   "push": {
     "title": "Notificaciones en este teléfono",

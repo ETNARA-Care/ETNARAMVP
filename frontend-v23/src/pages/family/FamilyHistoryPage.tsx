@@ -179,16 +179,16 @@ export function FamilyHistoryPage() {
   return (
     <div className="space-y-5">
       <section>
-        <p className="text-sm font-medium text-[#66845f]">Calendario</p>
+        <p className="text-sm font-medium text-[#55734e]">Calendario</p>
         <h1 className="mt-1 font-display text-[2rem] leading-tight text-[#102b57]">Turnos de {name}</h1>
-        <p className="mt-1 text-sm text-[#667085]">Consulta quién brindará el cuidado y el estado de cada turno.</p>
+        <p className="mt-1 text-sm text-[#5d6678]">Consulta quién brindará el cuidado y el estado de cada turno.</p>
       </section>
 
       {hasOrgFeature(activeOrganization?.features, "SHIFT_REPORTS") && (
         <Link to="/family/shift-reports" className="block" data-testid="family-reports-link">
           <div className="flex min-h-11 items-center justify-between gap-3 rounded-[22px] border border-[#102b57]/10 bg-white p-4">
             <span className="flex items-center gap-2 font-medium text-[#102b57]"><FileText size={20} aria-hidden /> Informes de turno aprobados</span>
-            <ChevronRight size={18} aria-hidden className="text-[#667085]" />
+            <ChevronRight size={18} aria-hidden className="text-[#5d6678]" />
           </div>
         </Link>
       )}
@@ -204,19 +204,19 @@ export function FamilyHistoryPage() {
       <section>
         <div className="mb-3 flex items-center justify-between"><h2 className="font-display text-xl text-[#102b57]">Próximos turnos</h2></div>
         {upcoming.length === 0 ? (
-          <div className="rounded-[22px] border border-[#102b57]/10 bg-white p-5 text-sm text-[#667085]">No hay turnos próximos registrados.</div>
+          <div className="rounded-[22px] border border-[#102b57]/10 bg-white p-5 text-sm text-[#5d6678]">No hay turnos próximos registrados.</div>
         ) : (
           <div className="space-y-3">
             {upcoming.map((shift) => {
               const state = statusFor(shift);
               return <article key={shift.id} className="rounded-[22px] border border-[#102b57]/10 bg-white p-4 shadow-[0_8px_28px_rgba(16,43,87,.05)]">
                 <div className="flex items-start justify-between gap-3">
-                  <div><p className="font-medium first-letter:uppercase text-[#173154]">{formatDate(shift.scheduledStart)}</p><p className="mt-1 text-sm text-[#667085]">{new Date(shift.scheduledStart).toLocaleTimeString("es-PR", { hour: "numeric", minute: "2-digit" })} – {new Date(shift.scheduledEnd).toLocaleTimeString("es-PR", { hour: "numeric", minute: "2-digit" })}</p></div>
+                  <div><p className="font-medium first-letter:uppercase text-[#173154]">{formatDate(shift.scheduledStart)}</p><p className="mt-1 text-sm text-[#5d6678]">{new Date(shift.scheduledStart).toLocaleTimeString("es-PR", { hour: "numeric", minute: "2-digit" })} – {new Date(shift.scheduledEnd).toLocaleTimeString("es-PR", { hour: "numeric", minute: "2-digit" })}</p></div>
                   <Badge tone={state.tone}>{state.label}</Badge>
                 </div>
                 <div className="mt-4 flex items-center gap-3 rounded-2xl bg-[#f8f5ee] p-3">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#eef3e9] text-[#66845f]">{shift.caregiver?.credentials?.length ? <ShieldCheck size={17} /> : <Clock3 size={17} />}</div>
-                  <div className="min-w-0"><p className="truncate text-sm font-medium text-[#173154]">{caregiverName(shift)}</p><p className="text-xs text-[#98a2b3]">{shift.caregiver?.credentials?.length ? "Credenciales verificadas por la agencia" : shift.caregiver ? "Cuidador asignado" : "Pendiente de asignación"}</p></div>
+                  <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#eef3e9] text-[#55734e]">{shift.caregiver?.credentials?.length ? <ShieldCheck size={17} /> : <Clock3 size={17} />}</div>
+                  <div className="min-w-0"><p className="truncate text-sm font-medium text-[#173154]">{caregiverName(shift)}</p><p className="text-xs text-[#5d6678]">{shift.caregiver?.credentials?.length ? "Credenciales verificadas por la agencia" : shift.caregiver ? "Cuidador asignado" : "Pendiente de asignación"}</p></div>
                 </div>
               </article>;
             })}
