@@ -23,9 +23,10 @@ export function FamilyLayout() {
         <div className="mx-auto flex h-16 w-full max-w-[760px] items-center justify-between px-4">
           <div className="flex items-center gap-2.5">
             <img src={`${import.meta.env.BASE_URL}etnara-mark.svg`} alt="" className="h-9 w-9 rounded-[10px]" />
-            <span className="whitespace-nowrap leading-none">
-              <span className={`font-display text-[1.2rem] font-semibold tracking-[0.04em] ${home ? "text-white" : "text-[#102b57]"}`}>ETNARA</span>
-              <span className={`ml-1.5 font-display text-[1.2rem] italic ${home ? "text-[#B9CDB3]" : "text-[#66845f]"}`}>Care</span>
+            {/* N5D: logotipo, exento de contraste (WCAG 1.4.3); se anuncia una vez como imagen. */}
+            <span role="img" aria-label="ETNARA Care" className="whitespace-nowrap leading-none">
+              <span aria-hidden className={`font-display text-[1.2rem] font-semibold tracking-[0.04em] ${home ? "text-white" : "text-[#102b57]"}`}>ETNARA</span>
+              <span aria-hidden className={`ml-1.5 font-display text-[1.2rem] italic ${home ? "text-[#B9CDB3]" : "text-[#66845f]"}`}>Care</span>
             </span>
           </div>
           <div className="flex items-center gap-1">

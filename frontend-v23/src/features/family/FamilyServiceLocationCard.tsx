@@ -83,20 +83,20 @@ export function FamilyServiceLocationCard({ recipientId }: { recipientId: string
       <Card className="rounded-[22px] border-[#102b57]/10 shadow-[0_8px_28px_rgba(16,43,87,.05)]">
         {data === null ? <Skeleton className="h-16" /> : <>
           <div className="flex items-start gap-3">
-            <MapPin size={20} className="mt-0.5 shrink-0 text-[#66845f]" aria-hidden />
+            <MapPin size={20} className="mt-0.5 shrink-0 text-[#55734e]" aria-hidden />
             <div className="min-w-0">
               {data.canView && data.location ? <>
                 <p className="font-medium text-[#173154]">{data.location.label}</p>
                 <p className="text-sm text-[#475467]">{address || tx.marked}</p>
-                {data.location.verified && <p className="mt-1 text-xs text-[#66845f]">{tx.verified}</p>}
-              </> : <p className="text-sm text-[#667085]">{data.canView ? tx.notYet : tx.keeps}</p>}
+                {data.location.verified && <p className="mt-1 text-xs text-[#55734e]">{tx.verified}</p>}
+              </> : <p className="text-sm text-[#5d6678]">{data.canView ? tx.notYet : tx.keeps}</p>}
             </div>
           </div>
           {requests.length > 0 && <ul className="mt-4 space-y-2 border-t border-[#102b57]/10 pt-3">
             {requests.slice(0, 3).map((r) => (
               <li key={r.id} className="text-sm">
                 <div className="flex items-center justify-between gap-2"><span className="text-[#173154]">Corrección del {day(r.created_at)}</span><Badge tone={STATUS[r.status].tone}>{r.status === "APPROVED" ? tx.approved : STATUS[r.status].label}</Badge></div>
-                {r.resolution_note && <p className="mt-0.5 text-xs text-[#667085]">Agencia: {r.resolution_note}</p>}
+                {r.resolution_note && <p className="mt-0.5 text-xs text-[#5d6678]">Agencia: {r.resolution_note}</p>}
               </li>
             ))}
           </ul>}
