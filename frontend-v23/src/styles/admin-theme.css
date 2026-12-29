@@ -37,8 +37,8 @@
  --color-brand: var(--color-navy-900);
  --color-brand-strong: var(--color-navy-950);
 
- /* Tipografía: serif editorial para títulos + sans moderna para UI */
- --font-display: "Newsreader", "Iowan Old Style", Georgia, serif;
+ /* Tipografía: Figtree para títulos + sans moderna para UI */
+ --font-display: "Figtree", "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
  --font-sans: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
  --text-h1: 2.25rem;
  --text-h2: 1.75rem;

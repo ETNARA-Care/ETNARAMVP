@@ -35,7 +35,7 @@ export function PlatformLayout() {
             <img src="/etnara-mark.svg" alt="" className="h-8 w-8 shrink-0 rounded-[9px] md:h-10 md:w-10 md:rounded-[10px]" />
             <div className="min-w-0">
               <div className="flex items-baseline gap-2">
-                <span className="font-display text-[length:1.0625rem] leading-none md:text-[length:1rem]">ETNARA</span>
+                <span className="font-logo text-[length:1.0625rem] leading-none md:text-[length:1rem]">ETNARA</span>
                 <span className="hidden text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--color-sage-300)] sm:inline">{t("platform.tag")}</span>
               </div>
               <p className="mt-0.5 truncate text-[11px] text-white/60 md:mt-1">{t("platform.subtitle")}</p>

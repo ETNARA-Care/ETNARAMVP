@@ -50,7 +50,10 @@
   --color-brand-strong: var(--color-navy-950);
 
   /* ---- Typography ---- */
-  --font-display: "Fraunces", "Iowan Old Style", Georgia, serif;
+  /* Titulares en Figtree (29-dic): redonda y firme; Fraunces se pixelaba en monitores de baja resolución. */
+  --font-display: "Figtree", "Inter", -apple-system, "Segoe UI", sans-serif;
+  /* Fraunces queda solo para el nombre de la marca («ETNARA», «Care»). */
+  --font-logo: "Fraunces", "Iowan Old Style", Georgia, serif;
   --font-sans: "Inter", -apple-system, "Segoe UI", sans-serif;
 
   --text-display: 2.75rem;
@@ -114,7 +117,12 @@
 
   h1, h2, h3, .font-display {
     font-family: var(--font-display);
-    letter-spacing: -0.01em;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  .font-logo {
+    font-family: var(--font-logo);
   }
 
   /* Focus visible en todo -- WCAG 2.2 AA */
@@ -175,7 +183,7 @@ html:has([data-demo-banner]) { --demo-banner-offset: var(--demo-banner-h); }
 .etnara-splash-mark{position:relative;width:84px;height:84px;display:grid;place-items:center}
 .etnara-splash-mark img{width:72px;height:72px;border-radius:22px;animation:etnara-mark-in .7s cubic-bezier(.2,.8,.2,1) both,etnara-halo 2.2s ease-in-out .7s infinite}
 .etnara-splash-mark.is-busy::after{content:"";position:absolute;inset:-9px;border-radius:50%;border:2px solid rgba(185,205,179,.18);border-top-color:#B9CDB3;animation:etnara-orbit .9s linear infinite}
-.etnara-splash-name{font-family:var(--font-display,"Fraunces",serif);font-size:28px;letter-spacing:-.01em;animation:etnara-fade-up .6s ease-out .25s both}
+.etnara-splash-name{font-family:var(--font-logo,"Fraunces",serif);font-size:28px;letter-spacing:-.01em;animation:etnara-fade-up .6s ease-out .25s both}
 .etnara-splash-label{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:12px;letter-spacing:.08em;color:rgba(247,244,236,.7);animation:etnara-fade-up .6s ease-out .4s both}
 .etnara-card-in{animation:etnara-card-in .55s cubic-bezier(.2,.8,.2,1) both}
 @media (prefers-reduced-motion:reduce){.etnara-splash-mark img,.etnara-splash-mark.is-busy::after,.etnara-splash-name,.etnara-splash-label,.etnara-card-in{animation:none}}
