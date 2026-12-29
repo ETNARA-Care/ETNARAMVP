@@ -51,7 +51,7 @@ function useWallet() {
 }
 
 function Spinner() {
-  return <div className="flex min-h-[30vh] items-center justify-center"><div className="h-8 w-8 animate-spin rounded-full border-2 border-[var(--color-navy-800)] border-t-transparent" aria-label="Cargando" /></div>;
+  return <div className="flex min-h-[30vh] items-center justify-center"><div className="h-8 w-8 animate-spin rounded-full border-2 border-[var(--color-navy-800)] border-t-transparent" role="status" aria-label="Cargando" /></div>;
 }
 
 /** Carga la cartera, los accesos y las verificaciones una vez para todas las pantallas de la Wallet. */

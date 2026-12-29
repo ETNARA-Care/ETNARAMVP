@@ -39,7 +39,7 @@ export function PhotoReceiptCard({ name, receipt, state, decide, onChanged }: {
   return (
     <div className="space-y-3 rounded-2xl bg-[#f8f5ee] p-4 text-sm text-[#475467]" data-testid="photo-receipt-card" data-state={state}>
       {state === "not_answered" && <>
-        <p className="flex items-start gap-2 font-medium text-[#102b57]"><Camera size={18} aria-hidden className="mt-0.5 shrink-0 text-[#66845f]" />{t("family.receipt.question", { name })}</p>
+        <p className="flex items-start gap-2 font-medium text-[#102b57]"><Camera size={18} aria-hidden className="mt-0.5 shrink-0 text-[#55734e]" />{t("family.receipt.question", { name })}</p>
         <p>{t("family.receipt.body1")}</p>
         <p>{t("family.receipt.body2")}</p>
         <p>{t("family.receipt.body3")}</p>
